@@ -11,7 +11,7 @@ namespace Queuey.Client.Cli.Tests;
 /// PR (selfhost 4.8): init, start with the test delivery, stop, upgrade, delete.
 /// </summary>
 [Collection(ConsoleCollection.Name)]
-public sealed class ServerCommandTests : IDisposable
+public sealed partial class ServerCommandTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "queuey-server-cli-tests", Guid.NewGuid().ToString("N"));
     private readonly string _dir;
