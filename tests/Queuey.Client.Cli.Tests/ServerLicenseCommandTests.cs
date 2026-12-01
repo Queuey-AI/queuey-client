@@ -188,6 +188,24 @@ public sealed partial class ServerCommandTests
     }
 
     [Fact]
+    public async Task A_server_that_answers_about_the_license_it_has_and_not_the_offered_file_changes_nothing()
+    {
+        string file = await LicenseFileWith(Token);
+        File.WriteAllText(Installed, "the old license");
+        _docker.License = new DockerResult(0, Licensed.Replace("lic-42", "lic-7"), "");
+
+        var run = await Run("server", "license", "install", file, "--dir", _dir, "--json");
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        JsonElement error = JsonDocument.Parse(run.Stdout).RootElement.GetProperty("error");
+        Assert.Equal("license_check_other_license", error.GetProperty("code").GetString());
+        Assert.Contains("not about the offered file", error.GetProperty("message").GetString());
+        Assert.Equal("the old license", File.ReadAllText(Installed));
+        Assert.False(File.Exists(Candidate));
+        AssertNoLicenseIn(run);
+    }
+
+    [Fact]
     public async Task A_license_command_that_fails_changes_nothing_and_says_what_the_server_said()
     {
         string file = await LicenseFileWith(Token);
@@ -393,7 +411,7 @@ public sealed partial class ServerCommandTests
         var json = await Run("server", "license", "renew", "--json");
 
         Assert.Equal(ExitCodes.Usage, text.Exit);
-        Assert.Contains("renewed in the Queuey console", text.Stderr);
+        Assert.Contains("renewed on the Self-hosted tab in the Queuey console", text.Stderr);
         Assert.Contains("Self-hosted tab", text.Stderr);
         Assert.Contains("queuey server license install <file>", text.Stderr);
         Assert.Equal(ExitCodes.Usage, json.Exit);

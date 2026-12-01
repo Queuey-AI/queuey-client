@@ -37,7 +37,7 @@ internal sealed record InstallationLicense(
 /// <param name="Json">The server's object, unchanged; null when there is none.</param>
 /// <param name="License">The same object read; null when there is none.</param>
 /// <param name="Unavailable">Why there is no license to show, as the rest of a sentence after "License: "; null when there is one.</param>
-/// <param name="Problem">The same reason as a kind, for a caller that acts on it; <see cref="LicenseAnswerProblem.None"/> when there is a license.</param>
+/// <param name="Problem">The same reason as a kind, for a caller that acts on it; <see cref="LicenseAnswerProblem.None"/> when the license is the one asked for.</param>
 internal sealed record LicenseAnswer(JsonElement? Json, InstallationLicense? License, string? Unavailable, LicenseAnswerProblem Problem = LicenseAnswerProblem.None)
 {
     public static LicenseAnswer Missing(string why, LicenseAnswerProblem problem = LicenseAnswerProblem.NotAsked) => new(null, null, why, problem);
@@ -63,6 +63,12 @@ internal enum LicenseAnswerProblem
 
     /// <summary>The server answered, and the answer is not a license.</summary>
     NotALicense,
+
+    /// <summary>
+    /// The server answered with a license, and it is not the one it was asked to judge. The answer keeps that license, so
+    /// this is the one case with both a license and a problem.
+    /// </summary>
+    AnotherLicense,
 }
 
 /// <summary>Asks a running installation's server for its license, the way an operator would with <c>docker compose exec</c>.</summary>

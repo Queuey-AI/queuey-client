@@ -40,7 +40,7 @@ internal static class ServerLicenseCommand
                     "Install a license file with `queuey server license install <file>`.");
             case "renew":
                 throw new CliUsageException("renew_in_console",
-                    $"A license is renewed in the Queuey console, not with queuey: on {ConsoleTab}.",
+                    $"A license is renewed on {ConsoleTab}, not with queuey.",
                     "Download the new license file there, and install it with `queuey server license install <file>`.");
             case "install":
                 break;
@@ -115,6 +115,10 @@ internal static class ServerLicenseCommand
                         "This server version cannot check a license file (it has no license command), so nothing was installed.", byHand),
                     LicenseAnswerProblem.NotALicense => Fail(json, "license_check_unreadable",
                         "The server's answer to the license check could not be read, so nothing was installed.", byHand),
+                    LicenseAnswerProblem.AnotherLicense => Fail(json, "license_check_other_license",
+                        "The server answered about the license it has, not about the offered file, so nothing was installed.",
+                        $"Nothing was changed. The server reads its license from somewhere else than {LicenseFile.FolderInContainer} " +
+                        "(License:Path in its configuration). Put the file where it reads it; `queuey server status` then shows what the server makes of it."),
                     LicenseAnswerProblem.TimedOut => Fail(json, "license_check_timeout",
                         string.Create(CultureInfo.InvariantCulture,
                             $"The server did not answer the license check within {ServerLicense.Timeout.TotalSeconds:0.#} seconds, so nothing was installed."),
@@ -129,7 +133,8 @@ internal static class ServerLicenseCommand
                 // «No license file.» betyr at serveren ikke så kandidaten: mappen er ikke montert der pakken monterer den.
                 string action = reason.EndsWith("No license file.", StringComparison.Ordinal)
                     ? $"The server did not see the file in {LicenseFile.FolderInContainer}. Check that compose.yaml mounts ./{LicenseFile.Folder} there, as the package's does."
-                    : $"Check that it is this installation's license, from {ConsoleTab}. The installation's activation code is in `queuey server status`.";
+                    : $"Download this installation's license again from {ConsoleTab}, and renew it there if it has expired. " +
+                      "The installation's activation code is in `queuey server status`.";
                 return Fail(json, "license_refused",
                     $"The server does not accept the license: {reason} " +
                     (hadLicense ? "The current license is untouched." : "Nothing was installed."),

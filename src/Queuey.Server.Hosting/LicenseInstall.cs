@@ -1,5 +1,7 @@
+using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,7 +16,10 @@ internal enum LicenseInstallOutcome
     /// <summary>The server judged it and does not accept it for this installation. The license file is as it was.</summary>
     Refused,
 
-    /// <summary>The server could not judge it: an older server, an answer that is not a license, no answer. Nothing changed.</summary>
+    /// <summary>
+    /// The server did not judge it: an older server, an answer that is not a license or is about another license, no answer.
+    /// Nothing changed.
+    /// </summary>
     NotChecked,
 
     /// <summary>The server is not running, so nothing judged it. Nothing changed.</summary>
@@ -95,6 +100,11 @@ internal static class LicenseFile
                 return new LicenseInstallResult(LicenseInstallOutcome.NotChecked, answer, target);
             if (answer.License.LicenseId is null)
                 return new LicenseInstallResult(LicenseInstallOutcome.Refused, answer, target);
+            // Svaret må gjelde filen som ble tilbudt. En server som ikke leser lisensen der License__Path peker, dømmer den
+            // lisensen den har, og da har ingen sjekket kandidaten. Uten dette ville en god lisens bli byttet mot en usjekket fil.
+            if (!IsJudgementOf(answer.License, license))
+                return new LicenseInstallResult(LicenseInstallOutcome.NotChecked,
+                    answer with { Problem = LicenseAnswerProblem.AnotherLicense }, target);
 
             // Rename i samme mappe: serveren ser enten den gamle filen eller den nye, aldri en halvskrevet.
             File.Move(candidate, target, overwrite: true);
@@ -103,6 +113,32 @@ internal static class LicenseFile
         finally
         {
             TryDelete(candidate);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="judged"/> is the server's judgement of <paramref name="license"/>: the same license id, and the
+    /// same expiry when the license states one. The license's claims are read here without its signature being checked,
+    /// which is the server's to do; they only say which license the answer has to be about.
+    /// </summary>
+    internal static bool IsJudgementOf(InstallationLicense judged, string license)
+    {
+        try
+        {
+            string body = license.Split('.')[1].Replace('-', '+').Replace('_', '/');
+            using JsonDocument claims = JsonDocument.Parse(Convert.FromBase64String(body.PadRight(body.Length + (4 - body.Length % 4) % 4, '=')));
+            JsonElement root = claims.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("sub", out JsonElement subject) || subject.ValueKind != JsonValueKind.String
+                || subject.GetString() != judged.LicenseId)
+                return false;
+            return !root.TryGetProperty("exp", out JsonElement expires)
+                   || (expires.ValueKind == JsonValueKind.Number && expires.TryGetInt64(out long seconds)
+                       && judged.ExpiresAt?.ToUnixTimeSeconds() == seconds);
+        }
+        catch (Exception ex) when (ex is FormatException or JsonException)
+        {
+            return false;
         }
     }
 

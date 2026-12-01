@@ -80,6 +80,40 @@ public sealed class LicenseFileTests : IDisposable
         Assert.Contains("compose exec -T -e License__Path=/etc/queuey/license/queuey.license.candidate server dotnet Queuey.Server.dll license --format json", _calls);
     }
 
+    // Samme lisens-id som Token, og utløp 2027-12-01 (1827619200), som en ekte lisens har.
+    private const string TokenWithExpiry = "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJsaWMtNDIiLCJleHAiOjE4Mjc2MTkyMDB9.c2lnbmF0dXJl";
+
+    // Innholdet er ikke JSON, så ingen kan si hvilken lisens svaret skulle gjelde.
+    private const string TokenWithoutClaims = "eyJhbGciOiJFUzI1NiJ9.bm90IGpzb24.c2lnbmF0dXJl";
+
+    [Fact]
+    public async Task A_license_with_an_expiry_is_installed_when_the_answer_has_the_same_license_and_expiry()
+    {
+        LicenseInstallResult result = await LicenseFile.InstallAsync(_folder, TokenWithExpiry, CancellationToken.None);
+
+        Assert.Equal(LicenseInstallOutcome.Installed, result.Outcome);
+        Assert.Equal(TokenWithExpiry, File.ReadAllText(Target));
+    }
+
+    // En server som ikke leser der License__Path peker, svarer om lisensen den har. Da har ingen sjekket filen som ble tilbudt.
+    [Theory]
+    [InlineData(Token, "lic-7", "2027-12-01T00:00:00+00:00")]
+    [InlineData(TokenWithExpiry, "lic-42", "2026-12-01T00:00:00+00:00")]
+    [InlineData(TokenWithoutClaims, "lic-42", "2027-12-01T00:00:00+00:00")]
+    public async Task An_answer_about_another_license_than_the_offered_one_installs_nothing(string offered, string answeredId, string answeredExpiry)
+    {
+        File.WriteAllText(Target, "old");
+        _license = (_, _) => Task.FromResult(new DockerResult(0,
+            $$"""{"edition":"custom","plan":"Team","state":"licensed","licenseId":"{{answeredId}}","expiresAt":"{{answeredExpiry}}","volumeWindowDays":30}""", ""));
+
+        LicenseInstallResult result = await LicenseFile.InstallAsync(_folder, offered, CancellationToken.None);
+
+        Assert.Equal(LicenseInstallOutcome.NotChecked, result.Outcome);
+        Assert.Equal(LicenseAnswerProblem.AnotherLicense, result.Answer.Problem);
+        Assert.Equal("old", File.ReadAllText(Target));
+        Assert.False(File.Exists(Candidate));
+    }
+
     [Fact]
     public async Task A_cancelled_judgement_leaves_the_license_file_and_no_candidate()
     {
