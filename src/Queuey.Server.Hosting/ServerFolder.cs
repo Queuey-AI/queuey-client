@@ -109,8 +109,8 @@ internal sealed class ServerFolder
     /// <summary>
     /// The server image's repository, with its registry: Queuey's images are published on GHCR. The registry is part of
     /// the name on purpose: without one, Docker reads <c>queuey/server</c> as Docker Hub's <c>docker.io/queuey/server</c>,
-    /// an image Queuey does not publish. The console image sits beside it as <c>ghcr.io/queuey-ai/console</c>; the
-    /// package's compose.yaml names that one itself.
+    /// which is only a mirror of the release versions. The console image sits beside it as
+    /// <c>ghcr.io/queuey-ai/console</c>; the package's compose.yaml names that one itself.
     /// </summary>
     public const string ServerImageRepository = "ghcr.io/queuey-ai/server";
 
