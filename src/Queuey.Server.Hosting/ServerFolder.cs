@@ -106,8 +106,16 @@ internal sealed class ServerFolder
 
     public void WriteState(ServerState state) => System.IO.File.WriteAllText(File(StateFile), JsonSerializer.Serialize(state, StateJson) + "\n");
 
-    /// <summary>The image a version runs, as the package's compose.yaml names it.</summary>
-    public static string ServerImage(string version) => $"queuey/server:{version}";
+    /// <summary>
+    /// The server image's repository, with its registry: Queuey's images are published on GHCR. The registry is part of
+    /// the name on purpose: without one, Docker reads <c>queuey/server</c> as Docker Hub's <c>docker.io/queuey/server</c>,
+    /// which is only a mirror of the release versions. The console image sits beside it as
+    /// <c>ghcr.io/queuey-ai/console</c>; the package's compose.yaml names that one itself.
+    /// </summary>
+    public const string ServerImageRepository = "ghcr.io/queuey-ai/server";
+
+    /// <summary>The image a version runs, <c>ghcr.io/queuey-ai/server:&lt;version&gt;</c>, as the package's compose.yaml names it.</summary>
+    public static string ServerImage(string version) => $"{ServerImageRepository}:{version}";
 
     /// <summary>Whether <paramref name="version"/> is a pinned version, such as 1.0.0 or 1.0.0-rc.1; never <c>latest</c>.</summary>
     public static bool IsPinnedVersion(string? version) => version is not null && VersionShape.IsMatch(version);
