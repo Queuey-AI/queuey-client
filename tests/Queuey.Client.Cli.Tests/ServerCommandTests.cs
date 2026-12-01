@@ -20,8 +20,8 @@ public sealed class ServerCommandTests : IDisposable
     public ServerCommandTests()
     {
         _dir = Path.Combine(_root, "server");
-        _docker.Images["queuey/server:1.0.0"] = Package("1.0.0", "README.md", "docs/operations.md");
-        _docker.Images["queuey/server:1.1.0"] = Package("1.1.0", "README.md", "docs/upgrade.md");
+        _docker.Images["ghcr.io/queuey-ai/server:1.0.0"] = Package("1.0.0", "README.md", "docs/operations.md");
+        _docker.Images["ghcr.io/queuey-ai/server:1.1.0"] = Package("1.1.0", "README.md", "docs/upgrade.md");
         ServerDocker.Runner = _docker.RunAsync;
         ServerCommand.IsTerminal = () => false;
         FolderLock.LocksDirectory = () => Path.Combine(_root, "locks");
@@ -67,7 +67,7 @@ public sealed class ServerCommandTests : IDisposable
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_dir));
         }
 
-        Assert.Contains("create queuey/server:1.0.0", _docker.Calls);
+        Assert.Contains("create ghcr.io/queuey-ai/server:1.0.0", _docker.Calls);
         Assert.Contains(_docker.Calls, c => c.StartsWith("cp container-1:/app/package/. ", StringComparison.Ordinal));
         Assert.Contains("rm container-1", _docker.Calls);
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && !c.StartsWith("compose version", StringComparison.Ordinal));
@@ -167,14 +167,14 @@ public sealed class ServerCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
         Assert.Contains("could not be pulled", run.Stderr);
-        Assert.Contains("pull --quiet queuey/server:9.9.9", _docker.Calls);
+        Assert.Contains("pull --quiet ghcr.io/queuey-ai/server:9.9.9", _docker.Calls);
         Assert.False(Directory.Exists(_dir));
     }
 
     [Fact]
     public async Task A_version_whose_image_carries_no_package_is_refused()
     {
-        _docker.Images["queuey/server:0.9.0"] = new Dictionary<string, string>();
+        _docker.Images["ghcr.io/queuey-ai/server:0.9.0"] = new Dictionary<string, string>();
 
         var run = await Run("server", "init", "--version", "0.9.0", "--dir", _dir);
 

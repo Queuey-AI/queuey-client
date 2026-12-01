@@ -80,8 +80,9 @@ queuey server stop                       # keeps the data
 queuey server upgrade --version <newer>  # backup, new package, migrate plan, start
 ```
 
-The package comes out of the server image for the version, so it is always the
-one that version was released with; the folder is the package's own, and
+The package comes out of the server image for the version
+(`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it
+is always the one that version was released with; the folder is the package's own, and
 `docker compose` in it does the same as `queuey server`. The first `start`
 creates you in Keycloak with a generated password (in `developer.json` in the
 folder) and makes you the installation's owner. Then it sends one event in

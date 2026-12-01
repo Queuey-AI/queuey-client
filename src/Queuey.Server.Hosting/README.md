@@ -14,8 +14,9 @@ foreach (var (name, value) in queuey.ToEnvironment())
 It is the installation `queuey server` makes and runs (the [Queuey CLI](https://www.nuget.org/packages/Queuey.Cli)), with the
 same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
 
-- **The first call** copies the Compose package out of Queuey's image for the version you pin, starts it with Docker
-  Compose and waits until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the
+- **The first call** copies the Compose package out of Queuey's image for the version you pin
+  (`ghcr.io/queuey-ai/server:<version>`, pulled from GitHub's container registry), starts it with Docker Compose and waits
+  until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the
   folder), your account and workspace, and a key for that workspace that may publish and administer its queues and
   streams.
 - **Later calls** start it if it is stopped and return the same addresses and key. They never change the version: upgrading

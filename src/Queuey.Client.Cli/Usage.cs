@@ -790,9 +790,9 @@ SERVER
                      [--ingress-port <p>] [--idp-port <p>]
                  Sets up a self-hosted Queuey for this machine only, in ~/.queuey/server (or --dir,
                  QUEUEY_SERVER_DIR; a new or empty folder): the Compose package for that version,
-                 copied out of the image queuey/server:<v> (pulled when it is not here), a .env
-                 with every address on 127.0.0.1, the bundled Keycloak for sign-in and a Compose
-                 project of the folder's own, the console's client secret, and
+                 copied out of the image ghcr.io/queuey-ai/server:<v> (pulled when it is not here),
+                 a .env with every address on 127.0.0.1, the bundled Keycloak for sign-in and a
+                 Compose project of the folder's own, the console's client secret, and
                  compose.override.yaml, which publishes the ports on 127.0.0.1 only and lets
                  deliveries reach this machine as http://host.docker.internal:<port>. Ports default
                  to 3000 (console), 8080 (API), 8081 (ingress) and 8082 (sign-in). Starts nothing.
