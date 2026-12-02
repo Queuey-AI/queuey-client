@@ -25,6 +25,9 @@ public sealed partial class ServerCommandTests : IDisposable
         ServerDocker.Runner = _docker.RunAsync;
         ServerCommand.IsTerminal = () => false;
         FolderLock.LocksDirectory = () => Path.Combine(_root, "locks");
+        // Testmottakeren står på loopback her, også når testene kjører på Linux: der ville den ellers spurt Docker om
+        // broens adresse, og kallene testene teller, ville vært ulike fra system til system.
+        TestDelivery.IsLinux = () => false;
     }
 
     public void Dispose()
@@ -32,6 +35,7 @@ public sealed partial class ServerCommandTests : IDisposable
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
         ServerCommand.IsTerminal = () => !Console.IsInputRedirected && !Console.IsOutputRedirected;
         ServerCommand.ReadLine = Console.ReadLine;
+        TestDelivery.IsLinux = OperatingSystem.IsLinux;
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 

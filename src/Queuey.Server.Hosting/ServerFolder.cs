@@ -258,6 +258,8 @@ internal sealed class ServerFolder
               # The console is http://127.0.0.1, which the server accepts only when told that only this machine uses it.
               - Cors__AllowLoopbackHttp=true
               # Your own receivers on this machine, as http://host.docker.internal:<port>/...
+              # On Linux with Docker Engine the name is the Docker bridge's address on this machine (often 172.17.0.1), so
+              # a receiver must listen on that address or on all interfaces, not on 127.0.0.1 alone.
               - Delivery__Egress__AllowedHosts__0=host.docker.internal
             extra_hosts:
               - host.docker.internal:host-gateway

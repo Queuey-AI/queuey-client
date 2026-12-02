@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -34,13 +35,50 @@ internal static class TestDelivery
     /// <summary>How long to wait for the event at the receiver. A seam: the tests do not wait a minute.</summary>
     internal static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
-    /// <param name="preferred">The workspace the app's key is for, when there is one, so the test uses the same.</param>
-    public static async Task<TestDeliveryResult> RunAsync(LocalPorts ports, DeveloperRecord developer, HttpClient http, string? preferred, CancellationToken ct)
+    /// <summary>Whether this machine runs Linux. A seam: the tests run on every system.</summary>
+    internal static Func<bool> IsLinux { get; set; } = OperatingSystem.IsLinux;
+
+    /// <summary>Whether an address belongs to one of this machine's network interfaces. A seam, as <see cref="IsLinux"/>.</summary>
+    internal static Func<IPAddress, bool> IsOnThisMachine { get; set; } = address =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+            .Any(unicast => unicast.Address.Equals(address));
+
+    /// <summary>
+    /// The address on this machine that the installation's containers reach as <c>host.docker.internal</c>, for the
+    /// receiver to listen on. Docker Desktop forwards the name to this machine's loopback interface. Docker Engine on
+    /// Linux resolves it to the Docker bridge's address on this machine (the <c>host-gateway</c> of the override), which
+    /// a listener on 127.0.0.1 does not hear: there the receiver listens on that address, which this machine and its
+    /// containers reach, and nothing outside it.
+    /// </summary>
+    // Funnet 2026-12-02 i første kjøring på en ren Linux-runner: installasjonen startet, og testeventet nådde aldri fram.
+    internal static async Task<IPAddress> AddressContainersReachAsync(ServerFolder folder, CancellationToken ct)
     {
+        if (!IsLinux())
+            return IPAddress.Loopback;
+        try
+        {
+            // Serveren selv sier hva navnet peker på, så en egen host-gateway-ip i Docker-oppsettet også blir riktig.
+            DockerResult asked = await ServerDocker.ComposeAsync(folder.Path, ct, "exec", "-T", "server", "getent", "hosts", "host.docker.internal");
+            string first = asked.Stdout.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+            if (asked.ExitCode == 0 && IPAddress.TryParse(first, out IPAddress? address) && IsOnThisMachine(address))
+                return address;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+        }
+        // Docker Desktop på Linux sender navnet til loopback som på macOS, og et svar vi ikke forstår, endrer ingenting.
+        return IPAddress.Loopback;
+    }
+
+    /// <param name="preferred">The workspace the app's key is for, when there is one, so the test uses the same.</param>
+    public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, string? preferred, CancellationToken ct)
+    {
+        LocalPorts ports = folder.Ports;
         (LocalApi api, string tenant) = await LocalWorkspace.OpenAsync(ports, developer, http, preferred, ct);
         string queue = await QueueAsync(api, tenant, ct);
 
-        using var receiver = Receiver.Start();
+        using var receiver = Receiver.Start(await AddressContainersReachAsync(folder, ct));
         string nonce = ServerFolder.RandomHex(12);
         await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}/delivery", new { url = $"http://host.docker.internal:{receiver.Port}/{nonce}" }, ct);
 
@@ -64,7 +102,8 @@ internal static class TestDelivery
             throw new QueueyException(
                 $"The test event {eventId} was taken in, but did not reach the receiver on this machine within {Timeout.TotalSeconds:0} s ({status}).")
             {
-                SuggestedAction = $"See why with `queuey server logs server`, or open the queue {QueueName} in the console.",
+                SuggestedAction = $"See why with `queuey server logs server`, or open the queue {QueueName} in the console." +
+                                  (IsLinux() ? " On Linux, a firewall that keeps containers from reaching this machine stops the delivery too." : ""),
             };
         }
         TimeSpan took = clock.Elapsed;
@@ -103,10 +142,11 @@ internal static class TestDelivery
     }
 
     /// <summary>
-    /// The receiver: a minimal HTTP/1.1 server on this machine's loopback interface, on a free port, that answers 200 to a
-    /// request to its one path with the nonce in the body, and 404 to anything else. Docker Desktop brings
-    /// <c>host.docker.internal</c> here. Not <see cref="HttpListener"/>: it matches the Host header, which is
-    /// <c>host.docker.internal</c> and not an address it listens on.
+    /// The receiver: a minimal HTTP/1.1 server on this machine, on a free port, that answers 200 to a request to its one
+    /// path with the nonce in the body, and 404 to anything else. It listens on the one address the containers reach as
+    /// <c>host.docker.internal</c> (<see cref="AddressContainersReachAsync"/>): the loopback interface under Docker
+    /// Desktop, the Docker bridge's address under Docker Engine on Linux. Not <see cref="HttpListener"/>: it matches the
+    /// Host header, which is <c>host.docker.internal</c> and not an address it listens on.
     /// </summary>
     internal sealed class Receiver : IDisposable
     {
@@ -123,9 +163,9 @@ internal static class TestDelivery
 
         public int Port { get; }
 
-        public static Receiver Start()
+        public static Receiver Start(IPAddress address)
         {
-            var listener = new TcpListener(IPAddress.Loopback, 0);
+            var listener = new TcpListener(address, 0);
             listener.Start();
             return new Receiver(listener);
         }
