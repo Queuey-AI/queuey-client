@@ -16,7 +16,7 @@ namespace Queuey.Client.Waas;
 /// a loopback address) or at a private or reserved address. A service on the developer's machine is reached through a
 /// local listener instead: <c>"kind": "localForward"</c> and <c>queuey listen</c>.
 /// </summary>
-public static class DeploymentDestinations
+internal static class DeploymentDestinations
 {
     /// <summary>
     /// Why <paramref name="url"/> cannot be a delivery destination, or null when it can. A relative path is appended to the

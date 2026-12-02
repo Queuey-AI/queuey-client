@@ -81,7 +81,7 @@ public sealed class MqttSourceOptions
     }
 
     /// <summary>Parses the CLI value for <see cref="RetainedMessages"/>: <c>first</c>, <c>skip</c> or <c>all</c>.</summary>
-    public static MqttRetainedMessages ParseRetained(string value) => (value ?? string.Empty).Trim().ToLowerInvariant() switch
+    internal static MqttRetainedMessages ParseRetained(string value) => (value ?? string.Empty).Trim().ToLowerInvariant() switch
     {
         "first" => MqttRetainedMessages.FirstSubscribe,
         "skip" => MqttRetainedMessages.Skip,
@@ -168,7 +168,7 @@ public sealed class MqttRoute
     /// Parses the CLI shorthand <c>filter=queue[@segment]</c>, several
     /// separated by <c>;</c> — e.g. <c>plant/+/alarms=alarms@1;plant/+/state=machine-state@1</c>.
     /// </summary>
-    public static List<MqttRoute> ParseMany(string spec)
+    internal static List<MqttRoute> ParseMany(string spec)
     {
         var routes = new List<MqttRoute>();
         foreach (var raw in (spec ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
