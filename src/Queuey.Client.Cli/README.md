@@ -72,7 +72,7 @@ the console, PostgreSQL, Redis and a Keycloak to sign in with, for this
 machine only.
 
 ```bash
-queuey server init --version <version>   # the package for that version, in ~/.queuey/server
+queuey server init                       # Queuey 1.0.0's package, in ~/.queuey/server
 queuey server start                      # waits until it is healthy, then a test delivery
 queuey server status                     # services, then the license and the activation code
 queuey server logs server --follow
@@ -80,6 +80,10 @@ queuey server stop                       # keeps the data
 queuey server upgrade --version <newer>  # backup, new package, migrate plan, start
 queuey server license install <file>     # the server checks it, then it is the installation's license
 ```
+
+`init` sets up the server version this CLI was released with (1.0.0); `--version <v>`
+sets up another pinned version instead. `upgrade` always takes `--version`: it never
+picks a version by itself.
 
 The package comes out of the server image for the version
 (`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it

@@ -146,18 +146,58 @@ public sealed partial class ServerCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null)]
+    [InlineData("")]
     [InlineData("latest")]
     [InlineData("1.0")]
-    public async Task Init_takes_only_a_pinned_version(string? version)
+    public async Task Init_takes_only_a_pinned_version(string version)
     {
-        var args = new List<string> { "server", "init", "--dir", _dir };
-        if (version is not null) args.AddRange(new[] { "--version", version });
-
-        var run = await Run(args.ToArray());
+        var run = await Run("server", "init", "--dir", _dir, "--version", version);
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
         Assert.False(Directory.Exists(_dir));
+    }
+
+    [Fact]
+    public async Task Init_with_a_version_option_but_no_value_is_refused_and_does_not_fall_back_to_the_default()
+    {
+        var run = await Run("server", "init", "--dir", _dir, "--version");
+
+        Assert.Equal(ExitCodes.Usage, run.Exit);
+        Assert.False(Directory.Exists(_dir));
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("create", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Init_without_a_version_sets_up_the_server_version_the_cli_was_released_with()
+    {
+        _docker.Images[ServerFolder.ServerImage(ServerFolder.DefaultVersion)] = Package(ServerFolder.DefaultVersion);
+
+        var run = await Run("server", "init", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(ServerFolder.DefaultVersion, ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
+        Assert.Contains($"create {ServerFolder.ServerImage(ServerFolder.DefaultVersion)}", _docker.Calls);
+        Assert.Contains($"Queuey {ServerFolder.DefaultVersion} is set up in {_dir}", run.Stdout);
+    }
+
+    [Fact]
+    public async Task Init_with_a_version_sets_up_that_version_and_not_the_default()
+    {
+        var run = await Run("server", "init", "--version", "1.1.0", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal("1.1.0", ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
+        Assert.Equal("name: queuey # 1.1.0", File.ReadAllText(Path.Combine(_dir, "compose.yaml")));
+        Assert.Contains("Queuey 1.1.0 is set up", run.Stdout);
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("create", StringComparison.Ordinal) && !c.EndsWith(":1.1.0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_default_server_version_is_pinned_and_is_the_one_the_usage_text_names()
+    {
+        // Standardversjonen står også i brukerteksten (Usage.Text er en const); hev begge sammen.
+        Assert.True(ServerFolder.IsPinnedVersion(ServerFolder.DefaultVersion));
+        Assert.Contains($"The version is {ServerFolder.DefaultVersion}, the one this CLI", Usage.Text);
     }
 
     [Fact]
@@ -202,7 +242,7 @@ public sealed partial class ServerCommandTests : IDisposable
         var run = await Run("server", "start", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Contains("queuey server init --version", run.Stderr);
+        Assert.Contains("`queuey server init`", run.Stderr);
     }
 
     // ── stop ────────────────────────────────────────────────────────────
@@ -314,6 +354,20 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal("1.0.0", ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
         Assert.Equal("name: queuey # 1.0.0", File.ReadAllText(Path.Combine(_dir, "compose.yaml")));
         Assert.DoesNotContain("compose up -d", _docker.Calls);
+    }
+
+    [Fact]
+    public async Task Upgrade_without_a_version_is_refused_before_anything_runs()
+    {
+        await Init();
+        _docker.Calls.Clear();
+
+        var run = await Run("server", "upgrade", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Usage, run.Exit);
+        Assert.Contains("--version", run.Stderr);
+        Assert.Equal(new[] { "compose version --short" }, _docker.Calls);
+        Assert.Equal("1.0.0", ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
     }
 
     [Fact]
