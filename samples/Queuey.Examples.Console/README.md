@@ -68,7 +68,7 @@ Against production instead of localhost, add `QUEUEY_API_BASE`/`QUEUEY_INGRESS_B
 ## Use it in your own project
 
 ```bash
-dotnet add package Queuey.Client.Waas --prerelease
+dotnet add package Queuey.Client.Waas
 ```
 
 ```csharp

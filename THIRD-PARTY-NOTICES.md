@@ -6,24 +6,29 @@ licence and source. It also reproduces the licence texts and notices those
 licences require. Queuey's own code is licensed under the MIT License; see
 [LICENSE](LICENSE).
 
-Versions are those resolved for release **v0.1.0-preview.14**.
+Versions are those resolved for release **v1.0.0**, except the .NET runtime
+inside the self-contained binaries, which is the one the release build
+publishes (see [.NET runtime](#net-runtime)).
 
 ## What each artefact contains
 
 | Artefact | Published on | Third-party code inside |
 |---|---|---|
-| `Queuey.Client`, `Queuey.Client.Waas`, `Queuey.Edge`, `Queuey.Edge.Mqtt` | NuGet.org | None. Their third-party components are NuGet dependencies, which NuGet restores from nuget.org under each component's own licence. |
+| `Queuey.Client`, `Queuey.Client.Waas`, `Queuey.Edge`, `Queuey.Edge.Mqtt`, `Queuey.Server.Hosting`, `Queuey.Aspire.Hosting` | NuGet.org | None. Their third-party components are NuGet dependencies, which NuGet restores from nuget.org under each component's own licence. |
 | `Queuey.Cli` (a .NET tool package) | NuGet.org | Every managed assembly the tool runs on, and the native SQLite library for each platform SQLitePCLRaw builds it for. It does not contain the .NET runtime; the tool runs on the runtime installed on the machine. |
 | Self-contained `queuey` binaries (`linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64`, `win-x64`) | GitHub Releases | The same managed assemblies as `Queuey.Cli`, the native SQLite library for the binary's own platform, and the .NET runtime. |
 
 The tables below use two columns for this:
 
 - **Dependency of** — the Queuey library packages that depend on the
-  component, directly or transitively. `Client`, `Waas`, `Edge` and
-  `Edge.Mqtt` stand for `Queuey.Client`, `Queuey.Client.Waas`,
-  `Queuey.Edge` and `Queuey.Edge.Mqtt`. `Waas` and `Edge` depend on
-  `Client`, and `Edge.Mqtt` depends on `Edge`, so each also inherits the
-  dependencies of the package it builds on. A target framework in brackets
+  component, directly or transitively. `Client`, `Waas`, `Edge`,
+  `Edge.Mqtt`, `Server.Hosting` and `Aspire` stand for `Queuey.Client`,
+  `Queuey.Client.Waas`, `Queuey.Edge`, `Queuey.Edge.Mqtt`,
+  `Queuey.Server.Hosting` and `Queuey.Aspire.Hosting`. `Waas`, `Edge` and
+  `Server.Hosting` depend on `Client`, `Edge.Mqtt` depends on `Edge`, and
+  `Aspire` depends on `Server.Hosting`, so each also inherits the
+  dependencies of the package it builds on. `Server.Hosting` (net8.0 only)
+  has no third-party dependency of its own. A target framework in brackets
   means the dependency applies to that target only.
 - **Inside** — the Queuey artefacts that contain a copy of the component.
 
@@ -147,6 +152,103 @@ except the four packages marked `corefx`, which were built from
 | System.Text.Json | 8.0.5 | MIT | `Client`, `Waas` (netstandard2.0) | — |
 | System.Threading.Tasks.Extensions (`corefx`) | 4.5.4 | MIT | `Client` (netstandard2.0) | — |
 
+### Aspire.Hosting and its dependencies
+
+`Queuey.Aspire.Hosting` depends on `Aspire.Hosting` 13.6.5, and through it on
+the packages below, as NuGet resolves them for `Queuey.Aspire.Hosting`
+(net8.0). They are dependencies of `Aspire` only, and no Queuey artefact
+contains them. Where a package below is also in the tables above at a lower
+version, this version takes its place in the dependency graph of
+`Queuey.Aspire.Hosting`. The licence is each package's licence expression on
+nuget.org (Fractions declares its licence as a file, which is the BSD
+2-Clause licence), and the source is the repository and commit its package
+names.
+
+| Component | Version | Licence | Source |
+|---|---|---|---|
+| AspNetCore.HealthChecks.Uris | 9.0.0 | Apache-2.0 | <https://github.com/Xabaril/AspNetCore.Diagnostics.HealthChecks>, commit `2b47b15` |
+| Aspire.Hosting | 13.6.5 | MIT | <https://github.com/microsoft/aspire>, commit `b33d222` |
+| Fractions | 7.3.0 | BSD-2-Clause | <https://github.com/danm-de/Fractions>, commit `364cc7b` |
+| Google.Protobuf | 3.36.1 | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf>, commit `f377bfe` |
+| Grpc.AspNetCore | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.AspNetCore.Server | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.AspNetCore.Server.ClientFactory | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.Core.Api | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.Net.Client | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.Net.ClientFactory | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.Net.Common | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc-dotnet>, commit `4301104` |
+| Grpc.Tools | 2.83.0 | Apache-2.0 | <https://github.com/grpc/grpc>, commit `c876f4d` |
+| Hex1b | 0.168.0 | MIT | <https://github.com/mitchdenny/hex1b>, commit `d87cce1` |
+| KubernetesClient | 19.0.2 | Apache-2.0 | <https://github.com/kubernetes-client/csharp>, commit `f93cab4` |
+| MessagePack | 2.5.307 | MIT | <https://github.com/MessagePack-CSharp/MessagePack-CSharp>, commit `6afd51b` |
+| MessagePack.Annotations | 2.5.307 | MIT | <https://github.com/MessagePack-CSharp/MessagePack-CSharp>, commit `6afd51b` |
+| Microsoft.Extensions.AI.Abstractions | 10.5.2 | MIT | <https://github.com/dotnet/extensions>, commit `2a86d75` |
+| Microsoft.Extensions.Caching.Abstractions | 10.0.7 | MIT | <https://github.com/dotnet/dotnet>, commit `b16286c` |
+| Microsoft.Extensions.Configuration | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.Binder | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.CommandLine | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.EnvironmentVariables | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.FileExtensions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.Json | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Configuration.UserSecrets | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.DependencyInjection | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Diagnostics | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Diagnostics.HealthChecks | 8.0.33 | MIT | <https://github.com/dotnet/aspnetcore>, commit `380bd0d` |
+| Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions | 8.0.33 | MIT | <https://github.com/dotnet/aspnetcore>, commit `380bd0d` |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.FileProviders.Physical | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.FileSystemGlobbing | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Hosting | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Http | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.Configuration | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.Console | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.Debug | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.EventLog | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Logging.EventSource | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Options | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.Extensions.Primitives | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| Microsoft.NET.StringTools | 18.4.0 | MIT | <https://github.com/dotnet/msbuild>, commit `6e61e96` |
+| Microsoft.VisualStudio.Threading.Only | 17.14.15 | MIT | <https://github.com/microsoft/vs-threading>, commit `a6094b6` |
+| Microsoft.VisualStudio.Validation | 17.13.22 | MIT | <https://github.com/microsoft/vs-validation>, commit `fd7027e` |
+| Microsoft.Win32.SystemEvents | 6.0.0 | MIT | <https://github.com/dotnet/runtime>, commit `4822e3c` |
+| ModelContextProtocol | 1.4.1 | Apache-2.0 | <https://github.com/modelcontextprotocol/csharp-sdk>, commit `2b7fd35` |
+| ModelContextProtocol.Core | 1.4.1 | Apache-2.0 | <https://github.com/modelcontextprotocol/csharp-sdk>, commit `2b7fd35` |
+| Nerdbank.MessagePack | 1.2.4 | MIT | <https://github.com/AArnott/Nerdbank.MessagePack>, commit `5a6876d` |
+| Nerdbank.Streams | 2.13.16 | MIT | <https://github.com/AArnott/Nerdbank.Streams>, commit `c51a94a` |
+| Newtonsoft.Json | 13.0.4 | MIT | <https://github.com/JamesNK/Newtonsoft.Json>, commit `4e13299` |
+| OpenTelemetry | 1.17.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-dotnet>, commit `e432cd5` |
+| OpenTelemetry.Api | 1.17.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-dotnet>, commit `e432cd5` |
+| OpenTelemetry.Api.ProviderBuilderExtensions | 1.17.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-dotnet>, commit `e432cd5` |
+| OpenTelemetry.Exporter.OpenTelemetryProtocol | 1.17.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-dotnet>, commit `e432cd5` |
+| OpenTelemetry.Extensions.Hosting | 1.17.0 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-dotnet>, commit `e432cd5` |
+| Polly.Core | 8.7.0 | BSD-3-Clause | <https://github.com/App-vNext/Polly>, commit `a824c6b` |
+| PolyType | 1.3.1 | MIT | <https://github.com/eiriktsarpalis/PolyType>, commit `a887f0b` |
+| QRCoder | 1.7.0 | MIT | <https://github.com/Shane32/QRCoder>, commit `2dc55ee` |
+| Semver | 3.0.0 | MIT | <https://github.com/WalkerCodeRanger/semver>, commit `801ae36` |
+| StreamJsonRpc | 2.25.29 | MIT | <https://github.com/microsoft/vs-streamjsonrpc>, commit `332cc17` |
+| System.Diagnostics.DiagnosticSource | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| System.Diagnostics.EventLog | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| System.Drawing.Common | 6.0.0 | MIT | <https://github.com/dotnet/runtime>, commit `4822e3c` |
+| System.IO.Hashing | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| System.IO.Pipelines | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| System.Memory | 4.6.3 | MIT | <https://github.com/dotnet/maintenance-packages>, commit `f62ca00` |
+| System.Net.ServerSentEvents | 10.0.7 | MIT | <https://github.com/dotnet/dotnet>, commit `b16286c` |
+| System.Runtime.CompilerServices.Unsafe | 6.1.2 | MIT | <https://github.com/dotnet/maintenance-packages>, commit `f62ca00` |
+| System.Text.Encodings.Web | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| System.Text.Json | 10.0.14 | MIT | <https://github.com/dotnet/dotnet>, commit `0427b9a` |
+| YamlDotNet | 18.1.0 | MIT | <https://github.com/aaubry/YamlDotNet>, commit `748334a` |
+
+None of these is inside a Queuey artefact, so their licence texts and notices
+are not reproduced here: each package carries its own, and NuGet restores it
+from nuget.org with the package.
+
 ### .NET runtime
 
 MIT License. Copyright (c) .NET Foundation and Contributors. Source:
@@ -158,7 +260,9 @@ MIT License. Copyright (c) .NET Foundation and Contributors. Source:
 
 Each release's binaries carry the newest .NET 8 servicing release that the
 release build's .NET SDK publishes for `net8.0`. v0.1.0-preview.14 was built
-with SDK 9.0.319, which publishes 8.0.32.
+with SDK 9.0.319, which publishes 8.0.32. The release build of v1.0.0 uses the
+newest .NET 9 SDK when it runs; the runtime it publishes replaces the row above
+once that build has shown it.
 
 ### Not distributed
 
@@ -167,7 +271,8 @@ them and no Queuey package declares them as dependencies:
 
 - `Microsoft.SourceLink.GitHub` 8.0.0, with `Microsoft.SourceLink.Common` and
   `Microsoft.Build.Tasks.Git` 8.0.0 (MIT): build-time only; they add source
-  links to the symbols.
+  links to the symbols. This holds for `Queuey.Server.Hosting` and
+  `Queuey.Aspire.Hosting` as for the other packages.
 - `Microsoft.NET.ILLink.Tasks` (MIT): .NET SDK tooling used while publishing
   the binaries.
 - `NETStandard.Library` 2.0.3, the netstandard2.0 reference assemblies the

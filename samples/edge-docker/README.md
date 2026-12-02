@@ -12,8 +12,8 @@ nodes ──MQTT QoS 1──▶ Mosquitto ──▶ Queuey Edge ══ uplink �
 
 No .NET is needed: Edge is the self-contained `queuey` binary from a
 [GitHub release](https://github.com/Queuey-AI/queuey-client/releases), on
-Debian slim (`edge/Dockerfile`). The Compose file builds `0.1.0-preview.14`
-(`QUEUEY_VERSION` picks another). Use at least `0.1.0-preview.14`: before it,
+Debian slim (`edge/Dockerfile`). The Compose file builds `1.0.0`
+(`QUEUEY_VERSION` picks another). Use `1.0.0` or later. Before `0.1.0-preview.14`,
 a recreated Edge container opened a new session on the broker, and what the
 broker had queued for the old one was never delivered. Before
 `0.1.0-preview.13`, a spool did not free the space of small events it had
@@ -29,7 +29,7 @@ handed over, so a small spool that filled stayed full, and binaries before
   `queuey listen`, as in step 3.
 - Python 3 for the checker in `check/` (standard library only).
 - The `queuey` CLI on your own machine for the keys and `queuey listen`
-  (`dotnet tool install -g Queuey.Cli --prerelease`, or a release binary).
+  (`dotnet tool install -g Queuey.Cli`, or a release binary).
 
 ## 1. The queue
 

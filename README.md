@@ -3,11 +3,11 @@
 The official .NET SDK for [Queuey](https://queuey.ai) — a webhooks / event-distribution
 platform. **Decorate, sync, publish.**
 
-> Status: early preview. The packages are on NuGet as previews, so add them with `--prerelease`, and the API
-> surface may still change.
+> Status: 1.0.0, the first stable release. The packages are on NuGet as stable versions, and from here a version number
+> says what changed: a breaking change to a package's public API comes only with a new major version.
 
 ```bash
-dotnet add package Queuey.Client --prerelease
+dotnet add package Queuey.Client
 queuey keys mint --write .env              # the app's signing key, for its workspace; the secret is never shown
 queuey keys mint --write user-secrets      # or into the .NET project's user secrets
 ```
@@ -1053,8 +1053,7 @@ it once as a global .NET tool and call `queuey`:
 dotnet run --project src/Queuey.Client.Cli -- <command> [options]
 
 # …or install it from NuGet as a global tool (invoked as `queuey`)
-# --prerelease is required while every version is a preview
-dotnet tool install --global Queuey.Cli --prerelease
+dotnet tool install --global Queuey.Cli
 
 # …or, with no .NET at all, take the self-contained binary for your platform
 # (osx-arm64, osx-x64, linux-x64, linux-arm64, win-x64) from the latest release

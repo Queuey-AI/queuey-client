@@ -206,13 +206,13 @@ public static class Recommendation
         switch (send)
         {
             case SendPath.ClientFromExistingDurability:
-                yield return "Add Queuey.Client to the project that owns the consumer: dotnet add package Queuey.Client --prerelease.";
+                yield return "Add Queuey.Client to the project that owns the consumer: dotnet add package Queuey.Client.";
                 yield return "Publish from inside the consumer that already runs after the commit — not from the request path.";
                 yield return "Keep your bus or outbox. Queuey is the destination, not a replacement for it.";
                 break;
 
             case SendPath.Edge:
-                yield return "Add Queuey.Edge to the producing project: dotnet add package Queuey.Edge --prerelease.";
+                yield return "Add Queuey.Edge to the producing project: dotnet add package Queuey.Edge.";
                 yield return "Point Storage.Path at the durable disk, not a temp directory.";
                 yield return "Publish with PublishAsync — it commits locally before it returns, and transfer, retries and backlog draining are Edge's job.";
                 // Edge-signering (Kenneth 2026-10-09): Edge signerer med samme nøkkel som klienten, lest etter de samme reglene.
@@ -231,7 +231,7 @@ public static class Recommendation
                 break;
 
             case SendPath.EdgeDaemon:
-                yield return "Install the queuey CLI on the machine: dotnet tool install -g Queuey.Cli --prerelease, " +
+                yield return "Install the queuey CLI on the machine: dotnet tool install -g Queuey.Cli, " +
                              $"or — with no .NET — the self-contained binary for its platform from {ReleasesUrl}.";
                 yield return "Run: queuey edge run --spool /var/lib/queuey/spool.db --listen 7300, with the signing key in its " +
                              $"environment: load {DaemonEnvironmentFile} as the service's environment file (systemd EnvironmentFile=). " +
@@ -241,7 +241,7 @@ public static class Recommendation
                 break;
 
             case SendPath.Client:
-                yield return "Add Queuey.Client (dotnet add package Queuey.Client --prerelease) and publish to the ingress, with the workspace's signing key " +
+                yield return "Add Queuey.Client (dotnet add package Queuey.Client) and publish to the ingress, with the workspace's signing key " +
                              (write == SecretTarget.UserSecretsWord
                                  ? "from the user secrets (QueueyOptions.UseSettings(key => builder.Configuration[key]))."
                                  : "from the environment, and in Development from .env (QueueyOptions.UseEnvironmentVariables()).");
