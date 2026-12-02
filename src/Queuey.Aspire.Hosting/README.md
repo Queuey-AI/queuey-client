@@ -1,6 +1,13 @@
-# Aspire.Hosting.Queuey
+# Queuey.Aspire.Hosting
 
 A self-hosted Queuey in your Aspire AppHost, for local development.
+
+```bash
+dotnet add package Queuey.Aspire.Hosting
+```
+
+`AddQueuey` and `WithReference` are in the `Aspire.Hosting` namespace, as Aspire's own integrations are, so the AppHost
+needs no extra `using`.
 
 ```csharp
 var queuey = builder.AddQueuey("queuey", "1.0.0");

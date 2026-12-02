@@ -1162,7 +1162,7 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 
 The same installation is there for .NET without the CLI: `QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.0"))`
 in [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) starts it and returns the addresses and a key for
-Queuey.Client, and `builder.AddQueuey("queuey", "1.0.0")` in [`Aspire.Hosting.Queuey`](src/Aspire.Hosting.Queuey/README.md)
+Queuey.Client, and `builder.AddQueuey("queuey", "1.0.0")` in [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md)
 does it in an AppHost, where `WithReference(queuey)` gives an app those as environment variables.
 
 ### Exit codes
