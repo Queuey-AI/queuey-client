@@ -43,6 +43,8 @@ The first stable release. Every package is 1.0.0 and is released together with t
 - The packages are stable versions on NuGet. `--prerelease` is no longer needed in `dotnet add package` or
   `dotnet tool install`.
 - Queuey.Client.Waas: `CredentialResult`'s properties are `init`, as every other result type's are.
+- A Queuey package depends on the other Queuey packages at exactly its own version. Mixing versions in one project is
+  refused when the packages are restored, instead of failing when the app runs.
 
 ### Removed
 

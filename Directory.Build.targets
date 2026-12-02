@@ -26,4 +26,24 @@
     <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
   </PropertyGroup>
 
+  <!--
+    A Queuey package depends on its sibling packages at exactly its own version, [1.0.0] and not >= 1.0.0. The packages
+    are released together and use each other's internals (Queuey.Client.Waas reads Queuey.Client's, Queuey.Edge.Mqtt reads
+    Queuey.Edge's), so two different versions side by side can fail at run time. With the exact version NuGet refuses the
+    mix at restore instead, and says which packages disagree.
+  -->
+  <Target Name="PinSiblingPackageVersions" AfterTargets="_GetProjectReferenceVersions" Condition="'$(IsPackable)' == 'true'">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Every package carries Queuey's mark, the one queuey.ai uses, so the seven read as one family on nuget.org. -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <PackageIcon>icon.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
 </Project>
