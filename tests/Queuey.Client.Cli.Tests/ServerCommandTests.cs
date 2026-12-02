@@ -67,7 +67,9 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(64, File.ReadAllText(Path.Combine(_dir, "oidc-client-secret")).Trim().Length);
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_dir, "oidc-client-secret")));
+            // Konsollet leser hemmeligheten som sin egen bruker i containeren, så filen er lesbar for alle (0644). Det er
+            // mappen som holder andre brukere på maskinen ute: bare eieren kommer inn (0700).
+            Assert.Equal(ServerFolder.ReadableInContainers, File.GetUnixFileMode(Path.Combine(_dir, "oidc-client-secret")));
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_dir));
         }
 

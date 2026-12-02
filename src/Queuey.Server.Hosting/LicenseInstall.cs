@@ -93,6 +93,10 @@ internal static class LicenseFile
             // En kandidat fra en kjøring som ble drept, står kanskje igjen; den erstattes.
             File.Delete(candidate);
             File.WriteAllText(candidate, license);
+            // Serveren leser filen som sin egen bruker i containeren. Med en streng umask ville den blitt 0600 og uleselig
+            // der på Linux; mappen rundt slipper bare denne brukeren inn.
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(candidate, ServerFolder.ReadableInContainers);
 
             // Serveren dømmer kandidaten med License__Path pekt på den, mens filen den bruker står urørt ved siden av.
             LicenseAnswer answer = await ServerLicense.ReadAsync(folder, $"{FolderInContainer}/{CandidateName}", ct);

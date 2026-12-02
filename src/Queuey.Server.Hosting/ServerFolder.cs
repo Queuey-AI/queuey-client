@@ -290,6 +290,34 @@ internal sealed class ServerFolder
         writer.Write(content);
     }
 
+    /// <summary>
+    /// Writes a file a container reads: the console's client secret, which the console's container reads as its own user.
+    /// On Linux a bind-mounted file keeps its owner and mode, so a file only this user may read (0600) is unreadable in
+    /// the container whenever the user's id is not the container's. It is readable by all (0644) instead, inside the
+    /// installation folder, which only this user can enter (<see cref="CreatePrivate"/>): no other user on the machine
+    /// reaches the file, and Docker mounts it by its own right.
+    /// </summary>
+    // Funnet 2026-12-02 på en ren Linux-runner: konsollet startet på nytt i løkke med «AUTH_CLIENT_SECRET_FILE … cannot be
+    // read». Docker Desktop viser filene som lesbare uansett eier, så det syntes aldri på macOS.
+    public static void WriteForContainers(string path, string content)
+    {
+        if (System.IO.File.Exists(path))
+            System.IO.File.Delete(path);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = ReadableInContainers;
+        using var stream = new FileStream(path, options);
+        using var writer = new StreamWriter(stream);
+        writer.Write(content);
+        // Opprettingsmodusen kuttes av prosessens umask; denne settes derfor også etterpå.
+        if (!OperatingSystem.IsWindows())
+            System.IO.File.SetUnixFileMode(path, ReadableInContainers);
+    }
+
+    /// <summary>The mode of a file a container reads as another user: 0644.</summary>
+    internal const UnixFileMode ReadableInContainers =
+        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+
     private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
     /// <summary>

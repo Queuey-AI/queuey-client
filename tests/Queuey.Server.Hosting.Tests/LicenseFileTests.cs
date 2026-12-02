@@ -114,6 +114,18 @@ public sealed class LicenseFileTests : IDisposable
         Assert.False(File.Exists(Candidate));
     }
 
+    // På Linux beholder en montert fil eier og modus, og serveren leser den som sin egen bruker i containeren.
+    [Fact]
+    public async Task The_installed_license_is_readable_by_the_servers_user_in_the_container()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        await LicenseFile.InstallAsync(_folder, Token, CancellationToken.None);
+
+        Assert.Equal(ServerFolder.ReadableInContainers, File.GetUnixFileMode(Target));
+    }
+
     [Fact]
     public async Task A_cancelled_judgement_leaves_the_license_file_and_no_candidate()
     {
