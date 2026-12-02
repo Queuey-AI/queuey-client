@@ -1514,6 +1514,12 @@ Two files, and the difference matters:
 | `~/.queuey/config.json` | Each profile's connection: `license` / `tenant` / `apiBase` / `ingressBase`, and `apiKey` unless you log in | **Never.** It lives in your home folder, readable only by you |
 | `~/.queuey/credentials.json` | The login's tokens, written by `queuey login` | **Never.** Only the CLI writes it, readable only by you |
 
+## Reporting bugs and vulnerabilities
+
+A bug goes in a [public issue](https://github.com/Queuey-AI/queuey-client/issues/new/choose), also when
+it is in the self-hosted server or console. A security vulnerability is reported privately: see
+[SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
