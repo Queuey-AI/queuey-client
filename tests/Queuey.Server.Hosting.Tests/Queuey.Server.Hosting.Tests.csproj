@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Queuey.Server.Hosting\Queuey.Server.Hosting.csproj" />
-    <ProjectReference Include="..\..\src\Aspire.Hosting.Queuey\Aspire.Hosting.Queuey.csproj" />
+    <ProjectReference Include="..\..\src\Queuey.Aspire.Hosting\Queuey.Aspire.Hosting.csproj" />
   </ItemGroup>
 
 </Project>

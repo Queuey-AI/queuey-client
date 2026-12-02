@@ -12,6 +12,7 @@ namespace Queuey.Client.Waas;
 /// the policy's decision, and approved in Queuey's inbox when the policy gives a plan to a person. An apply writes a plan with
 /// <see cref="SyncOptions.Plan"/>. Registered by <c>AddQueuey</c>.
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyPlans
 {
     /// <summary>

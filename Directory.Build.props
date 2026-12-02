@@ -1,11 +1,14 @@
 <Project>
 
   <PropertyGroup>
-    <Version>0.1.0-preview.14</Version>
+    <Version>1.0.0</Version>
     <Authors>Queuey</Authors>
     <Company>Queuey</Company>
     <Product>Queuey.Client</Product>
-    <Copyright>Copyright © Queuey</Copyright>
+    <!-- Samme rettighetshaver som LICENSE-filene. -->
+    <Copyright>Copyright © 2026 Queuey AS</Copyright>
+    <!-- Endringsloggen ved taggen for versjonen, ikke en kopi av teksten i hver pakke. -->
+    <PackageReleaseNotes>https://github.com/Queuey-AI/queuey-client/blob/v$(Version)/CHANGELOG.md</PackageReleaseNotes>
 
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

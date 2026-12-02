@@ -1,0 +1,258 @@
+#nullable enable
+const Queuey.Edge.EdgeStorageOptions.DefaultHeadroomBytes = 4194304 -> long
+const Queuey.Edge.QueueyEdgeEnvironmentVariables.HealthApiKey = "QUEUEY_EDGE_HEALTH_API_KEY" -> string!
+const Queuey.Edge.QueueyEdgeEnvironmentVariables.NodeId = "QUEUEY_NODE_ID" -> string!
+Queuey.Edge.AcceptedTransfer
+Queuey.Edge.AcceptedTransfer.AcceptedTransfer(string! Queue, string! TransferId, string? EventId, bool Replayed, System.DateTimeOffset AtUtc) -> void
+Queuey.Edge.AcceptedTransfer.AtUtc.get -> System.DateTimeOffset
+Queuey.Edge.AcceptedTransfer.AtUtc.init -> void
+Queuey.Edge.AcceptedTransfer.EventId.get -> string?
+Queuey.Edge.AcceptedTransfer.EventId.init -> void
+Queuey.Edge.AcceptedTransfer.Queue.get -> string!
+Queuey.Edge.AcceptedTransfer.Queue.init -> void
+Queuey.Edge.AcceptedTransfer.Replayed.get -> bool
+Queuey.Edge.AcceptedTransfer.Replayed.init -> void
+Queuey.Edge.AcceptedTransfer.TransferId.get -> string!
+Queuey.Edge.AcceptedTransfer.TransferId.init -> void
+Queuey.Edge.EdgeHealth
+Queuey.Edge.EdgeHealth.EdgeHealth(Queuey.Edge.EdgeState State, long PendingCount, System.TimeSpan? OldestPendingAge, long StorageUsageBytes, System.DateTimeOffset? LastSuccessfulCloudContact, Queuey.Edge.TransferFailure? LastTransferFailure, long QuarantinedCount, bool StorageDurabilityWarning, System.DateTimeOffset? NextTransferAttemptUtc = null, Queuey.Edge.HealthReportRejection? HealthReportRejection = null, Queuey.Edge.AcceptedTransfer? LastAcceptedTransfer = null, long? StorageLimitBytes = null, System.Collections.Generic.IReadOnlyList<Queuey.Edge.EdgeIntakeHealth!>? Intakes = null) -> void
+Queuey.Edge.EdgeHealth.HasRoomFor(long payloadBytes) -> bool
+Queuey.Edge.EdgeHealth.HealthReportRejection.get -> Queuey.Edge.HealthReportRejection?
+Queuey.Edge.EdgeHealth.HealthReportRejection.init -> void
+Queuey.Edge.EdgeHealth.Intakes.get -> System.Collections.Generic.IReadOnlyList<Queuey.Edge.EdgeIntakeHealth!>?
+Queuey.Edge.EdgeHealth.Intakes.init -> void
+Queuey.Edge.EdgeHealth.LastAcceptedTransfer.get -> Queuey.Edge.AcceptedTransfer?
+Queuey.Edge.EdgeHealth.LastAcceptedTransfer.init -> void
+Queuey.Edge.EdgeHealth.LastSuccessfulCloudContact.get -> System.DateTimeOffset?
+Queuey.Edge.EdgeHealth.LastSuccessfulCloudContact.init -> void
+Queuey.Edge.EdgeHealth.LastTransferFailure.get -> Queuey.Edge.TransferFailure?
+Queuey.Edge.EdgeHealth.LastTransferFailure.init -> void
+Queuey.Edge.EdgeHealth.NextTransferAttemptUtc.get -> System.DateTimeOffset?
+Queuey.Edge.EdgeHealth.NextTransferAttemptUtc.init -> void
+Queuey.Edge.EdgeHealth.OldestPendingAge.get -> System.TimeSpan?
+Queuey.Edge.EdgeHealth.OldestPendingAge.init -> void
+Queuey.Edge.EdgeHealth.PendingCount.get -> long
+Queuey.Edge.EdgeHealth.PendingCount.init -> void
+Queuey.Edge.EdgeHealth.QuarantinedCount.get -> long
+Queuey.Edge.EdgeHealth.QuarantinedCount.init -> void
+Queuey.Edge.EdgeHealth.State.get -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeHealth.State.init -> void
+Queuey.Edge.EdgeHealth.StorageDurabilityWarning.get -> bool
+Queuey.Edge.EdgeHealth.StorageDurabilityWarning.init -> void
+Queuey.Edge.EdgeHealth.StorageLimitBytes.get -> long?
+Queuey.Edge.EdgeHealth.StorageLimitBytes.init -> void
+Queuey.Edge.EdgeHealth.StorageUsageBytes.get -> long
+Queuey.Edge.EdgeHealth.StorageUsageBytes.init -> void
+Queuey.Edge.EdgeHealthReportOptions
+Queuey.Edge.EdgeHealthReportOptions.ApiKey.get -> string?
+Queuey.Edge.EdgeHealthReportOptions.ApiKey.set -> void
+Queuey.Edge.EdgeHealthReportOptions.EdgeHealthReportOptions() -> void
+Queuey.Edge.EdgeHealthReportOptions.NodeId.get -> string?
+Queuey.Edge.EdgeHealthReportOptions.NodeId.set -> void
+Queuey.Edge.EdgeHealthReportOptions.NodeName.get -> string?
+Queuey.Edge.EdgeHealthReportOptions.NodeName.set -> void
+Queuey.Edge.EdgeHealthReportOptions.ReportInterval.get -> System.TimeSpan
+Queuey.Edge.EdgeHealthReportOptions.ReportInterval.set -> void
+Queuey.Edge.EdgeHealthReportOptions.ReportToCloud.get -> bool
+Queuey.Edge.EdgeHealthReportOptions.ReportToCloud.set -> void
+Queuey.Edge.EdgeIntakeCounters
+Queuey.Edge.EdgeIntakeCounters.Accepted.get -> long
+Queuey.Edge.EdgeIntakeCounters.Accepted.init -> void
+Queuey.Edge.EdgeIntakeCounters.Deferred.get -> long
+Queuey.Edge.EdgeIntakeCounters.Deferred.init -> void
+Queuey.Edge.EdgeIntakeCounters.Duplicates.get -> long
+Queuey.Edge.EdgeIntakeCounters.Duplicates.init -> void
+Queuey.Edge.EdgeIntakeCounters.EdgeIntakeCounters(long Received, long Accepted, long Deferred, long Rejected, long Unrouted, long RetainedSkipped, long Lost, long Duplicates = 0, long WithoutId = 0) -> void
+Queuey.Edge.EdgeIntakeCounters.Lost.get -> long
+Queuey.Edge.EdgeIntakeCounters.Lost.init -> void
+Queuey.Edge.EdgeIntakeCounters.Received.get -> long
+Queuey.Edge.EdgeIntakeCounters.Received.init -> void
+Queuey.Edge.EdgeIntakeCounters.Rejected.get -> long
+Queuey.Edge.EdgeIntakeCounters.Rejected.init -> void
+Queuey.Edge.EdgeIntakeCounters.RetainedSkipped.get -> long
+Queuey.Edge.EdgeIntakeCounters.RetainedSkipped.init -> void
+Queuey.Edge.EdgeIntakeCounters.Unrouted.get -> long
+Queuey.Edge.EdgeIntakeCounters.Unrouted.init -> void
+Queuey.Edge.EdgeIntakeCounters.WithoutId.get -> long
+Queuey.Edge.EdgeIntakeCounters.WithoutId.init -> void
+Queuey.Edge.EdgeIntakeHealth
+Queuey.Edge.EdgeIntakeHealth.Connected.get -> bool
+Queuey.Edge.EdgeIntakeHealth.Connected.init -> void
+Queuey.Edge.EdgeIntakeHealth.Counters.get -> Queuey.Edge.EdgeIntakeCounters!
+Queuey.Edge.EdgeIntakeHealth.Counters.init -> void
+Queuey.Edge.EdgeIntakeHealth.EdgeIntakeHealth(string! Name, bool Connected, bool Paused, System.DateTimeOffset? LastMessageAtUtc, System.DateTimeOffset? LastConnectedAtUtc, string? LastError, Queuey.Edge.EdgeIntakeCounters! Counters) -> void
+Queuey.Edge.EdgeIntakeHealth.LastConnectedAtUtc.get -> System.DateTimeOffset?
+Queuey.Edge.EdgeIntakeHealth.LastConnectedAtUtc.init -> void
+Queuey.Edge.EdgeIntakeHealth.LastError.get -> string?
+Queuey.Edge.EdgeIntakeHealth.LastError.init -> void
+Queuey.Edge.EdgeIntakeHealth.LastMessageAtUtc.get -> System.DateTimeOffset?
+Queuey.Edge.EdgeIntakeHealth.LastMessageAtUtc.init -> void
+Queuey.Edge.EdgeIntakeHealth.Name.get -> string!
+Queuey.Edge.EdgeIntakeHealth.Name.init -> void
+Queuey.Edge.EdgeIntakeHealth.Paused.get -> bool
+Queuey.Edge.EdgeIntakeHealth.Paused.init -> void
+Queuey.Edge.EdgeIntakeRegistry
+Queuey.Edge.EdgeIntakeRegistry.EdgeIntakeRegistry() -> void
+Queuey.Edge.EdgeIntakeRegistry.Register(Queuey.Edge.IEdgeIntake! intake) -> void
+Queuey.Edge.EdgeIntakeRegistry.Snapshot() -> System.Collections.Generic.IReadOnlyList<Queuey.Edge.EdgeIntakeHealth!>!
+Queuey.Edge.EdgeLocalEndpointOptions
+Queuey.Edge.EdgeLocalEndpointOptions.EdgeLocalEndpointOptions() -> void
+Queuey.Edge.EdgeLocalEndpointOptions.Port.get -> int?
+Queuey.Edge.EdgeLocalEndpointOptions.Port.set -> void
+Queuey.Edge.EdgeState
+Queuey.Edge.EdgeState.Backlogged = 1 -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeState.Healthy = 0 -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeState.RequiresAction = 2 -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeState.StorageFaulted = 4 -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeState.StorageFull = 3 -> Queuey.Edge.EdgeState
+Queuey.Edge.EdgeStorageOptions
+Queuey.Edge.EdgeStorageOptions.Durability.get -> Queuey.Edge.SpoolDurability
+Queuey.Edge.EdgeStorageOptions.Durability.set -> void
+Queuey.Edge.EdgeStorageOptions.EdgeStorageOptions() -> void
+Queuey.Edge.EdgeStorageOptions.HeadroomBytes.get -> long
+Queuey.Edge.EdgeStorageOptions.HeadroomBytes.set -> void
+Queuey.Edge.EdgeStorageOptions.MaxSpoolBytes.get -> long
+Queuey.Edge.EdgeStorageOptions.MaxSpoolBytes.set -> void
+Queuey.Edge.EdgeStorageOptions.Path.get -> string!
+Queuey.Edge.EdgeStorageOptions.Path.set -> void
+Queuey.Edge.EdgeStorageOptions.PayloadKey.get -> byte[]?
+Queuey.Edge.EdgeStorageOptions.PayloadKey.set -> void
+Queuey.Edge.EdgeStorageOptions.SettledRetention.get -> System.TimeSpan
+Queuey.Edge.EdgeStorageOptions.SettledRetention.set -> void
+Queuey.Edge.EdgeStorageOptions.SpoolAgeWarningThreshold.get -> System.TimeSpan
+Queuey.Edge.EdgeStorageOptions.SpoolAgeWarningThreshold.set -> void
+Queuey.Edge.EdgeTransferOptions
+Queuey.Edge.EdgeTransferOptions.BackoffBase.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.BackoffBase.set -> void
+Queuey.Edge.EdgeTransferOptions.BackoffCap.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.BackoffCap.set -> void
+Queuey.Edge.EdgeTransferOptions.ClaimLease.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.ClaimLease.set -> void
+Queuey.Edge.EdgeTransferOptions.EdgeTransferOptions() -> void
+Queuey.Edge.EdgeTransferOptions.IdlePollInterval.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.IdlePollInterval.set -> void
+Queuey.Edge.EdgeTransferOptions.MaxConcurrency.get -> int
+Queuey.Edge.EdgeTransferOptions.MaxConcurrency.set -> void
+Queuey.Edge.EdgeTransferOptions.QueuePausedProbe.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.QueuePausedProbe.set -> void
+Queuey.Edge.EdgeTransferOptions.RequiresActionProbeCap.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.RequiresActionProbeCap.set -> void
+Queuey.Edge.EdgeTransferOptions.RequiresActionProbeInitial.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.RequiresActionProbeInitial.set -> void
+Queuey.Edge.EdgeTransferOptions.TransferTimeout.get -> System.TimeSpan
+Queuey.Edge.EdgeTransferOptions.TransferTimeout.set -> void
+Queuey.Edge.HealthReportRejection
+Queuey.Edge.HealthReportRejection.Advice.get -> string!
+Queuey.Edge.HealthReportRejection.AtUtc.get -> System.DateTimeOffset
+Queuey.Edge.HealthReportRejection.AtUtc.init -> void
+Queuey.Edge.HealthReportRejection.HealthReportRejection(int StatusCode, System.DateTimeOffset AtUtc) -> void
+Queuey.Edge.HealthReportRejection.StatusCode.get -> int
+Queuey.Edge.HealthReportRejection.StatusCode.init -> void
+Queuey.Edge.IEdgeIntake
+Queuey.Edge.IEdgeIntake.Snapshot() -> Queuey.Edge.EdgeIntakeHealth!
+Queuey.Edge.IQueueyEdgeHealth
+Queuey.Edge.IQueueyEdgeHealth.Snapshot() -> Queuey.Edge.EdgeHealth!
+Queuey.Edge.IQueueyPublisher
+Queuey.Edge.IQueueyPublisher.PublishAsync(string! queue, byte[]! payload, string! contentType, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Edge.PublishReceipt!>!
+Queuey.Edge.IQueueyPublisher.PublishAsync<T>(string! queue, T payload, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Edge.PublishReceipt!>!
+Queuey.Edge.PublishReceipt
+Queuey.Edge.PublishReceipt.AcceptedAtUtc.get -> System.DateTimeOffset
+Queuey.Edge.PublishReceipt.AcceptedAtUtc.init -> void
+Queuey.Edge.PublishReceipt.AlreadyAccepted.get -> bool
+Queuey.Edge.PublishReceipt.AlreadyAccepted.init -> void
+Queuey.Edge.PublishReceipt.OccurredAtUtc.get -> System.DateTimeOffset
+Queuey.Edge.PublishReceipt.OccurredAtUtc.init -> void
+Queuey.Edge.PublishReceipt.PublishReceipt() -> void
+Queuey.Edge.PublishReceipt.Queue.get -> string!
+Queuey.Edge.PublishReceipt.Queue.init -> void
+Queuey.Edge.PublishReceipt.TransferId.get -> string!
+Queuey.Edge.PublishReceipt.TransferId.init -> void
+Queuey.Edge.QueueyEdge
+Queuey.Edge.QueueyEdgeEnvironmentVariables
+Queuey.Edge.QueueyEdgeNode
+Queuey.Edge.QueueyEdgeNode.DisposeAsync() -> System.Threading.Tasks.ValueTask
+Queuey.Edge.QueueyEdgeNode.Health.get -> Queuey.Edge.EdgeHealth!
+Queuey.Edge.QueueyEdgeNode.KickAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+Queuey.Edge.QueueyEdgeNode.Name.get -> string!
+Queuey.Edge.QueueyEdgeNode.Options.get -> Queuey.Edge.QueueyEdgeOptions!
+Queuey.Edge.QueueyEdgeNode.PublishAsync(string! queue, byte[]! payload, string! contentType, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Edge.PublishReceipt!>!
+Queuey.Edge.QueueyEdgeNode.PublishAsync<T>(string! queue, T payload, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Edge.PublishReceipt!>!
+Queuey.Edge.QueueyEdgeOptions
+Queuey.Edge.QueueyEdgeOptions.ApiKey.get -> string?
+Queuey.Edge.QueueyEdgeOptions.ApiKey.set -> void
+Queuey.Edge.QueueyEdgeOptions.Environment.get -> Queuey.Client.QueueyEnvironment
+Queuey.Edge.QueueyEdgeOptions.Environment.set -> void
+Queuey.Edge.QueueyEdgeOptions.Health.get -> Queuey.Edge.EdgeHealthReportOptions!
+Queuey.Edge.QueueyEdgeOptions.HttpMessageHandlerFactory.get -> System.Func<System.Net.Http.HttpMessageHandler!>?
+Queuey.Edge.QueueyEdgeOptions.HttpMessageHandlerFactory.set -> void
+Queuey.Edge.QueueyEdgeOptions.IngressBaseAddress.get -> System.Uri?
+Queuey.Edge.QueueyEdgeOptions.IngressBaseAddress.set -> void
+Queuey.Edge.QueueyEdgeOptions.LocalEndpoint.get -> Queuey.Edge.EdgeLocalEndpointOptions!
+Queuey.Edge.QueueyEdgeOptions.MaxPayloadBytes.get -> int?
+Queuey.Edge.QueueyEdgeOptions.MaxPayloadBytes.set -> void
+Queuey.Edge.QueueyEdgeOptions.QueueyEdgeOptions() -> void
+Queuey.Edge.QueueyEdgeOptions.ResolveIngressBaseAddress() -> System.Uri!
+Queuey.Edge.QueueyEdgeOptions.SigningKeyId.get -> string?
+Queuey.Edge.QueueyEdgeOptions.SigningKeyId.set -> void
+Queuey.Edge.QueueyEdgeOptions.SigningSecret.get -> string?
+Queuey.Edge.QueueyEdgeOptions.SigningSecret.set -> void
+Queuey.Edge.QueueyEdgeOptions.Source.get -> string?
+Queuey.Edge.QueueyEdgeOptions.Source.set -> void
+Queuey.Edge.QueueyEdgeOptions.Storage.get -> Queuey.Edge.EdgeStorageOptions!
+Queuey.Edge.QueueyEdgeOptions.TenantPublicId.get -> string?
+Queuey.Edge.QueueyEdgeOptions.TenantPublicId.set -> void
+Queuey.Edge.QueueyEdgeOptions.Transfer.get -> Queuey.Edge.EdgeTransferOptions!
+Queuey.Edge.QueueyEdgeOptions.UseEnvironmentVariables(System.Func<string!, string?>? read = null) -> Queuey.Edge.QueueyEdgeOptions!
+Queuey.Edge.QueueyEdgeOptions.UseSettings(Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Queuey.Edge.QueueyEdgeOptions!
+Queuey.Edge.QueueyEdgeOptions.UseSettings(System.Func<string!, string?>! read) -> Queuey.Edge.QueueyEdgeOptions!
+Queuey.Edge.QueueyEdgeOptions.Validate() -> void
+Queuey.Edge.QueueyEdgeServiceCollectionExtensions
+Queuey.Edge.QueueyPayloadRejectedException
+Queuey.Edge.QueueyPayloadRejectedException.QueueyPayloadRejectedException(string! message, System.Exception? innerException = null) -> void
+Queuey.Edge.QueueySpoolFullException
+Queuey.Edge.QueueySpoolFullException.QueueySpoolFullException(string! message) -> void
+Queuey.Edge.QueueyStorageFaultedException
+Queuey.Edge.QueueyStorageFaultedException.QueueyStorageFaultedException(string! message) -> void
+Queuey.Edge.SpoolDurability
+Queuey.Edge.SpoolDurability.Durable = 0 -> Queuey.Edge.SpoolDurability
+Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.Accepted = 0 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.EventRejected = 4 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.RequiresAction = 3 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.Throttled = 2 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.Transient = 1 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferClass.Unknown = 5 -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferFailure
+Queuey.Edge.TransferFailure.AtUtc.get -> System.DateTimeOffset
+Queuey.Edge.TransferFailure.AtUtc.init -> void
+Queuey.Edge.TransferFailure.Class.get -> Queuey.Edge.TransferClass
+Queuey.Edge.TransferFailure.Class.init -> void
+Queuey.Edge.TransferFailure.Message.get -> string?
+Queuey.Edge.TransferFailure.Message.init -> void
+Queuey.Edge.TransferFailure.Reason.get -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferFailure.Reason.init -> void
+Queuey.Edge.TransferFailure.StatusCode.get -> int?
+Queuey.Edge.TransferFailure.StatusCode.init -> void
+Queuey.Edge.TransferFailure.TransferFailure(Queuey.Edge.TransferClass Class, Queuey.Edge.TransferReason Reason, int? StatusCode, System.DateTimeOffset AtUtc, string? Message) -> void
+Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.Accepted = 0 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.AuthenticationRejected = 30 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.BillingBlocked = 34 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.ClockSkew = 36 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.CloudServerError = 14 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.ConnectionRefused = 12 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.ConnectionReset = 13 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.DnsFailure = 11 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.Forbidden = 31 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.MalformedRequest = 40 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.PayloadTooLarge = 41 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.QueuePaused = 33 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.RateLimited = 20 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.Replayed = 1 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.RouteUnknown = 32 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.Timeout = 10 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.TlsFailure = 35 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.Unclassified = 99 -> Queuey.Edge.TransferReason
+Queuey.Edge.TransferReason.UnsupportedContentType = 42 -> Queuey.Edge.TransferReason
+static Queuey.Edge.QueueyEdge.StartAsync(System.Action<Queuey.Edge.QueueyEdgeOptions!>! configure, Microsoft.Extensions.Logging.ILoggerFactory? loggerFactory = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Edge.QueueyEdgeNode!>!
+static Queuey.Edge.QueueyEdgeServiceCollectionExtensions.AddQueueyEdge(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Queuey.Edge.QueueyEdgeOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

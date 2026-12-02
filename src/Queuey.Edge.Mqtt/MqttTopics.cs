@@ -3,7 +3,7 @@ using System;
 namespace Queuey.Edge.Mqtt;
 
 /// <summary>Pure topic helpers, kept separate so routing is testable without a broker.</summary>
-public static class MqttTopics
+internal static class MqttTopics
 {
     /// <summary>MQTT topic-filter matching per the spec: <c>+</c> one level, <c>#</c> the rest (last level only).</summary>
     public static bool Matches(string filter, string topic)

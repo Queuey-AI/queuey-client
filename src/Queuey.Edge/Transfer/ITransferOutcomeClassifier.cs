@@ -9,7 +9,7 @@ namespace Queuey.Edge;
 /// re-dispatch on status codes downstream — the same discipline the Cloud
 /// delivery engine applies to its own (separate, unshared) FailureClass.
 /// </summary>
-public interface ITransferOutcomeClassifier
+internal interface ITransferOutcomeClassifier
 {
     /// <summary>Classifies an HTTP response that arrived.</summary>
     TransferOutcome ClassifyResponse(int statusCode, string? bodySnippet, RetryConditionHeaderValue? retryAfter, DateTimeOffset atUtc, int attempt);

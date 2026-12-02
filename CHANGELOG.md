@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to the Queuey .NET packages and the `queuey` CLI are in this file, newest first. The format is
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the packages follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0, as the README's stability rule describes.
+
+## [1.0.0] - 2026-12-02
+
+The first stable release. Every package is 1.0.0 and is released together with the others:
+
+- **Queuey.Client**: publish events to Queuey's ingress, signed with the workspace's key, and verify the signature on
+  Queuey's deliveries. `netstandard2.0` and `net8.0`.
+- **Queuey.Client.Waas**: declare queues and streams in code, apply a `queuey.deploy.json`, and manage a workspace's
+  queues, credentials and integrations through Queuey's API. `netstandard2.0` and `net8.0`.
+- **Queuey.Edge**: durable local publishing for machines with an unreliable uplink. An event is on disk before
+  `PublishAsync` returns, and Edge delivers it to Queuey when it can.
+- **Queuey.Edge.Mqtt**: an MQTT source for Edge, which takes messages from a local broker into the Edge spool.
+- **Queuey.Server.Hosting**: runs a self-hosted Queuey on this machine for local development, and gives an app its
+  addresses and a key.
+- **Queuey.Aspire.Hosting**: the same self-hosted Queuey as a resource in an Aspire AppHost.
+- **Queuey.Cli**: the `queuey` tool, as a .NET tool and as a self-contained binary per platform.
+
+### Added
+
+- `queuey server` runs a self-hosted Queuey on this machine with Docker Compose: `init`, `start`, `status`, `logs`,
+  `stop`, `upgrade` and `license install`. `init` sets up Queuey 1.0.0 unless `--version` names another pinned
+  version; `upgrade` always takes `--version`. `start` waits until every service is healthy and proves the
+  installation with a test delivery to a receiver on this machine.
+- `queuey server status` shows the installation's license as the server judges it, the events received against what
+  the license covers, and the activation code.
+- `queuey server license install <file>` installs a license file only after the running server has accepted it for
+  this installation; any other file leaves the current license as it was.
+- Queuey.Server.Hosting: `QueueyServer.EnsureRunningAsync` starts the installation `queuey server` uses and returns
+  the addresses and a key for Queuey.Client.
+- Queuey.Aspire.Hosting: `builder.AddQueuey("queuey", "1.0.0")` and `WithReference(queuey)`.
+- Each library package lists its public API in `PublicAPI.Shipped.txt`, and the build fails when the code differs from
+  it.
+- `samples/edge-docker`: `run-faults.sh` crashes Edge with a backlog, recreates its container and kills the broker,
+  and counts what each one lost.
+
+### Changed
+
+- The packages are stable versions on NuGet. `--prerelease` is no longer needed in `dotnet add package` or
+  `dotnet tool install`.
+- Queuey.Client.Waas: `CredentialResult`'s properties are `init`, as every other result type's are.
+- A Queuey package depends on the other Queuey packages at exactly its own version. Mixing versions in one project is
+  refused when the packages are restored, instead of failing when the app runs.
+
+### Removed
+
+These were public in 0.1.0-preview.14 and are internal from 1.0.0. They are how the packages work inside, not
+something an application calls; code that used them no longer compiles.
+
+- Queuey.Edge: `IEventSpool`, `SqliteEventSpool`, `SpoolAccept`, `ClaimedEvent`, `SpoolStats`, `EventEnvelope`,
+  `SpoolPayloadProtection`, `ITransferChannel`, `TransferAttempt`, `CloudAck`, `ITransferOutcomeClassifier`,
+  `TransferOutcome`, `TransferEvidence`, `IEdgeClock`, `EdgeNodeIdentity`, `EdgeMetaKeys`, `EdgeHealthReport`,
+  `EdgeHealthReportFailure` and `EdgeHealthReportIntake`. Encrypting the spool is still
+  `EdgeStorageOptions.PayloadKey` or `QUEUEY_SPOOL_KEY`.
+- Queuey.Edge.Mqtt: `MqttTopics`, `MqttRoute.ParseMany`, `MqttSourceOptions.ParseRetained`, and the `MqttSource`
+  constructor that takes the spool and the node's identity. `AddQueueyEdgeMqttSource` and the other two constructors
+  are unchanged.
+- Queuey.Client: `QueueyJson`.
+- Queuey.Client.Waas: `CanonicalJson`, `DeploymentPlanHash`, `DeploymentDestinations` and `QueueCodeWriter`. The
+  checks and the code behind them are unchanged: `apply` still refuses a delivery destination on this machine or a
+  private network that Queuey's delivery cannot reach, and `queuey pull --emit-code` still writes the queue
+  declarations.
+
+[1.0.0]: https://github.com/Queuey-AI/queuey-client/compare/v0.1.0-preview.14...v1.0.0

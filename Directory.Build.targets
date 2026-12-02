@@ -1,0 +1,49 @@
+<Project>
+
+  <!--
+    The public API of every library package is written down in PublicAPI.Shipped.txt beside its project, and the build
+    fails when the code and the file disagree (RS0016: added without being written down; RS0017: removed while still
+    written down). A change to a package's public API is therefore a change to that file, visible in review. New API goes
+    to PublicAPI.Unshipped.txt and moves to Shipped when it is released.
+
+    A target, not a prop: IsPackable and PackAsTool are set in the project file, after Directory.Build.props. The CLI is a
+    tool, not a library, so it has no public API to track.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' and '$(PackAsTool)' != 'true'">
+    <TrackPublicApi>true</TrackPublicApi>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TrackPublicApi)' == 'true'">
+    <!-- Byggetid alene: PrivateAssets="all" holder analysatoren ute av nuspec, så ingen forbruker får den. 3.3.4 og ikke
+         5.x: 3.3.4 kjører på kompilatoren i både .NET 8- og 9-SDK-en, en nyere analysator som ikke laster, ville stille
+         sluttet å vokte. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(TrackPublicApi)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
+  </PropertyGroup>
+
+  <!--
+    A Queuey package depends on its sibling packages at exactly its own version, [1.0.0] and not >= 1.0.0. The packages
+    are released together and use each other's internals (Queuey.Client.Waas reads Queuey.Client's, Queuey.Edge.Mqtt reads
+    Queuey.Edge's), so two different versions side by side can fail at run time. With the exact version NuGet refuses the
+    mix at restore instead, and says which packages disagree.
+  -->
+  <Target Name="PinSiblingPackageVersions" AfterTargets="_GetProjectReferenceVersions" Condition="'$(IsPackable)' == 'true'">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Every package carries Queuey's mark, the one queuey.ai uses, so the seven read as one family on nuget.org. -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true'">
+    <PackageIcon>icon.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>

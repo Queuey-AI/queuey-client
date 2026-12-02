@@ -9,6 +9,7 @@ namespace Queuey.Client;
 /// add the credential headers required by Queuey — the API key (<c>X-Api-Key</c>) or the
 /// HMAC signature set — given the request and its already-materialized body bytes.
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyAuthenticator
 {
     /// <summary>

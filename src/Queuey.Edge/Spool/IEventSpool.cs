@@ -20,7 +20,7 @@ namespace Queuey.Edge;
 ///     └── lease expiry           Quarantined → explicit retry | discard
 /// </code>
 /// </summary>
-public interface IEventSpool
+internal interface IEventSpool
 {
     /// <summary>
     /// Null while storage is healthy; the fault description once the spool
@@ -140,10 +140,10 @@ public interface IEventSpool
 /// The spool already held an event under this queue and transfer identity, so nothing new was written; the other fields
 /// describe that original accept.
 /// </param>
-public sealed record SpoolAccept(long SpoolId, string TransferId, DateTimeOffset AcceptedAtUtc, bool AlreadyAccepted = false);
+internal sealed record SpoolAccept(long SpoolId, string TransferId, DateTimeOffset AcceptedAtUtc, bool AlreadyAccepted = false);
 
 /// <summary>A leased row handed to the transfer loop.</summary>
-public sealed record ClaimedEvent(long SpoolId, EventEnvelope Envelope, int Attempts, TimeSpan LastDelay);
+internal sealed record ClaimedEvent(long SpoolId, EventEnvelope Envelope, int Attempts, TimeSpan LastDelay);
 
 /// <summary>
 /// Counters the health surface derives state from. NextAttemptUtc is the
@@ -152,7 +152,7 @@ public sealed record ClaimedEvent(long SpoolId, EventEnvelope Envelope, int Atte
 /// that is in fact waiting. Null when nothing is waiting (empty, or every
 /// eligible head is in flight right now).
 /// </summary>
-public sealed record SpoolStats(
+internal sealed record SpoolStats(
     long PendingCount,
     long QuarantinedCount,
     TimeSpan? OldestPendingAge,

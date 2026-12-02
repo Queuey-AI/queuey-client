@@ -1,5 +1,5 @@
 <Query Kind="Program">
-  <NuGetReference Version="0.1.0-preview.14" Prerelease="true">Queuey.Client.Waas</NuGetReference>
+  <NuGetReference Version="1.0.0">Queuey.Client.Waas</NuGetReference>
   <NuGetReference>Microsoft.Extensions.DependencyInjection</NuGetReference>
   <Namespace>Microsoft.Extensions.DependencyInjection</Namespace>
   <Namespace>Queuey.Client</Namespace>
@@ -11,7 +11,7 @@
 //
 // Prereqs:
 //  1. In LINQPad: F4 → "Add NuGet" → gear/Settings → add package source =
-//     /Users/Kenneth/Repos/queuey-client/artifacts   (then tick "Show prerelease")
+//     /Users/Kenneth/Repos/queuey-client/artifacts
 //  2. A Queuey backend running locally (Queuey.Api on :5223, Queuey.Ingress on :5084)
 //     and a tenant + license-wide API key.
 

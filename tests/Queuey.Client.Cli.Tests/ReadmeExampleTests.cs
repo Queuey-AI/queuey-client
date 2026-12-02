@@ -31,17 +31,19 @@ public sealed class ReadmeExampleTests : IDisposable
     }
 
     [Fact]
-    public void The_readme_says_the_packages_are_previews_on_nuget_and_that_an_app_publishes_with_a_signing_key()
+    public void The_readme_says_the_packages_are_stable_on_nuget_and_that_an_app_publishes_with_a_signing_key()
     {
-        // Blindtesten 2026-10-09 (funn 7) og docs-agenten: README sa at ingenting var på NuGet, kalte ApiKey en «license-wide
-        // FullAccess key», og en `dotnet add package` uten --prerelease feiler mens alt er preview.
+        // Blindtesten 2026-10-09 (funn 7) og docs-agenten: README sa at ingenting var på NuGet, og kalte ApiKey en
+        // «license-wide FullAccess key». Fra 1.0.0 (2026-12-02) er pakkene stabile, og en --prerelease i en installasjonslinje
+        // ville hentet en eldre preview der en nyere finnes, eller en fremtidig preview i stedet for den stabile.
         string readme = File.ReadAllText(Path.Combine(RepoRoot(), "README.md"));
 
         Assert.DoesNotContain("nothing is on NuGet", readme);
         Assert.DoesNotContain("FullAccess", readme);
+        Assert.DoesNotContain("early preview", readme);
         Assert.Contains("signing key", readme);
-        foreach (string line in readme.Split('\n').Where(l => l.Contains("dotnet add package", StringComparison.Ordinal)))
-            Assert.Contains("--prerelease", line);
+        Assert.Contains(readme.Split('\n'), l => l.Contains("dotnet add package", StringComparison.Ordinal));
+        Assert.DoesNotContain("--prerelease", readme);
     }
 
     [Fact]

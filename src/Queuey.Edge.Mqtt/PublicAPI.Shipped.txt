@@ -1,0 +1,49 @@
+#nullable enable
+override Queuey.Edge.Mqtt.MqttSource.Dispose() -> void
+Queuey.Edge.Mqtt.MqttRetainedMessages
+Queuey.Edge.Mqtt.MqttRetainedMessages.All = 2 -> Queuey.Edge.Mqtt.MqttRetainedMessages
+Queuey.Edge.Mqtt.MqttRetainedMessages.FirstSubscribe = 0 -> Queuey.Edge.Mqtt.MqttRetainedMessages
+Queuey.Edge.Mqtt.MqttRetainedMessages.Skip = 1 -> Queuey.Edge.Mqtt.MqttRetainedMessages
+Queuey.Edge.Mqtt.MqttRoute
+Queuey.Edge.Mqtt.MqttRoute.DefaultContentType.get -> string!
+Queuey.Edge.Mqtt.MqttRoute.DefaultContentType.set -> void
+Queuey.Edge.Mqtt.MqttRoute.EventType.get -> string?
+Queuey.Edge.Mqtt.MqttRoute.EventType.set -> void
+Queuey.Edge.Mqtt.MqttRoute.GroupKeySegment.get -> int?
+Queuey.Edge.Mqtt.MqttRoute.GroupKeySegment.set -> void
+Queuey.Edge.Mqtt.MqttRoute.IdempotencyKeyField.get -> string?
+Queuey.Edge.Mqtt.MqttRoute.IdempotencyKeyField.set -> void
+Queuey.Edge.Mqtt.MqttRoute.MqttRoute() -> void
+Queuey.Edge.Mqtt.MqttRoute.Queue.get -> string!
+Queuey.Edge.Mqtt.MqttRoute.Queue.set -> void
+Queuey.Edge.Mqtt.MqttRoute.TopicFilter.get -> string!
+Queuey.Edge.Mqtt.MqttRoute.TopicFilter.set -> void
+Queuey.Edge.Mqtt.MqttRoute.Validate() -> void
+Queuey.Edge.Mqtt.MqttSource
+Queuey.Edge.Mqtt.MqttSource.MqttSource(Queuey.Edge.Mqtt.MqttSourceOptions! options, Queuey.Edge.IQueueyPublisher! publisher, Microsoft.Extensions.Logging.ILogger<Queuey.Edge.Mqtt.MqttSource!>! logger) -> void
+Queuey.Edge.Mqtt.MqttSource.MqttSource(Queuey.Edge.Mqtt.MqttSourceOptions! options, Queuey.Edge.IQueueyPublisher! publisher, Microsoft.Extensions.Logging.ILogger<Queuey.Edge.Mqtt.MqttSource!>! logger, Queuey.Edge.IQueueyEdgeHealth? health, Queuey.Edge.EdgeIntakeRegistry? intakes) -> void
+Queuey.Edge.Mqtt.MqttSource.Snapshot() -> Queuey.Edge.EdgeIntakeHealth!
+Queuey.Edge.Mqtt.MqttSourceOptions
+Queuey.Edge.Mqtt.MqttSourceOptions.ClientId.get -> string?
+Queuey.Edge.Mqtt.MqttSourceOptions.ClientId.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.MqttSourceOptions() -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.Password.get -> string?
+Queuey.Edge.Mqtt.MqttSourceOptions.Password.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.Port.get -> int
+Queuey.Edge.Mqtt.MqttSourceOptions.Port.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.ReconnectDelay.get -> System.TimeSpan
+Queuey.Edge.Mqtt.MqttSourceOptions.ReconnectDelay.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.ReconnectDelayCap.get -> System.TimeSpan
+Queuey.Edge.Mqtt.MqttSourceOptions.ReconnectDelayCap.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.RetainedMessages.get -> Queuey.Edge.Mqtt.MqttRetainedMessages
+Queuey.Edge.Mqtt.MqttSourceOptions.RetainedMessages.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.Routes.get -> System.Collections.Generic.List<Queuey.Edge.Mqtt.MqttRoute!>!
+Queuey.Edge.Mqtt.MqttSourceOptions.Server.get -> string!
+Queuey.Edge.Mqtt.MqttSourceOptions.Server.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.Username.get -> string?
+Queuey.Edge.Mqtt.MqttSourceOptions.Username.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.UseTls.get -> bool
+Queuey.Edge.Mqtt.MqttSourceOptions.UseTls.set -> void
+Queuey.Edge.Mqtt.MqttSourceOptions.Validate() -> void
+Queuey.Edge.Mqtt.MqttSourceServiceCollectionExtensions
+static Queuey.Edge.Mqtt.MqttSourceServiceCollectionExtensions.AddQueueyEdgeMqttSource(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Queuey.Edge.Mqtt.MqttSourceOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

@@ -48,7 +48,7 @@ namespace Queuey.Edge;
 /// count against the limit. Shrinking the file back is the sweep's
 /// background job and never gates an accept.</para>
 /// </summary>
-public sealed class SqliteEventSpool : IEventSpool
+internal sealed class SqliteEventSpool : IEventSpool
 {
     internal const int CurrentSchemaVersion = 3;
     private const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";

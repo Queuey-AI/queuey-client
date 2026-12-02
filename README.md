@@ -3,11 +3,25 @@
 The official .NET SDK for [Queuey](https://queuey.ai) — a webhooks / event-distribution
 platform. **Decorate, sync, publish.**
 
-> Status: early preview. The packages are on NuGet as previews, so add them with `--prerelease`, and the API
-> surface may still change.
+> **Stable since 1.0.0.** What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+>
+> - **The libraries:** each package's public API is what its `PublicAPI.Shipped.txt` lists, and the build fails when
+>   the code differs from it. Something listed there is removed or changed only in a new major version; a minor
+>   version may add to it.
+> - **The interfaces** (`IQueueyService`, `IQueueyManagement`, `IQueueyIntegrations`, `IQueueyPlans`,
+>   `IQueueyIngress`, `IQueueyAuthenticator`, `ISyncRunResult`, `IQueueyBuilder`, and Edge's `IQueueyPublisher` and
+>   `IQueueyEdgeHealth`) are for calling, not for implementing: Queuey implements them, and a minor version may add
+>   members to them. Edge's `IEdgeIntake` is the exception: implement it for a source of your own, and it changes only
+>   in a major version.
+> - **The CLI:** commands, options, exit codes and the fields of `--json` output stay as they are within a major
+>   version. New ones may be added, so read JSON by field name and skip what you do not know, and where an output has
+>   `schemaVersion`, check it first. Text written for people may change in any version.
+> - **`Queuey.Aspire.Hosting`** is built on Aspire 13 and follows Aspire's major versions: moving to a new major
+>   version of Aspire comes with a new major version of the package.
+> - Use one version for every Queuey package in a project: they are released together and built for each other.
 
 ```bash
-dotnet add package Queuey.Client --prerelease
+dotnet add package Queuey.Client
 queuey keys mint --write .env              # the app's signing key, for its workspace; the secret is never shown
 queuey keys mint --write user-secrets      # or into the .NET project's user secrets
 ```
@@ -48,14 +62,17 @@ its secrets from the platform, and a file in the working folder read silently th
 - Public IDs only (`ten_`, `que_`, `cat_`, `pkg_`).
 - HMAC and API-key auth handled invisibly.
 
-**Four packages, four jobs.** Take only the ones you need:
+**Seven packages, one version.** Take only the ones you need:
 
 | | For |
 | --- | --- |
 | [`Queuey.Client`](#queueyclient) | Publishing events, and verifying the ones Queuey delivers back |
 | [`Queuey.Edge`](#durable-local-publishing-queueyedge) | Publishing from somewhere the network is unreliable |
+| [`Queuey.Edge.Mqtt`](src/Queuey.Edge.Mqtt/README.md) | Taking messages from a local MQTT broker into Edge |
 | [`Queuey.Client.Waas`](#queues-declare-where-your-events-land) | Declaring queues, streams and delivery in code |
-| [`Queuey.Cli`](#cli-queuey) | Deploys, local webhook debugging, operating an Edge spool |
+| [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) | A self-hosted Queuey on your machine for local development |
+| [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md) | The same, as a resource in an Aspire AppHost |
+| [`Queuey.Cli`](#cli-queuey) | Deploys, local webhook debugging, operating an Edge spool, running Queuey locally |
 
 ## Durable local publishing (`Queuey.Edge`)
 
@@ -1053,8 +1070,7 @@ it once as a global .NET tool and call `queuey`:
 dotnet run --project src/Queuey.Client.Cli -- <command> [options]
 
 # …or install it from NuGet as a global tool (invoked as `queuey`)
-# --prerelease is required while every version is a preview
-dotnet tool install --global Queuey.Cli --prerelease
+dotnet tool install --global Queuey.Cli
 
 # …or, with no .NET at all, take the self-contained binary for your platform
 # (osx-arm64, osx-x64, linux-x64, linux-arm64, win-x64) from the latest release
@@ -1153,7 +1169,7 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 
 | Command | What it does |
 | --- | --- |
-| `server init --version <v>` | Set up that version for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder |
+| `server init` | Set up Queuey 1.0.0, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version |
 | `server start` | Start it, wait until it is healthy, and run a test delivery to a receiver on this machine. The first start makes you the owner |
 | `server status` / `server logs` | Each service's state and health, the license and its activation code; or the logs |
 | `server stop` | Stop it and keep the data; `--delete-data` deletes the data, and asks first |
@@ -1162,7 +1178,7 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 
 The same installation is there for .NET without the CLI: `QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.0"))`
 in [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) starts it and returns the addresses and a key for
-Queuey.Client, and `builder.AddQueuey("queuey", "1.0.0")` in [`Aspire.Hosting.Queuey`](src/Aspire.Hosting.Queuey/README.md)
+Queuey.Client, and `builder.AddQueuey("queuey", "1.0.0")` in [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md)
 does it in an AppHost, where `WithReference(queuey)` gives an app those as environment variables.
 
 ### Exit codes

@@ -442,7 +442,7 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "license", "install", file, "--dir", _dir);
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Contains("queuey server init --version", run.Stderr);
+        Assert.Contains("`queuey server init`", run.Stderr);
         Assert.False(Directory.Exists(_dir));
     }
 }

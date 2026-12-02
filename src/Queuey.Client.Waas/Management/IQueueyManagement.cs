@@ -8,6 +8,7 @@ namespace Queuey.Client.Waas;
 /// Control-plane management: create tenants and queues. Targets the API host with
 /// <c>X-Api-Key</c> + <c>X-License-PublicId</c> (needs <c>tenant.write</c>/<c>queue.write</c>).
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyManagement
 {
     /// <summary>

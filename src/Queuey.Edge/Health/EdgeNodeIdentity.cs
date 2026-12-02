@@ -15,7 +15,7 @@ namespace Queuey.Edge;
 /// written there. It lives as long as the spool file does, so a new spool is a new node unless the id is configured.
 /// </para>
 /// </summary>
-public sealed class EdgeNodeIdentity
+internal sealed class EdgeNodeIdentity
 {
     private readonly QueueyEdgeOptions _options;
     private readonly IEventSpool _spool;

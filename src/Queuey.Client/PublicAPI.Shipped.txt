@@ -1,0 +1,240 @@
+#nullable enable
+const Queuey.Client.QueueyEnvironmentVariables.ApiBase = "QUEUEY_API_BASE" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.ApiKey = "QUEUEY_API_KEY" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.DeliverySecret = "QUEUEY_DELIVERY_SECRET" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.IngressBase = "QUEUEY_INGRESS_BASE" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.License = "QUEUEY_LICENSE" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.SigningKeyId = "QUEUEY_SIGNING_KEY_ID" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.SigningSecret = "QUEUEY_SIGNING_SECRET" -> string!
+const Queuey.Client.QueueyEnvironmentVariables.Tenant = "QUEUEY_TENANT" -> string!
+const Queuey.Client.QueueyHeaders.ApiKey = "X-Api-Key" -> string!
+const Queuey.Client.QueueyHeaders.ContentSha256 = "X-Queuey-Content-SHA256" -> string!
+const Queuey.Client.QueueyHeaders.EventId = "X-Queuey-Event-Id" -> string!
+const Queuey.Client.QueueyHeaders.EventType = "X-Queuey-Event-Type" -> string!
+const Queuey.Client.QueueyHeaders.GroupKey = "X-Queuey-Group-Key" -> string!
+const Queuey.Client.QueueyHeaders.IdempotencyKey = "Idempotency-Key" -> string!
+const Queuey.Client.QueueyHeaders.IdempotentReplay = "X-Queuey-Idempotent-Replay" -> string!
+const Queuey.Client.QueueyHeaders.KeyId = "X-Queuey-Key-Id" -> string!
+const Queuey.Client.QueueyHeaders.LicensePublicId = "X-License-PublicId" -> string!
+const Queuey.Client.QueueyHeaders.Nonce = "X-Queuey-Nonce" -> string!
+const Queuey.Client.QueueyHeaders.Signature = "X-Queuey-Signature" -> string!
+const Queuey.Client.QueueyHeaders.Signatures = "X-Queuey-Signatures" -> string!
+const Queuey.Client.QueueyHeaders.Source = "X-Queuey-Source" -> string!
+const Queuey.Client.QueueyHeaders.Timestamp = "X-Queuey-Timestamp" -> string!
+const Queuey.Client.QueueyName.MaxLength = 64 -> int
+Queuey.Client.ApiKeyAuthenticator
+Queuey.Client.ApiKeyAuthenticator.ApiKeyAuthenticator(string! apiKey) -> void
+Queuey.Client.ApiKeyAuthenticator.AuthenticateAsync(System.Net.Http.HttpRequestMessage! request, byte[]! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.BearerTokenAuthenticator
+Queuey.Client.BearerTokenAuthenticator.AuthenticateAsync(System.Net.Http.HttpRequestMessage! request, byte[]! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.BearerTokenAuthenticator.BearerTokenAuthenticator(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>! token) -> void
+Queuey.Client.HmacRequestSigner
+Queuey.Client.HmacRequestSigner.AuthenticateAsync(System.Net.Http.HttpRequestMessage! request, byte[]! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.HmacRequestSigner.HmacRequestSigner(string! keyId, string! secret, System.Func<System.DateTimeOffset>? clock = null, System.Func<string!>? nonceFactory = null) -> void
+Queuey.Client.IQueueyAuthenticator
+Queuey.Client.IQueueyAuthenticator.AuthenticateAsync(System.Net.Http.HttpRequestMessage! request, byte[]! body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.IQueueyIngress
+Queuey.Client.IQueueyIngress.PublishAsync(string! queueName, byte[]! payload, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.IQueueyIngress.PublishAsync<T>(string! queueName, T payload, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.IQueueyIngress.PublishSandboxAsync(string! queueName, byte[]! payload, Queuey.Client.SandboxPublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.IQueueyIngress.PublishSandboxAsync<T>(string! queueName, T payload, Queuey.Client.SandboxPublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.PublishOptions
+Queuey.Client.PublishOptions.ContentType.get -> string?
+Queuey.Client.PublishOptions.ContentType.set -> void
+Queuey.Client.PublishOptions.EventType.get -> string?
+Queuey.Client.PublishOptions.EventType.set -> void
+Queuey.Client.PublishOptions.GroupKey.get -> string?
+Queuey.Client.PublishOptions.GroupKey.set -> void
+Queuey.Client.PublishOptions.IdempotencyKey.get -> string?
+Queuey.Client.PublishOptions.IdempotencyKey.set -> void
+Queuey.Client.PublishOptions.OccurredAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.PublishOptions.OccurredAtUtc.set -> void
+Queuey.Client.PublishOptions.PublishOptions() -> void
+Queuey.Client.PublishOptions.Source.get -> string?
+Queuey.Client.PublishOptions.Source.set -> void
+Queuey.Client.PublishResult
+Queuey.Client.PublishResult.EventId.get -> string!
+Queuey.Client.PublishResult.EventId.init -> void
+Queuey.Client.PublishResult.Mode.get -> string!
+Queuey.Client.PublishResult.Mode.init -> void
+Queuey.Client.PublishResult.PublishResult() -> void
+Queuey.Client.PublishResult.QueuePublicId.get -> string!
+Queuey.Client.PublishResult.QueuePublicId.init -> void
+Queuey.Client.PublishResult.ReceivedAtUtc.get -> System.DateTimeOffset
+Queuey.Client.PublishResult.ReceivedAtUtc.init -> void
+Queuey.Client.PublishResult.Replayed.get -> bool
+Queuey.Client.PublishResult.Replayed.init -> void
+Queuey.Client.PublishResult.Sandbox.get -> Queuey.Client.SandboxPublishInfo?
+Queuey.Client.PublishResult.Sandbox.init -> void
+Queuey.Client.QueueyAuthException
+Queuey.Client.QueueyAuthException.QueueyAuthException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyCanonicalRequest
+Queuey.Client.QueueyClient
+Queuey.Client.QueueyClient.Dispose() -> void
+Queuey.Client.QueueyClient.Ingress.get -> Queuey.Client.IQueueyIngress!
+Queuey.Client.QueueyClient.QueueyClient(Queuey.Client.QueueyOptions! options) -> void
+Queuey.Client.QueueyClient.QueueyClient(Queuey.Client.QueueyOptions! options, System.Net.Http.HttpClient! httpClient) -> void
+Queuey.Client.QueueyConfigurationException
+Queuey.Client.QueueyConfigurationException.QueueyConfigurationException(string! message) -> void
+Queuey.Client.QueueyConflictException
+Queuey.Client.QueueyConflictException.QueueyConflictException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyDeliveryVerifier
+Queuey.Client.QueueyDeliveryVerifier.QueueyDeliveryVerifier(string! secret, Queuey.Client.QueueyDeliveryVerifierOptions? options = null) -> void
+Queuey.Client.QueueyDeliveryVerifier.Verify(string! method, System.Uri! requestUri, System.Func<string!, string?>! header, byte[]? body) -> Queuey.Client.QueueyVerificationResult
+Queuey.Client.QueueyDeliveryVerifierOptions
+Queuey.Client.QueueyDeliveryVerifierOptions.AcceptV1.get -> bool
+Queuey.Client.QueueyDeliveryVerifierOptions.AcceptV1.set -> void
+Queuey.Client.QueueyDeliveryVerifierOptions.Clock.get -> System.Func<System.DateTimeOffset>!
+Queuey.Client.QueueyDeliveryVerifierOptions.Clock.set -> void
+Queuey.Client.QueueyDeliveryVerifierOptions.ClockSkew.get -> System.TimeSpan
+Queuey.Client.QueueyDeliveryVerifierOptions.ClockSkew.set -> void
+Queuey.Client.QueueyDeliveryVerifierOptions.NonceAlreadySeen.get -> System.Func<string!, bool>?
+Queuey.Client.QueueyDeliveryVerifierOptions.NonceAlreadySeen.set -> void
+Queuey.Client.QueueyDeliveryVerifierOptions.QueueyDeliveryVerifierOptions() -> void
+Queuey.Client.QueueyEnvironment
+Queuey.Client.QueueyEnvironment.Production = 0 -> Queuey.Client.QueueyEnvironment
+Queuey.Client.QueueyEnvironmentVariables
+Queuey.Client.QueueyException
+Queuey.Client.QueueyException.ConsoleUrl.get -> string?
+Queuey.Client.QueueyException.ConsoleUrl.init -> void
+Queuey.Client.QueueyException.ErrorCode.get -> string?
+Queuey.Client.QueueyException.QueueyException(string! message, int? statusCode = null, string? errorCode = null, System.Exception? innerException = null) -> void
+Queuey.Client.QueueyException.StatusCode.get -> int?
+Queuey.Client.QueueyException.SuggestedAction.get -> string?
+Queuey.Client.QueueyException.SuggestedAction.init -> void
+Queuey.Client.QueueyForbiddenException
+Queuey.Client.QueueyForbiddenException.QueueyForbiddenException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyHeaders
+Queuey.Client.QueueyLoopDetectedException
+Queuey.Client.QueueyLoopDetectedException.QueueyLoopDetectedException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyName
+Queuey.Client.QueueyNotFoundException
+Queuey.Client.QueueyNotFoundException.QueueyNotFoundException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyOptions
+Queuey.Client.QueueyOptions.AccessTokenProvider.get -> System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>?
+Queuey.Client.QueueyOptions.AccessTokenProvider.set -> void
+Queuey.Client.QueueyOptions.ApiBaseAddress.get -> System.Uri?
+Queuey.Client.QueueyOptions.ApiBaseAddress.set -> void
+Queuey.Client.QueueyOptions.ApiKey.get -> string?
+Queuey.Client.QueueyOptions.ApiKey.set -> void
+Queuey.Client.QueueyOptions.DeliverySecret.get -> string?
+Queuey.Client.QueueyOptions.DeliverySecret.set -> void
+Queuey.Client.QueueyOptions.Environment.get -> Queuey.Client.QueueyEnvironment
+Queuey.Client.QueueyOptions.Environment.set -> void
+Queuey.Client.QueueyOptions.IngressBaseAddress.get -> System.Uri?
+Queuey.Client.QueueyOptions.IngressBaseAddress.set -> void
+Queuey.Client.QueueyOptions.LicensePublicId.get -> string?
+Queuey.Client.QueueyOptions.LicensePublicId.set -> void
+Queuey.Client.QueueyOptions.ManagementToken.get -> string?
+Queuey.Client.QueueyOptions.ManagementToken.set -> void
+Queuey.Client.QueueyOptions.QueueyOptions() -> void
+Queuey.Client.QueueyOptions.ResolveApiBaseAddress() -> System.Uri!
+Queuey.Client.QueueyOptions.ResolveIngressBaseAddress() -> System.Uri!
+Queuey.Client.QueueyOptions.SigningKeyId.get -> string?
+Queuey.Client.QueueyOptions.SigningKeyId.set -> void
+Queuey.Client.QueueyOptions.SigningSecret.get -> string?
+Queuey.Client.QueueyOptions.SigningSecret.set -> void
+Queuey.Client.QueueyOptions.Source.get -> string?
+Queuey.Client.QueueyOptions.Source.set -> void
+Queuey.Client.QueueyOptions.TenantPublicId.get -> string?
+Queuey.Client.QueueyOptions.TenantPublicId.set -> void
+Queuey.Client.QueueyOptions.Timeout.get -> System.TimeSpan
+Queuey.Client.QueueyOptions.Timeout.set -> void
+Queuey.Client.QueueyOptions.UseEnvironmentVariables(System.Func<string!, string?>? read = null) -> Queuey.Client.QueueyOptions!
+Queuey.Client.QueueyOptions.UseSettings(System.Func<string!, string?>! read) -> Queuey.Client.QueueyOptions!
+Queuey.Client.QueueyServiceCollectionExtensions
+Queuey.Client.QueueyValidationException
+Queuey.Client.QueueyValidationException.QueueyValidationException(string! message, string? errorCode = null) -> void
+Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.BodyHashMismatch = 4 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.MalformedTimestamp = 2 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.MissingHeaders = 1 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.MissingV2Signature = 7 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.None = 0 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.ReplayedNonce = 6 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.SignatureMismatch = 5 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationFailure.TimestampOutsideWindow = 3 -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationResult
+Queuey.Client.QueueyVerificationResult.ClaimedEventId.get -> string?
+Queuey.Client.QueueyVerificationResult.EventId.get -> string?
+Queuey.Client.QueueyVerificationResult.Failure.get -> Queuey.Client.QueueyVerificationFailure
+Queuey.Client.QueueyVerificationResult.IdempotencyKey.get -> string?
+Queuey.Client.QueueyVerificationResult.IsValid.get -> bool
+Queuey.Client.QueueyVerificationResult.KeyId.get -> string?
+Queuey.Client.QueueyVerificationResult.Nonce.get -> string?
+Queuey.Client.QueueyVerificationResult.QueueyVerificationResult() -> void
+Queuey.Client.QueueyVerificationResult.SignatureVersion.get -> int
+Queuey.Client.QueueyVerificationResult.SignedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.SandboxPolicy
+Queuey.Client.SandboxPolicy.DelayMs.get -> int
+Queuey.Client.SandboxPolicy.DelayMs.init -> void
+Queuey.Client.SandboxPolicy.FailCount.get -> int?
+Queuey.Client.SandboxPolicy.FailCount.init -> void
+Queuey.Client.SandboxPolicy.FailErrorMessage.get -> string?
+Queuey.Client.SandboxPolicy.FailErrorMessage.init -> void
+Queuey.Client.SandboxPolicy.FailStatusCode.get -> int
+Queuey.Client.SandboxPolicy.FailStatusCode.init -> void
+Queuey.Client.SandboxPolicy.JitterMs.get -> int
+Queuey.Client.SandboxPolicy.JitterMs.init -> void
+Queuey.Client.SandboxPolicy.Pattern.get -> int[]?
+Queuey.Client.SandboxPolicy.Pattern.init -> void
+Queuey.Client.SandboxPolicy.RateLimitRetryAfterSec.get -> int?
+Queuey.Client.SandboxPolicy.RateLimitRetryAfterSec.init -> void
+Queuey.Client.SandboxPolicy.SandboxPolicy() -> void
+Queuey.Client.SandboxPolicy.SuccessStatusCode.get -> int
+Queuey.Client.SandboxPolicy.SuccessStatusCode.init -> void
+Queuey.Client.SandboxPolicy.TimeoutMs.get -> int?
+Queuey.Client.SandboxPolicy.TimeoutMs.init -> void
+Queuey.Client.SandboxPolicy.TtlSec.get -> int
+Queuey.Client.SandboxPolicy.TtlSec.init -> void
+Queuey.Client.SandboxPublishInfo
+Queuey.Client.SandboxPublishInfo.Enabled.get -> bool
+Queuey.Client.SandboxPublishInfo.Enabled.init -> void
+Queuey.Client.SandboxPublishInfo.Policy.get -> Queuey.Client.SandboxPolicy?
+Queuey.Client.SandboxPublishInfo.Policy.init -> void
+Queuey.Client.SandboxPublishInfo.SandboxPublishInfo() -> void
+Queuey.Client.SandboxPublishOptions
+Queuey.Client.SandboxPublishOptions.ContentType.get -> string?
+Queuey.Client.SandboxPublishOptions.ContentType.set -> void
+Queuey.Client.SandboxPublishOptions.DelayMs.get -> int?
+Queuey.Client.SandboxPublishOptions.DelayMs.set -> void
+Queuey.Client.SandboxPublishOptions.EventType.get -> string?
+Queuey.Client.SandboxPublishOptions.EventType.set -> void
+Queuey.Client.SandboxPublishOptions.FailCount.get -> int?
+Queuey.Client.SandboxPublishOptions.FailCount.set -> void
+Queuey.Client.SandboxPublishOptions.FailMessage.get -> string?
+Queuey.Client.SandboxPublishOptions.FailMessage.set -> void
+Queuey.Client.SandboxPublishOptions.FailStatusCode.get -> int?
+Queuey.Client.SandboxPublishOptions.FailStatusCode.set -> void
+Queuey.Client.SandboxPublishOptions.GroupKey.get -> string?
+Queuey.Client.SandboxPublishOptions.GroupKey.set -> void
+Queuey.Client.SandboxPublishOptions.IdempotencyKey.get -> string?
+Queuey.Client.SandboxPublishOptions.IdempotencyKey.set -> void
+Queuey.Client.SandboxPublishOptions.JitterMs.get -> int?
+Queuey.Client.SandboxPublishOptions.JitterMs.set -> void
+Queuey.Client.SandboxPublishOptions.Pattern.get -> int[]?
+Queuey.Client.SandboxPublishOptions.Pattern.set -> void
+Queuey.Client.SandboxPublishOptions.RetryAfterSec.get -> int?
+Queuey.Client.SandboxPublishOptions.RetryAfterSec.set -> void
+Queuey.Client.SandboxPublishOptions.RunId.get -> string?
+Queuey.Client.SandboxPublishOptions.RunId.set -> void
+Queuey.Client.SandboxPublishOptions.SandboxPublishOptions() -> void
+Queuey.Client.SandboxPublishOptions.Source.get -> string?
+Queuey.Client.SandboxPublishOptions.Source.set -> void
+Queuey.Client.SandboxPublishOptions.SuccessStatusCode.get -> int?
+Queuey.Client.SandboxPublishOptions.SuccessStatusCode.set -> void
+Queuey.Client.SandboxPublishOptions.TimeoutMs.get -> int?
+Queuey.Client.SandboxPublishOptions.TimeoutMs.set -> void
+Queuey.Client.SandboxPublishOptions.TtlSec.get -> int?
+Queuey.Client.SandboxPublishOptions.TtlSec.set -> void
+static Queuey.Client.QueueyCanonicalRequest.Build(string! method, System.Uri! requestUri, string! timestamp, string! nonce, string! contentSha256) -> string!
+static Queuey.Client.QueueyCanonicalRequest.BuildV2(string! method, System.Uri! requestUri, string! timestamp, string! nonce, string! contentSha256, string? eventId, string? idempotencyKey) -> string!
+static Queuey.Client.QueueyCanonicalRequest.NormalizeQuery(string! rawQuery) -> string!
+static Queuey.Client.QueueyDeliveryVerifier.FromEnvironment(Queuey.Client.QueueyDeliveryVerifierOptions? options = null) -> Queuey.Client.QueueyDeliveryVerifier!
+static Queuey.Client.QueueyDeliveryVerifier.ReadKeyId(System.Func<string!, string?>! header) -> string?
+static Queuey.Client.QueueyName.EnsureValid(string? value, string! what = "name") -> void
+static Queuey.Client.QueueyName.Hint(string? value) -> string!
+static Queuey.Client.QueueyName.IsValid(string? value) -> bool
+static Queuey.Client.QueueyName.Normalize(string? value) -> string!
+static Queuey.Client.QueueyName.Validate(string? value) -> string?
+static Queuey.Client.QueueyServiceCollectionExtensions.AddQueueyClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Queuey.Client.QueueyOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

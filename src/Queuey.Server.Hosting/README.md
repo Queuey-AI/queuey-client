@@ -27,6 +27,6 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
 It needs Docker with Compose v2. It builds nothing, and nothing runs on restore or build: only a call to
 `EnsureRunningAsync` starts anything. It contains no Queuey server code.
 
-For an Aspire AppHost, use [Aspire.Hosting.Queuey](https://www.nuget.org/packages/Aspire.Hosting.Queuey).
+For an Aspire AppHost, use [Queuey.Aspire.Hosting](https://www.nuget.org/packages/Queuey.Aspire.Hosting).
 
 The package is MIT. The images it runs are Queuey's, under Queuey's own terms; see LICENSE.

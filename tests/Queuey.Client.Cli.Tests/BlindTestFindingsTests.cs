@@ -307,7 +307,7 @@ public sealed class BlindTestFindingsTests : IDisposable
         Assert.Contains("queuey keys mint --profile dev --write .env", next); // workspace-nøkkelen (blindtest 2, funn 7)
         Assert.DoesNotContain("keys mint --queue <queue>", next);
         Assert.Contains("needs a login that may manage keys", next);
-        Assert.Contains("--prerelease", next);
+        Assert.DoesNotContain("--prerelease", next); // 1.0.0 er stabil på NuGet (2026-12-02)
         Assert.DoesNotContain("minted in the console", next);
 
         CliRun human = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "advise", repo }), env: Env());

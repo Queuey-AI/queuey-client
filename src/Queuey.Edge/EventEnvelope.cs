@@ -9,7 +9,7 @@ namespace Queuey.Edge;
 /// fields are append-only; an Edge upgrade must read every version it ever
 /// wrote (spool-written-by-v1, drained-by-v2 is a release-gate test).
 /// </summary>
-public sealed record EventEnvelope(
+internal sealed record EventEnvelope(
     /// <summary>Envelope schema version this row was written with.</summary>
     int Version,
     /// <summary>The permanent transfer identity — the wire Idempotency-Key.</summary>

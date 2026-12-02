@@ -23,7 +23,7 @@ namespace Queuey.Client.Waas;
 /// <c>0</c>, and one larger than <c>decimal</c> holds is written in <c>double</c>'s round-trip form as .NET Core writes it,
 /// with an exponent (<c>1E+30</c>). Queuey computes state hashes with the same rules and the same test vectors.
 /// </summary>
-public static class CanonicalJson
+internal static class CanonicalJson
 {
     /// <summary>The version of these rules.</summary>
     public const int Version = 1;
@@ -154,7 +154,7 @@ public static class CanonicalJson
 /// <para>The id is <c>plan_</c> and the first 24 hex characters of the hash, so the same file against the same state gives
 /// the same id. Plans are not stored yet; once they are (Queuey F3.11), a stored plan carries an id of its own.</para>
 /// </remarks>
-public static class DeploymentPlanHash
+internal static class DeploymentPlanHash
 {
     /// <summary>The version of the hashed document.</summary>
     public const int Version = 1;

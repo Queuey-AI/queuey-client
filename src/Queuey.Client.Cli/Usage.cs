@@ -786,10 +786,12 @@ EDGE
                  the node id, so Queuey Cloud still sees the same node.
 
 SERVER
-  queuey server init --version <v> [--dir <path>] [--email <e>] [--console-port <p>] [--api-port <p>]
+  queuey server init [--version <v>] [--dir <path>] [--email <e>] [--console-port <p>] [--api-port <p>]
                      [--ingress-port <p>] [--idp-port <p>]
                  Sets up a self-hosted Queuey for this machine only, in ~/.queuey/server (or --dir,
-                 QUEUEY_SERVER_DIR; a new or empty folder): the Compose package for that version,
+                 QUEUEY_SERVER_DIR; a new or empty folder). The version is 1.0.0, the one this CLI
+                 was released with, unless --version names another pinned version (such as 1.1.0
+                 or 1.1.0-rc.1; never latest). It sets up the Compose package for that version,
                  copied out of the image ghcr.io/queuey-ai/server:<v> (pulled when it is not here),
                  a .env with every address on 127.0.0.1, the bundled Keycloak for sign-in and a
                  Compose project of the folder's own, the console's client secret, and
@@ -825,7 +827,8 @@ SERVER
                  Deletes the installation's data: docker compose down --volumes. Asks you to type
                  delete; without a terminal it needs --yes. The folder and its configuration stay.
   queuey server upgrade --version <v> [--dir <path>] [--no-test]
-                 A step of its own: takes a backup into backups/ first, replaces the package
+                 A step of its own, and --version is required: an upgrade never picks a version
+                 by itself. It takes a backup into backups/ first, replaces the package
                  files with the new version's (keeping .env, the secrets, the override, the
                  license and backups/), sets QUEUEY_VERSION, shows `migrate plan` (what the
                  migrations do and whether the previous version still runs on them), and starts

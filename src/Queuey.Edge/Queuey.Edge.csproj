@@ -30,6 +30,11 @@
     <InternalsVisibleTo Include="Queuey.Edge.Tests" />
     <!-- 'queuey edge recover' builds the salvaged spool with the spool's own schema (SpoolSalvage) without making it public API. -->
     <InternalsVisibleTo Include="Queuey.Client.Cli" />
+    <!-- 1.0.0 (2026-12-02): spolen, klokka, overføringen og nodens identitet er interne byggeklosser. MQTT-kilden bruker
+         spolen og identiteten, og CLI-testene åpner spolen direkte. Ingen av assemblyene er signert. -->
+    <InternalsVisibleTo Include="Queuey.Edge.Mqtt" />
+    <InternalsVisibleTo Include="Queuey.Edge.Mqtt.Tests" />
+    <InternalsVisibleTo Include="Queuey.Client.Cli.Tests" />
   </ItemGroup>
 
   <ItemGroup>

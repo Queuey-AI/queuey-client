@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Queuey.Client.Waas;
 
 /// <summary>Fluent registration of Queuey streams. Streams are registered explicitly; there is no implicit scan.</summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyBuilder
 {
     /// <summary>The underlying service collection, for advanced composition.</summary>

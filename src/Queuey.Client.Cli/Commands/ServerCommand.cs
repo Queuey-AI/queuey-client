@@ -17,7 +17,7 @@ namespace Queuey.Client.Cli;
 /// <c>docker compose</c> as the package's README describes.
 ///
 /// <code>
-/// queuey server init     --version &lt;v&gt; [--dir &lt;path&gt;] [--email &lt;e&gt;] [--console-port …]
+/// queuey server init     [--version &lt;v&gt;] [--dir &lt;path&gt;] [--email &lt;e&gt;] [--console-port …]
 /// queuey server start    [--dir] [--no-test]
 /// queuey server status   [--dir] [--json]
 /// queuey server logs     [service …] [--dir] [--follow] [--tail n] [--since t]
@@ -112,7 +112,9 @@ internal static class ServerCommand
 
     private static async Task<int> InitAsync(ServerFolder folder, ArgMap map, CancellationToken ct)
     {
-        string version = RequireVersion(map);
+        // Uten --version settes standardversjonen opp. Står --version uten verdi, er det en feil, ikke standarden; og
+        // upgrade krever alltid versjonen.
+        string version = map.Has("version") ? RequireVersion(map) : ServerFolder.DefaultVersion;
         LocalPorts ports = ReadPorts(map);
         string email = (map.Get("email") ?? LocalDeveloper.DefaultEmail).Trim();
         if (email.Count(c => c == '@') != 1 || email.StartsWith('@') || email.EndsWith('@'))

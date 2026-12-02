@@ -13,7 +13,7 @@ namespace Queuey.Edge;
 /// are absolute UTC instants (never "seconds ago") because the report may
 /// be read long after it was written.
 /// </summary>
-public sealed record EdgeHealthReport(
+internal sealed record EdgeHealthReport(
     [property: JsonPropertyName("nodeName")] string NodeName,
     [property: JsonPropertyName("edgeVersion")] string EdgeVersion,
     [property: JsonPropertyName("platform")] string Platform,
@@ -57,7 +57,7 @@ public sealed record EdgeHealthReport(
                 : null);
 }
 
-public sealed record EdgeHealthReportFailure(
+internal sealed record EdgeHealthReportFailure(
     [property: JsonPropertyName("class")] string Class,
     [property: JsonPropertyName("reason")] string Reason,
     [property: JsonPropertyName("statusCode")] int? StatusCode,
@@ -70,7 +70,7 @@ public sealed record EdgeHealthReportFailure(
 /// (<see cref="EdgeIntakeCounters"/>; <c>duplicates</c> and <c>withoutId</c> were
 /// added later and read as 0 from older nodes).
 /// </summary>
-public sealed record EdgeHealthReportIntake(
+internal sealed record EdgeHealthReportIntake(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("connected")] bool Connected,
     [property: JsonPropertyName("paused")] bool Paused,

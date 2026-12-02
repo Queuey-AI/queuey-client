@@ -14,7 +14,7 @@ namespace Queuey.Client.Waas;
 /// they belong: they differ per environment and carry credential references. Generating a type with a
 /// URL baked into it would undo the separation the whole design rests on.
 /// </remarks>
-public static class QueueCodeWriter
+internal static class QueueCodeWriter
 {
     /// <summary>Renders C# for every queue in <paramref name="file"/>, in a namespace of your choosing.</summary>
     public static string ForFile(DeploymentFile file, string @namespace = "Queues")

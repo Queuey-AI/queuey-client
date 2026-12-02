@@ -37,7 +37,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Queuey.Edge.Mqtt.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Queuey.Server.Hosting", "src\Queuey.Server.Hosting\Queuey.Server.Hosting.csproj", "{807D72D5-324C-4697-B659-599BFAE788E7}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aspire.Hosting.Queuey", "src\Aspire.Hosting.Queuey\Aspire.Hosting.Queuey.csproj", "{27E753AB-6735-44E5-B36C-CD38C9230FB0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Queuey.Aspire.Hosting", "src\Queuey.Aspire.Hosting\Queuey.Aspire.Hosting.csproj", "{27E753AB-6735-44E5-B36C-CD38C9230FB0}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Queuey.Server.Hosting.Tests", "tests\Queuey.Server.Hosting.Tests\Queuey.Server.Hosting.Tests.csproj", "{38A690DC-25F8-4C9B-9C11-7F764971E041}"
 EndProject

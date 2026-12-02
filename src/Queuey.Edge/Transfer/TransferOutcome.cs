@@ -74,7 +74,7 @@ public enum TransferReason
 /// a short excerpt of QUEUEY'S response — never the customer's payload
 /// bytes, which Edge does not log anywhere.
 /// </summary>
-public sealed record TransferEvidence(
+internal sealed record TransferEvidence(
     int? StatusCode,
     string? Snippet,
     DateTimeOffset AtUtc,
@@ -96,7 +96,7 @@ public sealed record TransferEvidence(
 /// humans. Produced in exactly one place (<see cref="ITransferOutcomeClassifier"/>);
 /// persisted on the spool row; never re-derived downstream.
 /// </summary>
-public sealed record TransferOutcome(
+internal sealed record TransferOutcome(
     TransferClass Class,
     TransferReason Reason,
     TransferEvidence? Evidence)

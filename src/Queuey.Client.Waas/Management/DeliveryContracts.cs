@@ -132,58 +132,58 @@ public sealed class DeliveryRateLimit
 public sealed class CredentialResult
 {
     /// <summary>Credential public id.</summary>
-    public string? PublicId { get; set; }
+    public string? PublicId { get; init; }
 
     /// <summary>The name a <c>credentialRef</c> points at.</summary>
-    public string? Name { get; set; }
+    public string? Name { get; init; }
 
     /// <summary>Credential type.</summary>
-    public string? Type { get; set; }
+    public string? Type { get; init; }
 
     /// <summary>Key id, for types that carry one.</summary>
-    public string? KeyId { get; set; }
+    public string? KeyId { get; init; }
 
     /// <summary>
     /// The version of the secret the credential holds: 1 for the one it was created with, one more each time a secret is
     /// stored under its name again. Set when it was just stored; null from a list, and from a Queuey that predates
     /// versions.
     /// </summary>
-    public int? Version { get; set; }
+    public int? Version { get; init; }
 
     /// <summary>
     /// When it was just stored: true when the name was new in the workspace, false when the value went to the credential
     /// under that name, which keeps its id. Null from a list, and from a Queuey that predates it.
     /// </summary>
-    public bool? Created { get; set; }
+    public bool? Created { get; init; }
 
     /// <summary>
     /// When it was just stored under a name the workspace has: true when the value replaced the credential's secret as a
     /// new version, false when it was the value the credential holds, which keeps its version and is usable again if it had
     /// expired. Null when the name was new, from a list, and from a Queuey that predates it.
     /// </summary>
-    public bool? SecretReplaced { get; set; }
+    public bool? SecretReplaced { get; init; }
 
     /// <summary>
     /// When it was just stored: true when the workspace's ingress waited for a credential by this name and verifies with it
     /// now. Null from a list, and from a Queuey that predates it, where the next <c>apply</c> points the ingress at it.
     /// </summary>
-    public bool? BoundWorkspace { get; set; }
+    public bool? BoundWorkspace { get; init; }
 
     /// <summary>When it was just stored: the queues (<c>que_…</c>) whose ingress waited for it and verifies with it now.</summary>
-    public IReadOnlyList<string>? BoundQueues { get; set; }
+    public IReadOnlyList<string>? BoundQueues { get; init; }
 
     /// <summary>
     /// When a rotation opened a grace window (Queuey F3.7): until when the secret it replaced still verifies at the ingress.
     /// Null when no window is open, and from a Queuey that predates rotations.
     /// </summary>
-    public System.DateTimeOffset? PreviousVersionValidUntil { get; set; }
+    public System.DateTimeOffset? PreviousVersionValidUntil { get; init; }
 
     /// <summary>
     /// When a rotation to the value the credential holds, without a grace window, closed the window that was open (Queuey
     /// F3.7): true, and the secret the last rotation replaced no longer verifies. Null from a Queuey that predates it, which
     /// left the window open.
     /// </summary>
-    public bool? GraceWindowClosed { get; set; }
+    public bool? GraceWindowClosed { get; init; }
 }
 
 // ── wire shapes ───────────────────────────────────────────────────────────────

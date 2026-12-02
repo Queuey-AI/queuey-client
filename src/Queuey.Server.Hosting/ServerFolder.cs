@@ -89,7 +89,7 @@ internal sealed class ServerFolder
         if (!HasPackage)
             throw new QueueyConfigurationException($"There is no Queuey installation in {Path}: it has no {ComposeFile}.")
             {
-                SuggestedAction = "Make one with `queuey server init --version <version>`, or point at yours with --dir.",
+                SuggestedAction = "Make one with `queuey server init`, or point at yours with --dir.",
             };
     }
 
@@ -113,6 +113,15 @@ internal sealed class ServerFolder
     /// <c>ghcr.io/queuey-ai/console</c>; the package's compose.yaml names that one itself.
     /// </summary>
     public const string ServerImageRepository = "ghcr.io/queuey-ai/server";
+
+    /// <summary>
+    /// The server version <c>queuey server init</c> sets up when no <c>--version</c> is given: the Queuey release this
+    /// package was released with. <c>queuey server upgrade</c> never uses it; an upgrade always names its version.
+    /// </summary>
+    // Ett sted for standardversjonen (1.0.0, 2026-12-02). Den følger klientutgivelsen, ikke serverens siste: en CLI som
+    // er gitt ut, setter opp den serveren den ble prøvd mot. Hev den når en ny server skal være standard for nye
+    // installasjoner. Intern med vilje: en offentlig const ville blitt bakt inn i den som kompilerer mot den.
+    public const string DefaultVersion = "1.0.0";
 
     /// <summary>The image a version runs, <c>ghcr.io/queuey-ai/server:&lt;version&gt;</c>, as the package's compose.yaml names it.</summary>
     public static string ServerImage(string version) => $"{ServerImageRepository}:{version}";
