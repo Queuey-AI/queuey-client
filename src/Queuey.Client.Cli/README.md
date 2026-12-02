@@ -78,6 +78,7 @@ queuey server status                     # services, then the license and the ac
 queuey server logs server --follow
 queuey server stop                       # keeps the data
 queuey server upgrade --version <newer>  # backup, new package, migrate plan, start
+queuey server license install <file>     # the server checks it, then it is the installation's license
 ```
 
 The package comes out of the server image for the version
@@ -99,6 +100,15 @@ the installation or buy a license with. `--json` carries the server's own
 license object as `license`. A server from before the license command, or one
 that is not running, shows the services as before and says why there is no
 license; the license never changes the exit code.
+
+`queuey server license install <file>` installs the license file you download
+from the Self-hosted tab in the Queuey console. The running server judges it
+first, and only a license it accepts for this installation replaces
+`license/queuey.license` in the folder; anything else leaves the current
+license as it was and says why. A license that is accepted but leaves the
+installation in grace or frozen is installed, and the output says so. The
+server takes it into use within a couple of minutes, without a restart.
+Renewing is done in the console; install the new file the same way.
 
 ## Configuration
 

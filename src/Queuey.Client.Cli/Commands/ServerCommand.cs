@@ -23,6 +23,7 @@ namespace Queuey.Client.Cli;
 /// queuey server logs     [service …] [--dir] [--follow] [--tail n] [--since t]
 /// queuey server stop     [--dir] [--delete-data [--yes]]
 /// queuey server upgrade  --version &lt;v&gt; [--dir] [--no-test]
+/// queuey server license install &lt;file&gt; [--dir] [--json]
 /// </code>
 /// </summary>
 // Selfhost 4.8 (2026-11-12). Pakken hentes ut av serverimaget for samme versjon, så CLI-en og Compose-pakken kan ikke gå i
@@ -45,6 +46,7 @@ internal static class ServerCommand
                 ["force"] = "Deleting the data is --delete-data, which asks first.",
             }),
         ["upgrade"] = new("server upgrade", flags: new[] { "no-test" }, values: new[] { "dir", "version" }),
+        ["license"] = ServerLicenseCommand.Options,
     };
 
     /// <summary>Whether a person is at a terminal. A seam: the tests are never at one.</summary>
@@ -69,6 +71,8 @@ internal static class ServerCommand
 
         if (!options.TryParse(rest, out ArgMap map, out int failure)) return failure;
         if (map.Has("help") || map.Has("h")) { Console.WriteLine(Usage.Text); return ExitCodes.Success; }
+        // Verbet og filen sjekkes før Docker spørres: en fil som ikke er en lisens, endrer ingenting.
+        ServerLicenseCommand.Request? license = sub == "license" ? ServerLicenseCommand.Parse(map) : null;
 
         // Ctrl+C stopper det som venter (logs --follow, start), og docker med det.
         using var cancel = new CancellationTokenSource();
@@ -79,7 +83,7 @@ internal static class ServerCommand
             ServerFolder folder = ServerFolder.Resolve(map.Get("dir"), CliHost.Env);
             await ServerDocker.RequireComposeAsync(cancel.Token);
             // Det som endrer installasjonen, tar samme lås som Queuey.Server.Hosting, så en AppHost som starter samtidig venter.
-            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade"
+            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade" or "license"
                 ? await FolderLock.TakeAsync(folder, Console.Error.WriteLine, cancel.Token)
                 : null;
             return sub switch
@@ -90,6 +94,7 @@ internal static class ServerCommand
                 "logs" => await LogsAsync(folder, map, cancel.Token),
                 "stop" => await StopAsync(folder, map, cancel.Token),
                 "upgrade" => await UpgradeAsync(folder, map, cancel.Token),
+                "license" => await ServerLicenseCommand.InstallAsync(folder, license!, map.Has("json"), cancel.Token),
                 _ => ExitCodes.Usage,
             };
         }
@@ -262,7 +267,7 @@ internal static class ServerCommand
 
     // Samme ordlyd som serverens egen `license`-utskrift, så det operatøren ser i status og i containeren, er det samme.
     // Teksten kommer fra serveren og vises i en terminal, så kontrolltegn fjernes.
-    private static IEnumerable<string> LicenseLines(LicenseAnswer answer)
+    internal static IEnumerable<string> LicenseLines(LicenseAnswer answer)
     {
         if (answer.License is not { } license)
         {

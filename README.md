@@ -1158,6 +1158,7 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 | `server status` / `server logs` | Each service's state and health, the license and its activation code; or the logs |
 | `server stop` | Stop it and keep the data; `--delete-data` deletes the data, and asks first |
 | `server upgrade --version <v>` | Back up, swap in the new version's package, show `migrate plan`, and start |
+| `server license install <file>` | Install a license file from the console, after the running server has accepted it for this installation; anything else leaves the current license as it was |
 
 The same installation is there for .NET without the CLI: `QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.0"))`
 in [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) starts it and returns the addresses and a key for

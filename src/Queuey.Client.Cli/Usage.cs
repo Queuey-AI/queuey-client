@@ -39,7 +39,7 @@ COMMANDS
   unlock         Lift the lock Queuey put on a queue's delivery.
   edge           Operate a Queuey Edge spool: status | retry | discard | recover | reset.
   server         Run a self-hosted Queuey on this machine with Docker Compose: server init | start | status |
-                 logs | stop | upgrade.
+                 logs | stop | upgrade | license install.
   whoami         Show the resolved hosts / tenant / license, and the key (masked) or the login.
 
 LOGIN
@@ -830,6 +830,16 @@ SERVER
                  license and backups/), sets QUEUEY_VERSION, shows `migrate plan` (what the
                  migrations do and whether the previous version still runs on them), and starts
                  it as start does. Going back is restoring that backup; see README.md.
+  queuey server license install <file> [--dir <path>] [--json]
+                 Installs a license file from the Self-hosted tab in the Queuey console as
+                 license/queuey.license in the folder. The running server judges it first,
+                 beside the license in force: one it does not accept for this installation
+                 is not installed, and the current license stays, byte for byte. Then the
+                 license as status shows it, and whether it is in grace or frozen. The server
+                 takes it into use within a couple of minutes, without a restart. --json
+                 prints { ""installed"": true, ""path"": …, ""license"": {…} }, with the
+                 server's object as license. Needs a running server; renewing is done in the
+                 console, and the new file is installed the same way.
 
 WHOAMI
   queuey whoami [--profile <name>] [--json]
