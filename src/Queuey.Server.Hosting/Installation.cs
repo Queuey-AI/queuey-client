@@ -63,7 +63,7 @@ internal static class Installation
             IReadOnlyList<string> files = folder.WritePackage(extracted);
             File.WriteAllText(folder.File(ServerFolder.EnvFileName), ServerFolder.LocalEnv(version, ports, project));
             File.WriteAllText(folder.File(ServerFolder.OverrideFile), ServerFolder.LocalOverride + "\n");
-            ServerFolder.WritePrivate(folder.File(ServerFolder.ClientSecretFile), ServerFolder.RandomHex(32) + "\n");
+            ServerFolder.WriteForContainers(folder.File(ServerFolder.ClientSecretFile), ServerFolder.RandomHex(32) + "\n");
             folder.WriteState(new ServerState(version, ports, files, email));
         }
         finally
@@ -142,19 +142,25 @@ internal static class Installation
         };
     }
 
-    /// <summary>Waits until every running service is healthy; throws when one is not within <paramref name="timeout"/>.</summary>
+    /// <summary>
+    /// Waits until every service that is meant to keep running is running and healthy; throws when one is not within
+    /// <paramref name="timeout"/>, and says which and what state it is in.
+    /// </summary>
     // Konsollet og Keycloak har ingen avhengige, så `up -d` venter ikke på at de blir friske. Det gjør dette.
+    // En tjeneste som krasjer og startes på nytt, står som «restarting» og ikke «running». Før 2026-12-02 ventet dette bare
+    // på tjenester som kjørte, så et konsoll i krasjløkke ble meldt som friskt (funnet på en ren Linux-runner).
     public static async Task WaitForHealthyAsync(ServerFolder folder, TimeSpan timeout, CancellationToken ct)
     {
         DateTimeOffset until = DateTimeOffset.UtcNow + timeout;
         while (true)
         {
             IReadOnlyList<ServiceState> services = await ServicesAsync(folder, ct);
-            ServiceState? waiting = services.FirstOrDefault(s => s.Running && !s.Healthy);
+            ServiceState? waiting = services.FirstOrDefault(s => !OneShot.Contains(s.Service) && !s.Healthy);
             if (waiting is null)
                 return;
             if (DateTimeOffset.UtcNow >= until)
-                throw new QueueyException($"{waiting.Service} is {waiting.Health} after {timeout.TotalMinutes:0} minutes.")
+                throw new QueueyException(
+                    $"{waiting.Service} is {(waiting.Running && waiting.Health.Length > 0 ? waiting.Health : waiting.State)} after {timeout.TotalMinutes:0.#} minutes.")
                 {
                     SuggestedAction = $"See `queuey server logs {waiting.Service}`.",
                 };

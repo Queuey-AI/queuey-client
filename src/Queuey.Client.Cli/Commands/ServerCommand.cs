@@ -208,7 +208,7 @@ internal static class ServerCommand
 
         Console.WriteLine();
         Console.Write("Test delivery … ");
-        TestDeliveryResult result = await TestDelivery.RunAsync(ports, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
+        TestDeliveryResult result = await TestDelivery.RunAsync(folder, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
                           $"(queue {TestDelivery.QueueName}).");
         return ExitCodes.Success;

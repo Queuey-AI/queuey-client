@@ -25,6 +25,9 @@ public sealed partial class ServerCommandTests : IDisposable
         ServerDocker.Runner = _docker.RunAsync;
         ServerCommand.IsTerminal = () => false;
         FolderLock.LocksDirectory = () => Path.Combine(_root, "locks");
+        // Testmottakeren står på loopback her, også når testene kjører på Linux: der ville den ellers spurt Docker om
+        // broens adresse, og kallene testene teller, ville vært ulike fra system til system.
+        TestDelivery.IsLinux = () => false;
     }
 
     public void Dispose()
@@ -32,6 +35,7 @@ public sealed partial class ServerCommandTests : IDisposable
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
         ServerCommand.IsTerminal = () => !Console.IsInputRedirected && !Console.IsOutputRedirected;
         ServerCommand.ReadLine = Console.ReadLine;
+        TestDelivery.IsLinux = OperatingSystem.IsLinux;
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
@@ -63,7 +67,9 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(64, File.ReadAllText(Path.Combine(_dir, "oidc-client-secret")).Trim().Length);
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_dir, "oidc-client-secret")));
+            // Konsollet leser hemmeligheten som sin egen bruker i containeren, så filen er lesbar for alle (0644). Det er
+            // mappen som holder andre brukere på maskinen ute: bare eieren kommer inn (0700).
+            Assert.Equal(ServerFolder.ReadableInContainers, File.GetUnixFileMode(Path.Combine(_dir, "oidc-client-secret")));
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_dir));
         }
 

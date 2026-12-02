@@ -92,7 +92,10 @@ is always the one that version was released with; the folder is the package's ow
 creates you in Keycloak with a generated password (in `developer.json` in the
 folder) and makes you the installation's owner. Then it sends one event in
 through the ingress and checks that a receiver on this machine gets it.
-Deliveries reach your own receivers as `http://host.docker.internal:<port>`.
+Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
+with Docker Engine that name is the Docker bridge's address on this machine (often
+`172.17.0.1`), so a receiver must listen on that address or on all interfaces, not on
+`127.0.0.1` alone. Docker Desktop forwards it to `127.0.0.1` on every system.
 Every address is 127.0.0.1, and every port listens there only; the folder
 has a Compose project of its own, so another installation is never touched. `queuey server stop --delete-data`
 deletes the data, and asks first.

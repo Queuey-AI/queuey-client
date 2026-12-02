@@ -32,7 +32,6 @@ defaults:
 
 env:
   SERVER_VERSION: ${{ inputs.version }}
-  SERVER_DIR: ${{ runner.temp }}/queuey-server
   GOAL_SECONDS: "300"
 
 jobs:
@@ -57,6 +56,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           cp "$RUNNER_TEMP/cli/Queuey.Client.Cli" "$RUNNER_TEMP/bin/queuey"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          # The folder of the installation, for the steps below. The runner context is not there for a workflow-level env.
+          echo "SERVER_DIR=$RUNNER_TEMP/queuey-server" >> "$GITHUB_ENV"
 
       - name: The machine has nothing of Queuey, and is signed in nowhere
         run: |
