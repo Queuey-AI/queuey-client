@@ -3,8 +3,22 @@
 The official .NET SDK for [Queuey](https://queuey.ai) — a webhooks / event-distribution
 platform. **Decorate, sync, publish.**
 
-> Status: 1.0.0, the first stable release. The packages are on NuGet as stable versions, and from here a version number
-> says what changed: a breaking change to a package's public API comes only with a new major version.
+> **Stable since 1.0.0.** What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+>
+> - **The libraries:** each package's public API is what its `PublicAPI.Shipped.txt` lists, and the build fails when
+>   the code differs from it. Something listed there is removed or changed only in a new major version; a minor
+>   version may add to it.
+> - **The interfaces** (`IQueueyService`, `IQueueyManagement`, `IQueueyIntegrations`, `IQueueyPlans`,
+>   `IQueueyIngress`, `IQueueyAuthenticator`, `ISyncRunResult`, `IQueueyBuilder`, and Edge's `IQueueyPublisher` and
+>   `IQueueyEdgeHealth`) are for calling, not for implementing: Queuey implements them, and a minor version may add
+>   members to them. Edge's `IEdgeIntake` is the exception: implement it for a source of your own, and it changes only
+>   in a major version.
+> - **The CLI:** commands, options, exit codes and the fields of `--json` output stay as they are within a major
+>   version. New ones may be added, so read JSON by field name and skip what you do not know, and where an output has
+>   `schemaVersion`, check it first. Text written for people may change in any version.
+> - **`Queuey.Aspire.Hosting`** is built on Aspire 13 and follows Aspire's major versions: moving to a new major
+>   version of Aspire comes with a new major version of the package.
+> - Use one version for every Queuey package in a project: they are released together and built for each other.
 
 ```bash
 dotnet add package Queuey.Client
@@ -48,14 +62,17 @@ its secrets from the platform, and a file in the working folder read silently th
 - Public IDs only (`ten_`, `que_`, `cat_`, `pkg_`).
 - HMAC and API-key auth handled invisibly.
 
-**Four packages, four jobs.** Take only the ones you need:
+**Seven packages, one version.** Take only the ones you need:
 
 | | For |
 | --- | --- |
 | [`Queuey.Client`](#queueyclient) | Publishing events, and verifying the ones Queuey delivers back |
 | [`Queuey.Edge`](#durable-local-publishing-queueyedge) | Publishing from somewhere the network is unreliable |
+| [`Queuey.Edge.Mqtt`](src/Queuey.Edge.Mqtt/README.md) | Taking messages from a local MQTT broker into Edge |
 | [`Queuey.Client.Waas`](#queues-declare-where-your-events-land) | Declaring queues, streams and delivery in code |
-| [`Queuey.Cli`](#cli-queuey) | Deploys, local webhook debugging, operating an Edge spool |
+| [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) | A self-hosted Queuey on your machine for local development |
+| [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md) | The same, as a resource in an Aspire AppHost |
+| [`Queuey.Cli`](#cli-queuey) | Deploys, local webhook debugging, operating an Edge spool, running Queuey locally |
 
 ## Durable local publishing (`Queuey.Edge`)
 

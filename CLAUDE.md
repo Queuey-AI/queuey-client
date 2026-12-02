@@ -1,9 +1,13 @@
 # Queuey.Client — agent instructions
 
-The official .NET SDK for [Queuey](https://queuey.ai), shipped as four packages:
-`Queuey.Client` (core: auth + ingress publish), `Queuey.Client.Waas` (producer
-control plane — streams, packages, integrations), `Queuey.Cli` (the `queuey`
-tool), and `Queuey.Edge` (durable local publishing on unreliable networks).
+The official .NET SDK for [Queuey](https://queuey.ai), shipped as seven packages that
+are released together under one version: `Queuey.Client` (core: auth + ingress
+publish), `Queuey.Client.Waas` (producer control plane — queues, streams, packages,
+integrations), `Queuey.Edge` (durable local publishing on unreliable networks),
+`Queuey.Edge.Mqtt` (an MQTT source for Edge), `Queuey.Server.Hosting` (a local
+self-hosted Queuey for development), `Queuey.Aspire.Hosting` (the same in an Aspire
+AppHost), and `Queuey.Cli` (the `queuey` tool). Every package id starts with
+`Queuey.`: the release's nuget.org publishing is scoped to `Queuey.*`.
 
 This repo is publishable — everything tracked here is public-facing. Internal
 notes, design logs and this repo's agent memory live in the git-ignored
@@ -56,6 +60,9 @@ joins `Queuey.Client.sln` — adding it there is part of the change, not a follo
   payload in place does not free a small payload's space; deleting the row does.
 - **`netstandard2.0` is a contract with .NET Framework consumers.** No net8-only
   API in the core or Waas libraries without a `#if`.
+- **The public API is written down** (1.0.0, 2026-12-02). Each library package's
+  `PublicAPI.Shipped.txt` lists it, and the build fails on a difference (RS0016/RS0017):
+  new API goes to `PublicAPI.Unshipped.txt`, and removing a Shipped line is a major version.
 
 ## Release
 
