@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 namespace Queuey.Client;
 
 /// <summary>Publishing operations against the Queuey ingress host.</summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyIngress
 {
     /// <summary>Publishes a raw byte payload to <paramref name="queueName"/>.</summary>

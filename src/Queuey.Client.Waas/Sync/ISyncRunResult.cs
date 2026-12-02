@@ -6,6 +6,7 @@ namespace Queuey.Client.Waas;
 /// What every sync run reports, whatever it applied. Lets one exception type carry a stream run or a
 /// queue run without a caller having to know which it caught.
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface ISyncRunResult
 {
     /// <summary>Total items the run selected — attempted plus not attempted.</summary>

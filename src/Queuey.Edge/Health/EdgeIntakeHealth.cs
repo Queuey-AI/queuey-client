@@ -11,6 +11,7 @@ namespace Queuey.Edge;
 /// reports its own side, and the snapshot, the meter and the health report
 /// carry it next to the spool's.
 /// </summary>
+/// <remarks>Implement this interface for a source of your own. It is stable for implementers: a member is added or changed only in a new major version.</remarks>
 public interface IEdgeIntake
 {
     /// <summary>The intake's current side of the node's health. Cheap and in memory; called per scrape.</summary>

@@ -1,0 +1,6 @@
+#nullable enable
+Aspire.Hosting.QueueyResource
+Aspire.Hosting.QueueyResource.Options.get -> Queuey.Server.Hosting.QueueyServerOptions!
+Aspire.Hosting.QueueyResourceBuilderExtensions
+static Aspire.Hosting.QueueyResourceBuilderExtensions.AddQueuey(this Aspire.Hosting.IDistributedApplicationBuilder! builder, string! name, string! version, System.Action<Queuey.Server.Hosting.QueueyServerOptions!>? configure = null) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.QueueyResource!>!
+static Aspire.Hosting.QueueyResourceBuilderExtensions.WithReference<TDestination>(this Aspire.Hosting.ApplicationModel.IResourceBuilder<TDestination>! builder, Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.QueueyResource!>! queuey) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<TDestination>!

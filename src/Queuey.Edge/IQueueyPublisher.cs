@@ -9,6 +9,7 @@ namespace Queuey.Edge;
 /// The application-facing surface of Queuey Edge. Register with
 /// <c>AddQueueyEdge(...)</c>; after that, delivery is one call.
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyPublisher
 {
     /// <summary>

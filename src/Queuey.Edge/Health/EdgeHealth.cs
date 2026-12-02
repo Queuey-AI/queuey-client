@@ -96,7 +96,9 @@ public sealed record TransferFailure(
     string? Message);
 
 /// <summary>In-process health access. Also exposed via the OpenTelemetry meter <c>Queuey.Edge</c>.</summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyEdgeHealth
 {
+    /// <summary>The node's health now, derived from the spool's contents and the last transfer outcome.</summary>
     EdgeHealth Snapshot();
 }

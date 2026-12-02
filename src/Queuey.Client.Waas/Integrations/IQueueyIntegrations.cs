@@ -9,6 +9,7 @@ namespace Queuey.Client.Waas;
 /// gates: the integration is <b>granted</b> a package containing the stream <i>and</i> an <b>active
 /// activation</b> for the group key (plus the integration's own subscription).
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyIntegrations
 {
     /// <summary>Invites an integration partner by email. Returns the new integration (<c>int_…</c>).</summary>

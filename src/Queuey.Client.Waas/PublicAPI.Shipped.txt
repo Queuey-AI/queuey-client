@@ -1,0 +1,1250 @@
+#nullable enable
+const Queuey.Client.Waas.DeploymentAdopt.Workspace = "workspace" -> string!
+const Queuey.Client.Waas.DeploymentFile.DefaultFileName = "queuey.deploy.json" -> string!
+const Queuey.Client.Waas.DeploymentManagementInfo.Detached = "detached" -> string!
+const Queuey.Client.Waas.DeploymentManagementInfo.Managed = "managed" -> string!
+const Queuey.Client.Waas.DeploymentTemplate.BaseUrlVariable = "QUEUEY_BASE_URL" -> string!
+const Queuey.Client.Waas.DeploymentTemplate.EnvironmentVariable = "QUEUEY_WORKSPACE_ENVIRONMENT" -> string!
+const Queuey.Client.Waas.FlowStepStatuses.Failed = "failed" -> string!
+const Queuey.Client.Waas.FlowStepStatuses.Passed = "passed" -> string!
+const Queuey.Client.Waas.FlowStepStatuses.Pending = "pending" -> string!
+const Queuey.Client.Waas.FlowStepStatuses.Skipped = "skipped" -> string!
+const Queuey.Client.Waas.FlowVerificationModes.Active = "active" -> string!
+const Queuey.Client.Waas.FlowVerificationModes.ObservedEvent = "observed_event" -> string!
+const Queuey.Client.Waas.FlowVerificationModes.ObservedSession = "observed_session" -> string!
+const Queuey.Client.Waas.FlowVerificationOutcomes.Failed = "failed" -> string!
+const Queuey.Client.Waas.FlowVerificationOutcomes.NotTried = "not_tried" -> string!
+const Queuey.Client.Waas.FlowVerificationOutcomes.Passed = "passed" -> string!
+const Queuey.Client.Waas.FlowVerificationOutcomes.Pending = "pending" -> string!
+const Queuey.Client.Waas.FlowVerificationOutcomes.TimedOut = "timed_out" -> string!
+const Queuey.Client.Waas.FlowVerifications.MaxTestEventBytes = 65536 -> int
+const Queuey.Client.Waas.FlowVerifications.SchemaVersion = 1 -> int
+const Queuey.Client.Waas.FlowVerifications.UnavailableCode = "flow_verification_unavailable" -> string!
+const Queuey.Client.Waas.FlowVerifications.UnsupportedSchemaCode = "verification_schema_unsupported" -> string!
+const Queuey.Client.Waas.IngressKeyTypes.ApiKey = "api-key" -> string!
+const Queuey.Client.Waas.IngressKeyTypes.Signing = "signing" -> string!
+const Queuey.Client.Waas.QueueyPlanRequiredException.Code = "plan_required" -> string!
+const Queuey.Client.Waas.StoredPlan.Decisions.Denied = "denied" -> string!
+const Queuey.Client.Waas.StoredPlan.Decisions.Execute = "execute" -> string!
+const Queuey.Client.Waas.StoredPlan.Decisions.RequiresApproval = "requires_approval" -> string!
+const Queuey.Client.Waas.StoredPlan.Decisions.Undecided = "undecided" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.Approved = "approved" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.Executing = "executing" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.PendingApproval = "pending_approval" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.PlanStale = "plan_stale" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.Proposed = "proposed" -> string!
+const Queuey.Client.Waas.StoredPlan.Statuses.Succeeded = "succeeded" -> string!
+override Queuey.Client.Waas.DeliveryFilter.ToString() -> string!
+override Queuey.Client.Waas.DeploymentActorInfo.ToString() -> string!
+override Queuey.Client.Waas.DriftItem.ToString() -> string!
+override Queuey.Client.Waas.PlannedChange.ToString() -> string!
+override Queuey.Client.Waas.SkippedResource.ToString() -> string!
+Queuey.Client.Waas.ActivationResult
+Queuey.Client.Waas.ActivationResult.ActivationResult() -> void
+Queuey.Client.Waas.ActivationResult.GroupKey.get -> string?
+Queuey.Client.Waas.ActivationResult.GroupKey.init -> void
+Queuey.Client.Waas.ActivationResult.PublicId.get -> string?
+Queuey.Client.Waas.ActivationResult.PublicId.init -> void
+Queuey.Client.Waas.ActivationResult.Status.get -> string?
+Queuey.Client.Waas.ActivationResult.Status.init -> void
+Queuey.Client.Waas.ContextSource
+Queuey.Client.Waas.ContextSource.ContextSource() -> void
+Queuey.Client.Waas.ContextSource.ContextSource(string? from, string? name) -> void
+Queuey.Client.Waas.ContextSource.From.get -> string?
+Queuey.Client.Waas.ContextSource.From.set -> void
+Queuey.Client.Waas.ContextSource.Name.get -> string?
+Queuey.Client.Waas.ContextSource.Name.set -> void
+Queuey.Client.Waas.CredentialRequestResult
+Queuey.Client.Waas.CredentialRequestResult.CreatedAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.CredentialRequestResult.CreatedAt.init -> void
+Queuey.Client.Waas.CredentialRequestResult.CredentialId.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.CredentialId.init -> void
+Queuey.Client.Waas.CredentialRequestResult.CredentialRequestResult() -> void
+Queuey.Client.Waas.CredentialRequestResult.CredentialVersion.get -> int?
+Queuey.Client.Waas.CredentialRequestResult.CredentialVersion.init -> void
+Queuey.Client.Waas.CredentialRequestResult.ExpiresAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.CredentialRequestResult.ExpiresAt.init -> void
+Queuey.Client.Waas.CredentialRequestResult.FulfilledAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.CredentialRequestResult.FulfilledAt.init -> void
+Queuey.Client.Waas.CredentialRequestResult.KeyId.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.KeyId.init -> void
+Queuey.Client.Waas.CredentialRequestResult.Name.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.Name.init -> void
+Queuey.Client.Waas.CredentialRequestResult.OrganizationName.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.OrganizationName.init -> void
+Queuey.Client.Waas.CredentialRequestResult.ReplacesCredentialId.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.ReplacesCredentialId.init -> void
+Queuey.Client.Waas.CredentialRequestResult.RequestedBy.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.RequestedBy.init -> void
+Queuey.Client.Waas.CredentialRequestResult.RequestId.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.RequestId.init -> void
+Queuey.Client.Waas.CredentialRequestResult.Status.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.Status.init -> void
+Queuey.Client.Waas.CredentialRequestResult.Type.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.Type.init -> void
+Queuey.Client.Waas.CredentialRequestResult.Url.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.Url.init -> void
+Queuey.Client.Waas.CredentialRequestResult.Username.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.Username.init -> void
+Queuey.Client.Waas.CredentialRequestResult.WorkspaceId.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.WorkspaceId.init -> void
+Queuey.Client.Waas.CredentialRequestResult.WorkspaceName.get -> string?
+Queuey.Client.Waas.CredentialRequestResult.WorkspaceName.init -> void
+Queuey.Client.Waas.CredentialResult
+Queuey.Client.Waas.CredentialResult.BoundQueues.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Queuey.Client.Waas.CredentialResult.BoundQueues.init -> void
+Queuey.Client.Waas.CredentialResult.BoundWorkspace.get -> bool?
+Queuey.Client.Waas.CredentialResult.BoundWorkspace.init -> void
+Queuey.Client.Waas.CredentialResult.Created.get -> bool?
+Queuey.Client.Waas.CredentialResult.Created.init -> void
+Queuey.Client.Waas.CredentialResult.CredentialResult() -> void
+Queuey.Client.Waas.CredentialResult.GraceWindowClosed.get -> bool?
+Queuey.Client.Waas.CredentialResult.GraceWindowClosed.init -> void
+Queuey.Client.Waas.CredentialResult.KeyId.get -> string?
+Queuey.Client.Waas.CredentialResult.KeyId.init -> void
+Queuey.Client.Waas.CredentialResult.Name.get -> string?
+Queuey.Client.Waas.CredentialResult.Name.init -> void
+Queuey.Client.Waas.CredentialResult.PreviousVersionValidUntil.get -> System.DateTimeOffset?
+Queuey.Client.Waas.CredentialResult.PreviousVersionValidUntil.init -> void
+Queuey.Client.Waas.CredentialResult.PublicId.get -> string?
+Queuey.Client.Waas.CredentialResult.PublicId.init -> void
+Queuey.Client.Waas.CredentialResult.SecretReplaced.get -> bool?
+Queuey.Client.Waas.CredentialResult.SecretReplaced.init -> void
+Queuey.Client.Waas.CredentialResult.Type.get -> string?
+Queuey.Client.Waas.CredentialResult.Type.init -> void
+Queuey.Client.Waas.CredentialResult.Version.get -> int?
+Queuey.Client.Waas.CredentialResult.Version.init -> void
+Queuey.Client.Waas.DeliveryFilter
+Queuey.Client.Waas.DeliveryFilter.Conditions.get -> System.Collections.Generic.List<Queuey.Client.Waas.DeliveryFilterCondition!>?
+Queuey.Client.Waas.DeliveryFilter.Conditions.set -> void
+Queuey.Client.Waas.DeliveryFilter.DeliveryFilter() -> void
+Queuey.Client.Waas.DeliveryFilter.Match.get -> string?
+Queuey.Client.Waas.DeliveryFilter.Match.set -> void
+Queuey.Client.Waas.DeliveryFilterCondition
+Queuey.Client.Waas.DeliveryFilterCondition.DeliveryFilterCondition() -> void
+Queuey.Client.Waas.DeliveryFilterCondition.Field.get -> string!
+Queuey.Client.Waas.DeliveryFilterCondition.Field.set -> void
+Queuey.Client.Waas.DeliveryFilterCondition.Op.get -> string!
+Queuey.Client.Waas.DeliveryFilterCondition.Op.set -> void
+Queuey.Client.Waas.DeliveryFilterCondition.Value.get -> string?
+Queuey.Client.Waas.DeliveryFilterCondition.Value.set -> void
+Queuey.Client.Waas.DeliveryRateLimit
+Queuey.Client.Waas.DeliveryRateLimit.DeliveryRateLimit() -> void
+Queuey.Client.Waas.DeliveryRateLimit.MaxRequests.get -> int?
+Queuey.Client.Waas.DeliveryRateLimit.MaxRequests.set -> void
+Queuey.Client.Waas.DeliveryRateLimit.PerSeconds.get -> int?
+Queuey.Client.Waas.DeliveryRateLimit.PerSeconds.set -> void
+Queuey.Client.Waas.DeliverySigning
+Queuey.Client.Waas.DeliverySigning.CredentialRef.get -> string?
+Queuey.Client.Waas.DeliverySigning.CredentialRef.set -> void
+Queuey.Client.Waas.DeliverySigning.DeliverySigning() -> void
+Queuey.Client.Waas.DeliverySigning.Enabled.get -> bool
+Queuey.Client.Waas.DeliverySigning.Enabled.set -> void
+Queuey.Client.Waas.DeliverySigning.TemplateKey.get -> string?
+Queuey.Client.Waas.DeliverySigning.TemplateKey.set -> void
+Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdict.Delivered = 0 -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdict.Failed = 3 -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdict.Filtered = 2 -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdict.LoggedNotDelivered = 1 -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdict.Timeout = 4 -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerdicts
+Queuey.Client.Waas.DeliveryVerification
+Queuey.Client.Waas.DeliveryVerification.Attempts.get -> int
+Queuey.Client.Waas.DeliveryVerification.Attempts.init -> void
+Queuey.Client.Waas.DeliveryVerification.Delivered.get -> bool
+Queuey.Client.Waas.DeliveryVerification.DeliveryVerification() -> void
+Queuey.Client.Waas.DeliveryVerification.DurationMs.get -> int?
+Queuey.Client.Waas.DeliveryVerification.DurationMs.init -> void
+Queuey.Client.Waas.DeliveryVerification.Error.get -> string?
+Queuey.Client.Waas.DeliveryVerification.Error.init -> void
+Queuey.Client.Waas.DeliveryVerification.EventId.get -> string?
+Queuey.Client.Waas.DeliveryVerification.EventId.init -> void
+Queuey.Client.Waas.DeliveryVerification.FailureClass.get -> string?
+Queuey.Client.Waas.DeliveryVerification.FailureClass.init -> void
+Queuey.Client.Waas.DeliveryVerification.Queue.get -> string!
+Queuey.Client.Waas.DeliveryVerification.Queue.init -> void
+Queuey.Client.Waas.DeliveryVerification.QueuePublicId.get -> string?
+Queuey.Client.Waas.DeliveryVerification.QueuePublicId.init -> void
+Queuey.Client.Waas.DeliveryVerification.ResponseCode.get -> int?
+Queuey.Client.Waas.DeliveryVerification.ResponseCode.init -> void
+Queuey.Client.Waas.DeliveryVerification.Status.get -> string?
+Queuey.Client.Waas.DeliveryVerification.Status.init -> void
+Queuey.Client.Waas.DeliveryVerification.SuggestedAction.get -> string?
+Queuey.Client.Waas.DeliveryVerification.SuggestedAction.init -> void
+Queuey.Client.Waas.DeliveryVerification.Summary.get -> string!
+Queuey.Client.Waas.DeliveryVerification.Summary.init -> void
+Queuey.Client.Waas.DeliveryVerification.Target.get -> string?
+Queuey.Client.Waas.DeliveryVerification.Target.init -> void
+Queuey.Client.Waas.DeliveryVerification.Tenant.get -> string?
+Queuey.Client.Waas.DeliveryVerification.Tenant.init -> void
+Queuey.Client.Waas.DeliveryVerification.Verdict.get -> Queuey.Client.Waas.DeliveryVerdict
+Queuey.Client.Waas.DeliveryVerification.Verdict.init -> void
+Queuey.Client.Waas.DeploymentActorInfo
+Queuey.Client.Waas.DeploymentActorInfo.ApiClientPublicId.get -> string?
+Queuey.Client.Waas.DeploymentActorInfo.ApiClientPublicId.init -> void
+Queuey.Client.Waas.DeploymentActorInfo.DeploymentActorInfo() -> void
+Queuey.Client.Waas.DeploymentActorInfo.Kind.get -> string?
+Queuey.Client.Waas.DeploymentActorInfo.Kind.init -> void
+Queuey.Client.Waas.DeploymentActorInfo.Name.get -> string?
+Queuey.Client.Waas.DeploymentActorInfo.Name.init -> void
+Queuey.Client.Waas.DeploymentAdopt
+Queuey.Client.Waas.DeploymentCheck
+Queuey.Client.Waas.DeploymentCheck.ComparedRedacted.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentCheck.ComparedRedacted.init -> void
+Queuey.Client.Waas.DeploymentCheck.DeploymentCheck() -> void
+Queuey.Client.Waas.DeploymentCheck.Detached.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.SkippedResource!>!
+Queuey.Client.Waas.DeploymentCheck.Detached.init -> void
+Queuey.Client.Waas.DeploymentCheck.Drift.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DriftItem!>!
+Queuey.Client.Waas.DeploymentCheck.Drift.init -> void
+Queuey.Client.Waas.DeploymentCheck.InSync.get -> bool
+Queuey.Client.Waas.DeploymentDeliveryKind
+Queuey.Client.Waas.DeploymentDeliveryKind.Http = 0 -> Queuey.Client.Waas.DeploymentDeliveryKind
+Queuey.Client.Waas.DeploymentDeliveryKind.LocalForward = 1 -> Queuey.Client.Waas.DeploymentDeliveryKind
+Queuey.Client.Waas.DeploymentDeliveryKinds
+Queuey.Client.Waas.DeploymentDrift
+Queuey.Client.Waas.DeploymentFile
+Queuey.Client.Waas.DeploymentFile.DeploymentFile() -> void
+Queuey.Client.Waas.DeploymentFile.Expand(System.Func<string!, string?>? lookup = null) -> Queuey.Client.Waas.DeploymentFile!
+Queuey.Client.Waas.DeploymentFile.FilterProblems() -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentFile.ForProfile(string! profile, System.Func<string!, string?>? environment = null) -> Queuey.Client.Waas.DeploymentFile!
+Queuey.Client.Waas.DeploymentFile.LocalDestinationProblems() -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentFile.Profiles.get -> System.Collections.Generic.Dictionary<string!, Queuey.Client.Waas.DeploymentProfile!>?
+Queuey.Client.Waas.DeploymentFile.Profiles.set -> void
+Queuey.Client.Waas.DeploymentFile.Queues.get -> System.Collections.Generic.Dictionary<string!, Queuey.Client.Waas.DeploymentQueue!>!
+Queuey.Client.Waas.DeploymentFile.Queues.set -> void
+Queuey.Client.Waas.DeploymentFile.ReferencedVariables() -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentFile.Resolve() -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DeploymentQueuePlan!>!
+Queuey.Client.Waas.DeploymentFile.ResolveTenant(System.Func<string!, string?>? lookup = null) -> string?
+Queuey.Client.Waas.DeploymentFile.Schema.get -> string?
+Queuey.Client.Waas.DeploymentFile.Schema.set -> void
+Queuey.Client.Waas.DeploymentFile.Tenant.get -> string?
+Queuey.Client.Waas.DeploymentFile.Tenant.set -> void
+Queuey.Client.Waas.DeploymentFile.ToJson() -> string!
+Queuey.Client.Waas.DeploymentFile.Workspace.get -> Queuey.Client.Waas.DeploymentWorkspace?
+Queuey.Client.Waas.DeploymentFile.Workspace.set -> void
+Queuey.Client.Waas.DeploymentFileSource
+Queuey.Client.Waas.DeploymentFileSource.Commit.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.Commit.init -> void
+Queuey.Client.Waas.DeploymentFileSource.DeploymentFileSource() -> void
+Queuey.Client.Waas.DeploymentFileSource.IsEmpty.get -> bool
+Queuey.Client.Waas.DeploymentFileSource.Path.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.Path.init -> void
+Queuey.Client.Waas.DeploymentFileSource.PullRequest.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.PullRequest.init -> void
+Queuey.Client.Waas.DeploymentFileSource.Ref.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.Ref.init -> void
+Queuey.Client.Waas.DeploymentFileSource.Repo.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.Repo.init -> void
+Queuey.Client.Waas.DeploymentFileSource.Workflow.get -> string?
+Queuey.Client.Waas.DeploymentFileSource.Workflow.init -> void
+Queuey.Client.Waas.DeploymentIngress
+Queuey.Client.Waas.DeploymentIngress.AuthMode.get -> string?
+Queuey.Client.Waas.DeploymentIngress.AuthMode.set -> void
+Queuey.Client.Waas.DeploymentIngress.DeploymentIngress() -> void
+Queuey.Client.Waas.DeploymentIngress.EventType.get -> Queuey.Client.Waas.ContextSource?
+Queuey.Client.Waas.DeploymentIngress.EventType.set -> void
+Queuey.Client.Waas.DeploymentIngress.GroupKey.get -> Queuey.Client.Waas.ContextSource?
+Queuey.Client.Waas.DeploymentIngress.GroupKey.set -> void
+Queuey.Client.Waas.DeploymentIngress.SignedRequest.get -> Queuey.Client.Waas.DeploymentSignedRequest?
+Queuey.Client.Waas.DeploymentIngress.SignedRequest.set -> void
+Queuey.Client.Waas.DeploymentIngress.SuccessStatusCode.get -> int?
+Queuey.Client.Waas.DeploymentIngress.SuccessStatusCode.set -> void
+Queuey.Client.Waas.DeploymentManagementInfo
+Queuey.Client.Waas.DeploymentManagementInfo.AppliedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.DeploymentManagementInfo.AppliedAtUtc.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.AppliedBy.get -> Queuey.Client.Waas.DeploymentActorInfo?
+Queuey.Client.Waas.DeploymentManagementInfo.AppliedBy.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.ChangedOutsideAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.DeploymentManagementInfo.ChangedOutsideAtUtc.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.ChangedOutsideBy.get -> Queuey.Client.Waas.DeploymentActorInfo?
+Queuey.Client.Waas.DeploymentManagementInfo.ChangedOutsideBy.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.Commit.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.Commit.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.DeploymentManagementInfo() -> void
+Queuey.Client.Waas.DeploymentManagementInfo.DetachedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.DeploymentManagementInfo.DetachedAtUtc.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.DetachedBy.get -> Queuey.Client.Waas.DeploymentActorInfo?
+Queuey.Client.Waas.DeploymentManagementInfo.DetachedBy.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.DetachedText() -> string!
+Queuey.Client.Waas.DeploymentManagementInfo.DetachReason.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.DetachReason.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.File.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.File.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.IsDetached.get -> bool
+Queuey.Client.Waas.DeploymentManagementInfo.Path.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.Path.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.Repo.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.Repo.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.RepositoryUrl.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.RepositoryUrl.init -> void
+Queuey.Client.Waas.DeploymentManagementInfo.State.get -> string?
+Queuey.Client.Waas.DeploymentManagementInfo.State.init -> void
+Queuey.Client.Waas.DeploymentPlan
+Queuey.Client.Waas.DeploymentPlan.ApplyRequiresPlan.get -> bool
+Queuey.Client.Waas.DeploymentPlan.ApplyRequiresPlan.init -> void
+Queuey.Client.Waas.DeploymentPlan.ApplyStarted.get -> bool
+Queuey.Client.Waas.DeploymentPlan.ApplyStarted.init -> void
+Queuey.Client.Waas.DeploymentPlan.ChangeCount.get -> int
+Queuey.Client.Waas.DeploymentPlan.DeploymentPlan() -> void
+Queuey.Client.Waas.DeploymentPlan.PlanHash.get -> string!
+Queuey.Client.Waas.DeploymentPlan.PlanHash.init -> void
+Queuey.Client.Waas.DeploymentPlan.PlanId.get -> string!
+Queuey.Client.Waas.DeploymentPlan.PlanId.init -> void
+Queuey.Client.Waas.DeploymentPlan.Queues.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DeploymentPlanQueue!>!
+Queuey.Client.Waas.DeploymentPlan.Queues.init -> void
+Queuey.Client.Waas.DeploymentPlan.Skipped.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.SkippedResource!>!
+Queuey.Client.Waas.DeploymentPlan.Skipped.init -> void
+Queuey.Client.Waas.DeploymentPlan.Steps.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DeploymentPlanStep!>!
+Queuey.Client.Waas.DeploymentPlan.Steps.init -> void
+Queuey.Client.Waas.DeploymentPlan.Stored.get -> Queuey.Client.Waas.StoredPlan?
+Queuey.Client.Waas.DeploymentPlan.Stored.init -> void
+Queuey.Client.Waas.DeploymentPlan.Tenant.get -> string!
+Queuey.Client.Waas.DeploymentPlan.Tenant.init -> void
+Queuey.Client.Waas.DeploymentPlan.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentPlan.Warnings.init -> void
+Queuey.Client.Waas.DeploymentPlan.WouldSucceed.get -> bool
+Queuey.Client.Waas.DeploymentPlanQueue
+Queuey.Client.Waas.DeploymentPlanQueue.DeploymentPlanQueue() -> void
+Queuey.Client.Waas.DeploymentPlanQueue.IngressUrl.get -> string!
+Queuey.Client.Waas.DeploymentPlanQueue.IngressUrl.init -> void
+Queuey.Client.Waas.DeploymentPlanQueue.Name.get -> string!
+Queuey.Client.Waas.DeploymentPlanQueue.Name.init -> void
+Queuey.Client.Waas.DeploymentPlanQueue.PublicId.get -> string?
+Queuey.Client.Waas.DeploymentPlanQueue.PublicId.init -> void
+Queuey.Client.Waas.DeploymentPlanStep
+Queuey.Client.Waas.DeploymentPlanStep.Aspect.get -> string!
+Queuey.Client.Waas.DeploymentPlanStep.Aspect.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.Changes.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.PlannedChange!>!
+Queuey.Client.Waas.DeploymentPlanStep.Changes.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.Creates.get -> bool
+Queuey.Client.Waas.DeploymentPlanStep.Creates.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.DeploymentPlanStep() -> void
+Queuey.Client.Waas.DeploymentPlanStep.Desired.get -> System.Text.Json.JsonElement?
+Queuey.Client.Waas.DeploymentPlanStep.Desired.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.Error.get -> Queuey.Client.QueueyException?
+Queuey.Client.Waas.DeploymentPlanStep.Error.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.Notes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.DeploymentPlanStep.Notes.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.State.get -> string?
+Queuey.Client.Waas.DeploymentPlanStep.State.init -> void
+Queuey.Client.Waas.DeploymentPlanStep.Target.get -> string!
+Queuey.Client.Waas.DeploymentPlanStep.Target.init -> void
+Queuey.Client.Waas.DeploymentProfile
+Queuey.Client.Waas.DeploymentProfile.DeploymentProfile() -> void
+Queuey.Client.Waas.DeploymentProfile.Variables.get -> System.Collections.Generic.Dictionary<string!, string!>?
+Queuey.Client.Waas.DeploymentProfile.Variables.set -> void
+Queuey.Client.Waas.DeploymentQueue
+Queuey.Client.Waas.DeploymentQueue.Backoff.get -> Queuey.Client.Waas.RetryBackoff?
+Queuey.Client.Waas.DeploymentQueue.Backoff.set -> void
+Queuey.Client.Waas.DeploymentQueue.Delivery.get -> Queuey.Client.Waas.QueueDelivery?
+Queuey.Client.Waas.DeploymentQueue.Delivery.set -> void
+Queuey.Client.Waas.DeploymentQueue.DeploymentQueue() -> void
+Queuey.Client.Waas.DeploymentQueue.DlqEnabled.get -> bool?
+Queuey.Client.Waas.DeploymentQueue.DlqEnabled.set -> void
+Queuey.Client.Waas.DeploymentQueue.Filter.get -> Queuey.Client.Waas.DeliveryFilter?
+Queuey.Client.Waas.DeploymentQueue.Filter.set -> void
+Queuey.Client.Waas.DeploymentQueue.Idempotent.get -> bool?
+Queuey.Client.Waas.DeploymentQueue.Idempotent.set -> void
+Queuey.Client.Waas.DeploymentQueue.Ingress.get -> Queuey.Client.Waas.DeploymentIngress?
+Queuey.Client.Waas.DeploymentQueue.Ingress.set -> void
+Queuey.Client.Waas.DeploymentQueue.Mode.get -> string?
+Queuey.Client.Waas.DeploymentQueue.Mode.set -> void
+Queuey.Client.Waas.DeploymentQueue.Ordering.get -> string?
+Queuey.Client.Waas.DeploymentQueue.Ordering.set -> void
+Queuey.Client.Waas.DeploymentQueue.RetentionDays.get -> int?
+Queuey.Client.Waas.DeploymentQueue.RetentionDays.set -> void
+Queuey.Client.Waas.DeploymentQueueMode
+Queuey.Client.Waas.DeploymentQueueMode.Deliver = 0 -> Queuey.Client.Waas.DeploymentQueueMode
+Queuey.Client.Waas.DeploymentQueueMode.LogOnly = 1 -> Queuey.Client.Waas.DeploymentQueueMode
+Queuey.Client.Waas.DeploymentQueueModes
+Queuey.Client.Waas.DeploymentQueuePlan
+Queuey.Client.Waas.DeploymentQueuePlan.Definition.get -> Queuey.Client.Waas.QueueDefinition!
+Queuey.Client.Waas.DeploymentQueuePlan.Delivery.get -> Queuey.Client.Waas.QueueDelivery?
+Queuey.Client.Waas.DeploymentQueuePlan.Ingress.get -> Queuey.Client.Waas.DeploymentIngress?
+Queuey.Client.Waas.DeploymentQueuePlan.Kind.get -> Queuey.Client.Waas.DeploymentDeliveryKind?
+Queuey.Client.Waas.DeploymentQueuePlan.Mode.get -> Queuey.Client.Waas.DeploymentQueueMode?
+Queuey.Client.Waas.DeploymentSignedRequest
+Queuey.Client.Waas.DeploymentSignedRequest.CredentialRef.get -> string?
+Queuey.Client.Waas.DeploymentSignedRequest.CredentialRef.set -> void
+Queuey.Client.Waas.DeploymentSignedRequest.DeploymentSignedRequest() -> void
+Queuey.Client.Waas.DeploymentSignedRequest.Template.get -> string?
+Queuey.Client.Waas.DeploymentSignedRequest.Template.set -> void
+Queuey.Client.Waas.DeploymentTemplate
+Queuey.Client.Waas.DeploymentVariables
+Queuey.Client.Waas.DeploymentWorkspace
+Queuey.Client.Waas.DeploymentWorkspace.Backoff.get -> Queuey.Client.Waas.RetryBackoff?
+Queuey.Client.Waas.DeploymentWorkspace.Backoff.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.Delivery.get -> Queuey.Client.Waas.WorkspaceDelivery?
+Queuey.Client.Waas.DeploymentWorkspace.Delivery.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.DeploymentWorkspace() -> void
+Queuey.Client.Waas.DeploymentWorkspace.DlqEnabled.get -> bool?
+Queuey.Client.Waas.DeploymentWorkspace.DlqEnabled.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.Environment.get -> string?
+Queuey.Client.Waas.DeploymentWorkspace.Environment.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.Idempotent.get -> bool?
+Queuey.Client.Waas.DeploymentWorkspace.Idempotent.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.Ingress.get -> Queuey.Client.Waas.DeploymentIngress?
+Queuey.Client.Waas.DeploymentWorkspace.Ingress.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.Ordering.get -> string?
+Queuey.Client.Waas.DeploymentWorkspace.Ordering.set -> void
+Queuey.Client.Waas.DeploymentWorkspace.RetentionDays.get -> int?
+Queuey.Client.Waas.DeploymentWorkspace.RetentionDays.set -> void
+Queuey.Client.Waas.DriftItem
+Queuey.Client.Waas.DriftItem.Actual.get -> string?
+Queuey.Client.Waas.DriftItem.Declared.get -> string?
+Queuey.Client.Waas.DriftItem.Path.get -> string!
+Queuey.Client.Waas.DryRunIgnoredException
+Queuey.Client.Waas.DryRunIgnoredException.Aspect.get -> string!
+Queuey.Client.Waas.DryRunIgnoredException.Target.get -> string!
+Queuey.Client.Waas.EventRead
+Queuey.Client.Waas.EventRead.CanRevealContent.get -> bool
+Queuey.Client.Waas.EventRead.CanRevealContent.init -> void
+Queuey.Client.Waas.EventRead.Content.get -> System.Text.Json.JsonElement?
+Queuey.Client.Waas.EventRead.Content.init -> void
+Queuey.Client.Waas.EventRead.Envelope.get -> System.Text.Json.JsonElement
+Queuey.Client.Waas.EventRead.Envelope.init -> void
+Queuey.Client.Waas.EventRead.EventPublicId.get -> string!
+Queuey.Client.Waas.EventRead.EventPublicId.init -> void
+Queuey.Client.Waas.EventRead.EventRead() -> void
+Queuey.Client.Waas.EventRead.PayloadVisibility.get -> string?
+Queuey.Client.Waas.EventRead.PayloadVisibility.init -> void
+Queuey.Client.Waas.EventRead.QueuePublicId.get -> string!
+Queuey.Client.Waas.EventRead.QueuePublicId.init -> void
+Queuey.Client.Waas.EventRead.Status.get -> string?
+Queuey.Client.Waas.EventRead.Status.init -> void
+Queuey.Client.Waas.FlowStepEvidence
+Queuey.Client.Waas.FlowStepEvidence.AttemptId.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.AttemptId.init -> void
+Queuey.Client.Waas.FlowStepEvidence.AttemptNumber.get -> int?
+Queuey.Client.Waas.FlowStepEvidence.AttemptNumber.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Attempts.get -> int?
+Queuey.Client.Waas.FlowStepEvidence.Attempts.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Auth.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Auth.init -> void
+Queuey.Client.Waas.FlowStepEvidence.CredentialId.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.CredentialId.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Decision.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Decision.init -> void
+Queuey.Client.Waas.FlowStepEvidence.DurationMs.get -> int?
+Queuey.Client.Waas.FlowStepEvidence.DurationMs.init -> void
+Queuey.Client.Waas.FlowStepEvidence.EventId.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.EventId.init -> void
+Queuey.Client.Waas.FlowStepEvidence.EventTypeRecorded.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.EventTypeRecorded.init -> void
+Queuey.Client.Waas.FlowStepEvidence.FailureClass.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.FailureClass.init -> void
+Queuey.Client.Waas.FlowStepEvidence.FlowStepEvidence() -> void
+Queuey.Client.Waas.FlowStepEvidence.GroupKeyRecorded.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.GroupKeyRecorded.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Headers.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Queuey.Client.Waas.FlowStepEvidence.Headers.init -> void
+Queuey.Client.Waas.FlowStepEvidence.HeldBy.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.HeldBy.init -> void
+Queuey.Client.Waas.FlowStepEvidence.HoldReason.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.HoldReason.init -> void
+Queuey.Client.Waas.FlowStepEvidence.NextRetryAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.FlowStepEvidence.NextRetryAt.init -> void
+Queuey.Client.Waas.FlowStepEvidence.PartitionKeyRecorded.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.PartitionKeyRecorded.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Probe.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.Probe.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Reason.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Reason.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Resigned.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.Resigned.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Scheme.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Scheme.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Sent.get -> bool?
+Queuey.Client.Waas.FlowStepEvidence.Sent.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Signing.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Signing.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Status.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.Status.init -> void
+Queuey.Client.Waas.FlowStepEvidence.StatusCode.get -> int?
+Queuey.Client.Waas.FlowStepEvidence.StatusCode.init -> void
+Queuey.Client.Waas.FlowStepEvidence.TargetHost.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.TargetHost.init -> void
+Queuey.Client.Waas.FlowStepEvidence.TargetId.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.TargetId.init -> void
+Queuey.Client.Waas.FlowStepEvidence.TargetPath.get -> string?
+Queuey.Client.Waas.FlowStepEvidence.TargetPath.init -> void
+Queuey.Client.Waas.FlowStepEvidence.Targets.get -> int?
+Queuey.Client.Waas.FlowStepEvidence.Targets.init -> void
+Queuey.Client.Waas.FlowStepStatuses
+Queuey.Client.Waas.FlowVerification
+Queuey.Client.Waas.FlowVerification.CreatedAt.get -> System.DateTimeOffset
+Queuey.Client.Waas.FlowVerification.CreatedAt.init -> void
+Queuey.Client.Waas.FlowVerification.Expectations.get -> Queuey.Client.Waas.FlowVerificationExpectations!
+Queuey.Client.Waas.FlowVerification.Expectations.init -> void
+Queuey.Client.Waas.FlowVerification.ExpiresAt.get -> System.DateTimeOffset
+Queuey.Client.Waas.FlowVerification.ExpiresAt.init -> void
+Queuey.Client.Waas.FlowVerification.FlowVerification() -> void
+Queuey.Client.Waas.FlowVerification.Kind.get -> string?
+Queuey.Client.Waas.FlowVerification.Kind.init -> void
+Queuey.Client.Waas.FlowVerification.Mode.get -> string?
+Queuey.Client.Waas.FlowVerification.Mode.init -> void
+Queuey.Client.Waas.FlowVerification.ObserveUntil.get -> System.DateTimeOffset
+Queuey.Client.Waas.FlowVerification.ObserveUntil.init -> void
+Queuey.Client.Waas.FlowVerification.Outcome.get -> string?
+Queuey.Client.Waas.FlowVerification.Outcome.init -> void
+Queuey.Client.Waas.FlowVerification.Passed.get -> bool
+Queuey.Client.Waas.FlowVerification.ProbeType.get -> string?
+Queuey.Client.Waas.FlowVerification.ProbeType.init -> void
+Queuey.Client.Waas.FlowVerification.SchemaVersion.get -> int
+Queuey.Client.Waas.FlowVerification.SchemaVersion.init -> void
+Queuey.Client.Waas.FlowVerification.Settled.get -> bool
+Queuey.Client.Waas.FlowVerification.Settled.init -> void
+Queuey.Client.Waas.FlowVerification.SettledAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.FlowVerification.SettledAt.init -> void
+Queuey.Client.Waas.FlowVerification.Steps.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.FlowVerificationStep!>!
+Queuey.Client.Waas.FlowVerification.Steps.init -> void
+Queuey.Client.Waas.FlowVerification.Subject.get -> Queuey.Client.Waas.FlowVerificationSubject!
+Queuey.Client.Waas.FlowVerification.Subject.init -> void
+Queuey.Client.Waas.FlowVerification.Summary.get -> string?
+Queuey.Client.Waas.FlowVerification.Summary.init -> void
+Queuey.Client.Waas.FlowVerification.VerificationId.get -> string!
+Queuey.Client.Waas.FlowVerification.VerificationId.init -> void
+Queuey.Client.Waas.FlowVerificationExpectations
+Queuey.Client.Waas.FlowVerificationExpectations.EventType.get -> string?
+Queuey.Client.Waas.FlowVerificationExpectations.EventType.init -> void
+Queuey.Client.Waas.FlowVerificationExpectations.FlowVerificationExpectations() -> void
+Queuey.Client.Waas.FlowVerificationExpectations.IngressAuth.get -> string?
+Queuey.Client.Waas.FlowVerificationExpectations.IngressAuth.init -> void
+Queuey.Client.Waas.FlowVerificationExpectations.SentWith.get -> string?
+Queuey.Client.Waas.FlowVerificationExpectations.SentWith.init -> void
+Queuey.Client.Waas.FlowVerificationModes
+Queuey.Client.Waas.FlowVerificationOutcomes
+Queuey.Client.Waas.FlowVerificationRequest
+Queuey.Client.Waas.FlowVerificationRequest.EventPublicId.get -> string?
+Queuey.Client.Waas.FlowVerificationRequest.EventType.get -> string?
+Queuey.Client.Waas.FlowVerificationRequest.IngressAuth.get -> string?
+Queuey.Client.Waas.FlowVerificationRequest.Send.get -> bool
+Queuey.Client.Waas.FlowVerificationRequest.Timeout.get -> System.TimeSpan?
+Queuey.Client.Waas.FlowVerifications
+Queuey.Client.Waas.FlowVerificationStep
+Queuey.Client.Waas.FlowVerificationStep.At.get -> System.DateTimeOffset?
+Queuey.Client.Waas.FlowVerificationStep.At.init -> void
+Queuey.Client.Waas.FlowVerificationStep.Evidence.get -> Queuey.Client.Waas.FlowStepEvidence!
+Queuey.Client.Waas.FlowVerificationStep.Evidence.init -> void
+Queuey.Client.Waas.FlowVerificationStep.FlowVerificationStep() -> void
+Queuey.Client.Waas.FlowVerificationStep.Name.get -> string!
+Queuey.Client.Waas.FlowVerificationStep.Name.init -> void
+Queuey.Client.Waas.FlowVerificationStep.Status.get -> string!
+Queuey.Client.Waas.FlowVerificationStep.Status.init -> void
+Queuey.Client.Waas.FlowVerificationSubject
+Queuey.Client.Waas.FlowVerificationSubject.EventPublicId.get -> string?
+Queuey.Client.Waas.FlowVerificationSubject.EventPublicId.init -> void
+Queuey.Client.Waas.FlowVerificationSubject.EventReceivedAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.FlowVerificationSubject.EventReceivedAt.init -> void
+Queuey.Client.Waas.FlowVerificationSubject.FlowVerificationSubject() -> void
+Queuey.Client.Waas.FlowVerificationSubject.QueuePublicId.get -> string?
+Queuey.Client.Waas.FlowVerificationSubject.QueuePublicId.init -> void
+Queuey.Client.Waas.FlowVerificationSubject.WorkspacePublicId.get -> string?
+Queuey.Client.Waas.FlowVerificationSubject.WorkspacePublicId.init -> void
+Queuey.Client.Waas.IngressKeyTypes
+Queuey.Client.Waas.IngressSigningKey
+Queuey.Client.Waas.IngressSigningKey.ClientName.get -> string?
+Queuey.Client.Waas.IngressSigningKey.ClientName.init -> void
+Queuey.Client.Waas.IngressSigningKey.ClientPublicId.get -> string?
+Queuey.Client.Waas.IngressSigningKey.ClientPublicId.init -> void
+Queuey.Client.Waas.IngressSigningKey.IngressSigningKey() -> void
+Queuey.Client.Waas.IngressSigningKey.KeyId.get -> string?
+Queuey.Client.Waas.IngressSigningKey.KeyId.init -> void
+Queuey.Client.Waas.IngressSigningKey.Origin.get -> string?
+Queuey.Client.Waas.IngressSigningKey.Origin.init -> void
+Queuey.Client.Waas.IngressSigningKey.QueuePublicId.get -> string?
+Queuey.Client.Waas.IngressSigningKey.QueuePublicId.init -> void
+Queuey.Client.Waas.IngressSigningKey.Scope.get -> string?
+Queuey.Client.Waas.IngressSigningKey.Scope.init -> void
+Queuey.Client.Waas.IngressSigningKey.Secret.get -> string?
+Queuey.Client.Waas.IngressSigningKey.Secret.init -> void
+Queuey.Client.Waas.IngressSigningKey.TenantPublicId.get -> string?
+Queuey.Client.Waas.IngressSigningKey.TenantPublicId.init -> void
+Queuey.Client.Waas.IngressSigningKey.Type.get -> string?
+Queuey.Client.Waas.IngressSigningKey.Type.init -> void
+Queuey.Client.Waas.IntegrationResult
+Queuey.Client.Waas.IntegrationResult.IntegrationResult() -> void
+Queuey.Client.Waas.IntegrationResult.InvitedEmail.get -> string?
+Queuey.Client.Waas.IntegrationResult.InvitedEmail.init -> void
+Queuey.Client.Waas.IntegrationResult.PublicId.get -> string?
+Queuey.Client.Waas.IntegrationResult.PublicId.init -> void
+Queuey.Client.Waas.IntegrationResult.Status.get -> string?
+Queuey.Client.Waas.IntegrationResult.Status.init -> void
+Queuey.Client.Waas.IQueueyBuilder
+Queuey.Client.Waas.IQueueyBuilder.AddQueue(string! name, System.Action<Queuey.Client.Waas.QueueOptions!>? configure = null) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddQueue<T>(System.Action<Queuey.Client.Waas.QueueOptions!>? configure = null) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddQueuesFromAssembly(params System.Reflection.Assembly![]! assemblies) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddQueuesFromAssemblyContaining<TMarker>() -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddStream(string! name, System.Action<Queuey.Client.Waas.StreamOptions!>? configure = null) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddStream<T>(System.Action<Queuey.Client.Waas.StreamOptions!>? configure = null) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddStreamsFromAssembly(params System.Reflection.Assembly![]! assemblies) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.AddStreamsFromAssemblyContaining<TMarker>() -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.GenerateSchemas(bool enabled = true) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyBuilder.Services.get -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+Queuey.Client.Waas.IQueueyBuilder.SyncOnStartup(System.Action<Queuey.Client.Waas.SyncOptions!>? configure = null) -> Queuey.Client.Waas.IQueueyBuilder!
+Queuey.Client.Waas.IQueueyIntegrations
+Queuey.Client.Waas.IQueueyIntegrations.ActivateAsync(string! integrationPublicId, string! groupKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.ActivationResult!>!
+Queuey.Client.Waas.IQueueyIntegrations.DeactivateAsync(string! integrationPublicId, string! groupKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyIntegrations.GrantPackageAsync(string! integrationPublicId, string! packagePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyIntegrations.InviteAsync(string! email, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.IntegrationResult!>!
+Queuey.Client.Waas.IQueueyIntegrations.RevokePackageAsync(string! integrationPublicId, string! packagePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyManagement
+Queuey.Client.Waas.IQueueyManagement.CreateCredentialAsync(string! tenantPublicId, string! name, string! type, string! secret, string? keyId = null, string? username = null, bool replace = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.CredentialResult!>!
+Queuey.Client.Waas.IQueueyManagement.CreateQueueAsync(string! tenantPublicId, string! displayName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueResult!>!
+Queuey.Client.Waas.IQueueyManagement.CreateTenantAsync(string! displayName, bool asProducer = false, bool withDefaultQueue = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.TenantResult!>!
+Queuey.Client.Waas.IQueueyManagement.GetIssueAsync(string! tenantPublicId, string! issuePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.IssueDetails!>!
+Queuey.Client.Waas.IQueueyManagement.GetQueueMetricsSnapshotAsync(string! queuePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueMetricsSnapshot!>!
+Queuey.Client.Waas.IQueueyManagement.ListCredentialsAsync(string! tenantPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.CredentialResult!>!>!
+Queuey.Client.Waas.IQueueyManagement.ListIssuesAsync(string! tenantPublicId, Queuey.Client.Waas.IssueQuery? query = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.IssueListPage!>!
+Queuey.Client.Waas.IQueueyManagement.ListQueuesAsync(string! tenantPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueListItem!>!>!
+Queuey.Client.Waas.IQueueyManagement.MintIngressKeyAsync(string! queuePublicId, string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.IngressSigningKey!>!
+Queuey.Client.Waas.IQueueyManagement.ReplayToListenerAsync(string! queuePublicId, string! eventPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.ReplayResult!>!
+Queuey.Client.Waas.IQueueyManagement.RequestCredentialAsync(string! tenantPublicId, string! name, string? type = null, string? keyId = null, string? username = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.CredentialRequestResult!>!
+Queuey.Client.Waas.IQueueyManagement.SetIngressAsync(string! publicId, bool isQueue, Queuey.Client.Waas.DeploymentIngress! ingress, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyManagement.SetQueueDeliveryAsync(string! queuePublicId, Queuey.Client.Waas.QueueDelivery! delivery, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyManagement.SetWorkspaceDeliveryAsync(string! tenantPublicId, Queuey.Client.Waas.WorkspaceDelivery! delivery, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyManagement.SetWorkspacePolicyAsync(string! tenantPublicId, Queuey.Client.Waas.DeploymentWorkspace! policy, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyPlans
+Queuey.Client.Waas.IQueueyPlans.GetStoredPlanAsync(string! planId, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StoredPlan!>!
+Queuey.Client.Waas.IQueueyPlans.StorePlanAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options = null, bool submit = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.IQueueyPlans.SubmitStoredPlanAsync(string! planId, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StoredPlan!>!
+Queuey.Client.Waas.IQueueyService
+Queuey.Client.Waas.IQueueyService.ApplyDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueSyncResult!>!
+Queuey.Client.Waas.IQueueyService.ApplyPackageAsync(string! name, string? description = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.PackageApplyResult!>!
+Queuey.Client.Waas.IQueueyService.ApplyQueueAsync(Queuey.Client.Waas.QueueDefinition! definition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueApplyResult!>!
+Queuey.Client.Waas.IQueueyService.ApplyStreamAsync(Queuey.Client.Waas.StreamDefinition! definition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StreamApplyResult!>!
+Queuey.Client.Waas.IQueueyService.ArchivePackageAsync(string! packagePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyService.AssignStreamToPackageAsync(string! packagePublicId, string! catalogEntryPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyService.CheckDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DriftItem!>!>!
+Queuey.Client.Waas.IQueueyService.Client.get -> Queuey.Client.QueueyClient!
+Queuey.Client.Waas.IQueueyService.GetEventAsync(string! queue, string! eventPublicId, bool revealContent = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.EventRead!>!
+Queuey.Client.Waas.IQueueyService.InspectDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentCheck!>!
+Queuey.Client.Waas.IQueueyService.Integrations.get -> Queuey.Client.Waas.IQueueyIntegrations!
+Queuey.Client.Waas.IQueueyService.Management.get -> Queuey.Client.Waas.IQueueyManagement!
+Queuey.Client.Waas.IQueueyService.Plan() -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamPlan!>!
+Queuey.Client.Waas.IQueueyService.PlanDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.IQueueyService.PlanDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.IQueueyService.PlanQueues() -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueuePlan!>!
+Queuey.Client.Waas.IQueueyService.PublishToQueueAsync(string! queue, byte[]! payload, Queuey.Client.Waas.QueuePublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueuePublishResult!>!
+Queuey.Client.Waas.IQueueyService.PullDeploymentAsync(string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentFile!>!
+Queuey.Client.Waas.IQueueyService.PushEventAsync(string! stream, string! eventType, string? key, byte[]! data, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.IQueueyService.PushEventAsync<TData>(string! stream, string! eventType, string? key, TData data, Queuey.Client.PublishOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.IQueueyService.PushEventAsync<TData>(string! stream, string! eventType, string? key, TData data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.IQueueyService.PushEventAsync<TModel>(string! eventType, string? key, TModel data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.IQueueyService.Queues.get -> Queuey.Client.Waas.QueueRegistry!
+Queuey.Client.Waas.IQueueyService.Registry.get -> Queuey.Client.Waas.StreamRegistry!
+Queuey.Client.Waas.IQueueyService.RemoveStreamFromPackageAsync(string! packagePublicId, string! catalogEntryPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.IQueueyService.SyncAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<(Queuey.Client.Waas.QueueSyncResult! Queues, Queuey.Client.Waas.SyncResult! Streams)>!
+Queuey.Client.Waas.IQueueyService.SyncQueuesAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueSyncResult!>!
+Queuey.Client.Waas.IQueueyService.SyncStreamsAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.SyncResult!>!
+Queuey.Client.Waas.IQueueyService.SyncStreamsAsync(System.Collections.Generic.IEnumerable<System.Type!>! modelTypes, Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.SyncResult!>!
+Queuey.Client.Waas.IQueueyService.UpdatePackageAsync(string! packagePublicId, string? name = null, string? description = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.PackageApplyResult!>!
+Queuey.Client.Waas.IQueueyService.VerifyDeliveryAsync(string! queueName, byte[]! payload, Queuey.Client.Waas.VerifyDeliveryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeliveryVerification!>!
+Queuey.Client.Waas.IQueueyService.VerifyFlowAsync(string! queue, Queuey.Client.Waas.FlowVerificationRequest! request, System.IProgress<Queuey.Client.Waas.FlowVerification!>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.FlowVerification!>!
+Queuey.Client.Waas.IssueDetails
+Queuey.Client.Waas.IssueDetails.IssueDetails() -> void
+Queuey.Client.Waas.IssueDetails.LastSeenUtc.get -> System.DateTimeOffset
+Queuey.Client.Waas.IssueDetails.LastSeenUtc.init -> void
+Queuey.Client.Waas.IssueDetails.OpenedAtUtc.get -> System.DateTimeOffset
+Queuey.Client.Waas.IssueDetails.OpenedAtUtc.init -> void
+Queuey.Client.Waas.IssueDetails.PublicId.get -> string?
+Queuey.Client.Waas.IssueDetails.PublicId.init -> void
+Queuey.Client.Waas.IssueDetails.QueuePublicId.get -> string?
+Queuey.Client.Waas.IssueDetails.QueuePublicId.init -> void
+Queuey.Client.Waas.IssueDetails.ResolvedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.IssueDetails.ResolvedAtUtc.init -> void
+Queuey.Client.Waas.IssueDetails.Severity.get -> Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueDetails.Severity.init -> void
+Queuey.Client.Waas.IssueDetails.Status.get -> Queuey.Client.Waas.IssueStatus
+Queuey.Client.Waas.IssueDetails.Status.init -> void
+Queuey.Client.Waas.IssueDetails.Summary.get -> string?
+Queuey.Client.Waas.IssueDetails.Summary.init -> void
+Queuey.Client.Waas.IssueDetails.Title.get -> string?
+Queuey.Client.Waas.IssueDetails.Title.init -> void
+Queuey.Client.Waas.IssueListPage
+Queuey.Client.Waas.IssueListPage.IssueListPage() -> void
+Queuey.Client.Waas.IssueListPage.Items.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.IssueSummary!>!
+Queuey.Client.Waas.IssueListPage.Items.init -> void
+Queuey.Client.Waas.IssueListPage.NextCursor.get -> string?
+Queuey.Client.Waas.IssueListPage.NextCursor.init -> void
+Queuey.Client.Waas.IssueQuery
+Queuey.Client.Waas.IssueQuery.Cursor.get -> string?
+Queuey.Client.Waas.IssueQuery.Cursor.set -> void
+Queuey.Client.Waas.IssueQuery.IssueQuery() -> void
+Queuey.Client.Waas.IssueQuery.Limit.get -> int?
+Queuey.Client.Waas.IssueQuery.Limit.set -> void
+Queuey.Client.Waas.IssueQuery.QueuePublicId.get -> string?
+Queuey.Client.Waas.IssueQuery.QueuePublicId.set -> void
+Queuey.Client.Waas.IssueQuery.Severity.get -> Queuey.Client.Waas.IssueSeverity?
+Queuey.Client.Waas.IssueQuery.Severity.set -> void
+Queuey.Client.Waas.IssueQuery.Status.get -> Queuey.Client.Waas.IssueStatus?
+Queuey.Client.Waas.IssueQuery.Status.set -> void
+Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueSeverity.Critical = 0 -> Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueSeverity.Info = 2 -> Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueSeverity.Warning = 1 -> Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueStatus
+Queuey.Client.Waas.IssueStatus.Open = 0 -> Queuey.Client.Waas.IssueStatus
+Queuey.Client.Waas.IssueStatus.Resolved = 1 -> Queuey.Client.Waas.IssueStatus
+Queuey.Client.Waas.IssueSummary
+Queuey.Client.Waas.IssueSummary.IssueSummary() -> void
+Queuey.Client.Waas.IssueSummary.LastSeenUtc.get -> System.DateTimeOffset
+Queuey.Client.Waas.IssueSummary.LastSeenUtc.init -> void
+Queuey.Client.Waas.IssueSummary.OpenedAtUtc.get -> System.DateTimeOffset
+Queuey.Client.Waas.IssueSummary.OpenedAtUtc.init -> void
+Queuey.Client.Waas.IssueSummary.PublicId.get -> string?
+Queuey.Client.Waas.IssueSummary.PublicId.init -> void
+Queuey.Client.Waas.IssueSummary.QueuePublicId.get -> string?
+Queuey.Client.Waas.IssueSummary.QueuePublicId.init -> void
+Queuey.Client.Waas.IssueSummary.ResolvedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.IssueSummary.ResolvedAtUtc.init -> void
+Queuey.Client.Waas.IssueSummary.Severity.get -> Queuey.Client.Waas.IssueSeverity
+Queuey.Client.Waas.IssueSummary.Severity.init -> void
+Queuey.Client.Waas.IssueSummary.Status.get -> Queuey.Client.Waas.IssueStatus
+Queuey.Client.Waas.IssueSummary.Status.init -> void
+Queuey.Client.Waas.IssueSummary.Summary.get -> string?
+Queuey.Client.Waas.IssueSummary.Summary.init -> void
+Queuey.Client.Waas.IssueSummary.Title.get -> string?
+Queuey.Client.Waas.IssueSummary.Title.init -> void
+Queuey.Client.Waas.ISyncRunResult
+Queuey.Client.Waas.ISyncRunResult.AllSucceeded.get -> bool
+Queuey.Client.Waas.ISyncRunResult.Failed.get -> int
+Queuey.Client.Waas.ISyncRunResult.NotAttempted.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.ISyncRunResult.Succeeded.get -> int
+Queuey.Client.Waas.ISyncRunResult.Total.get -> int
+Queuey.Client.Waas.ISyncRunResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.PackageApplyResult
+Queuey.Client.Waas.PackageApplyResult.AssignedStreams.get -> int
+Queuey.Client.Waas.PackageApplyResult.AssignedStreams.init -> void
+Queuey.Client.Waas.PackageApplyResult.DryRun.get -> bool
+Queuey.Client.Waas.PackageApplyResult.DryRun.init -> void
+Queuey.Client.Waas.PackageApplyResult.Error.get -> Queuey.Client.QueueyException?
+Queuey.Client.Waas.PackageApplyResult.Error.init -> void
+Queuey.Client.Waas.PackageApplyResult.Name.get -> string!
+Queuey.Client.Waas.PackageApplyResult.Name.init -> void
+Queuey.Client.Waas.PackageApplyResult.PackageApplyResult() -> void
+Queuey.Client.Waas.PackageApplyResult.PublicId.get -> string?
+Queuey.Client.Waas.PackageApplyResult.PublicId.init -> void
+Queuey.Client.Waas.PackageApplyResult.Succeeded.get -> bool
+Queuey.Client.Waas.PackageApplyResult.Succeeded.init -> void
+Queuey.Client.Waas.PlannedChange
+Queuey.Client.Waas.PlannedChange.From.get -> System.Text.Json.JsonElement?
+Queuey.Client.Waas.PlannedChange.From.init -> void
+Queuey.Client.Waas.PlannedChange.Path.get -> string!
+Queuey.Client.Waas.PlannedChange.Path.init -> void
+Queuey.Client.Waas.PlannedChange.PlannedChange() -> void
+Queuey.Client.Waas.PlannedChange.To.get -> System.Text.Json.JsonElement?
+Queuey.Client.Waas.PlannedChange.To.init -> void
+Queuey.Client.Waas.QueueApplyResult
+Queuey.Client.Waas.QueueApplyResult.Created.get -> bool
+Queuey.Client.Waas.QueueApplyResult.Created.init -> void
+Queuey.Client.Waas.QueueApplyResult.DryRun.get -> bool
+Queuey.Client.Waas.QueueApplyResult.DryRun.init -> void
+Queuey.Client.Waas.QueueApplyResult.Error.get -> Queuey.Client.QueueyException?
+Queuey.Client.Waas.QueueApplyResult.Error.init -> void
+Queuey.Client.Waas.QueueApplyResult.Mode.get -> string?
+Queuey.Client.Waas.QueueApplyResult.Mode.init -> void
+Queuey.Client.Waas.QueueApplyResult.ModelType.get -> string!
+Queuey.Client.Waas.QueueApplyResult.ModelType.init -> void
+Queuey.Client.Waas.QueueApplyResult.Name.get -> string!
+Queuey.Client.Waas.QueueApplyResult.Name.init -> void
+Queuey.Client.Waas.QueueApplyResult.NeedsPlan.get -> bool
+Queuey.Client.Waas.QueueApplyResult.NeedsPlan.init -> void
+Queuey.Client.Waas.QueueApplyResult.PolicyApplied.get -> bool
+Queuey.Client.Waas.QueueApplyResult.PolicyApplied.init -> void
+Queuey.Client.Waas.QueueApplyResult.PublicId.get -> string?
+Queuey.Client.Waas.QueueApplyResult.PublicId.init -> void
+Queuey.Client.Waas.QueueApplyResult.QueueApplyResult() -> void
+Queuey.Client.Waas.QueueApplyResult.Succeeded.get -> bool
+Queuey.Client.Waas.QueueApplyResult.Succeeded.init -> void
+Queuey.Client.Waas.QueueApplyResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.QueueApplyResult.Warnings.init -> void
+Queuey.Client.Waas.QueueDefinition
+Queuey.Client.Waas.QueueDefinition.ModelType.get -> System.Type?
+Queuey.Client.Waas.QueueDefinition.ModelType.init -> void
+Queuey.Client.Waas.QueueDefinition.Name.get -> string!
+Queuey.Client.Waas.QueueDefinition.Name.init -> void
+Queuey.Client.Waas.QueueDefinition.Policy.get -> Queuey.Client.Waas.QueuePolicy!
+Queuey.Client.Waas.QueueDefinition.Policy.init -> void
+Queuey.Client.Waas.QueueDefinition.QueueDefinition() -> void
+Queuey.Client.Waas.QueueDelivery
+Queuey.Client.Waas.QueueDelivery.AuthHeaderName.get -> string?
+Queuey.Client.Waas.QueueDelivery.AuthHeaderName.set -> void
+Queuey.Client.Waas.QueueDelivery.AuthMode.get -> string?
+Queuey.Client.Waas.QueueDelivery.AuthMode.set -> void
+Queuey.Client.Waas.QueueDelivery.CredentialRef.get -> string?
+Queuey.Client.Waas.QueueDelivery.CredentialRef.set -> void
+Queuey.Client.Waas.QueueDelivery.Inherit.get -> bool
+Queuey.Client.Waas.QueueDelivery.Inherit.set -> void
+Queuey.Client.Waas.QueueDelivery.Kind.get -> string?
+Queuey.Client.Waas.QueueDelivery.Kind.set -> void
+Queuey.Client.Waas.QueueDelivery.QueueDelivery() -> void
+Queuey.Client.Waas.QueueDelivery.RateLimit.get -> Queuey.Client.Waas.DeliveryRateLimit?
+Queuey.Client.Waas.QueueDelivery.RateLimit.set -> void
+Queuey.Client.Waas.QueueDelivery.Signing.get -> Queuey.Client.Waas.DeliverySigning?
+Queuey.Client.Waas.QueueDelivery.Signing.set -> void
+Queuey.Client.Waas.QueueDelivery.TimeoutMs.get -> int?
+Queuey.Client.Waas.QueueDelivery.TimeoutMs.set -> void
+Queuey.Client.Waas.QueueDelivery.Url.get -> string?
+Queuey.Client.Waas.QueueDelivery.Url.set -> void
+Queuey.Client.Waas.QueueDiscovery
+Queuey.Client.Waas.QueueListItem
+Queuey.Client.Waas.QueueListItem.DeliveryHeld.get -> bool
+Queuey.Client.Waas.QueueListItem.DeliveryHeld.init -> void
+Queuey.Client.Waas.QueueListItem.Deployment.get -> Queuey.Client.Waas.DeploymentManagementInfo?
+Queuey.Client.Waas.QueueListItem.Deployment.init -> void
+Queuey.Client.Waas.QueueListItem.DisplayName.get -> string?
+Queuey.Client.Waas.QueueListItem.DisplayName.init -> void
+Queuey.Client.Waas.QueueListItem.HasDeliveryTarget.get -> bool
+Queuey.Client.Waas.QueueListItem.HasDeliveryTarget.init -> void
+Queuey.Client.Waas.QueueListItem.IngressClosed.get -> bool
+Queuey.Client.Waas.QueueListItem.IngressClosed.init -> void
+Queuey.Client.Waas.QueueListItem.Mode.get -> string?
+Queuey.Client.Waas.QueueListItem.Mode.init -> void
+Queuey.Client.Waas.QueueListItem.PublicId.get -> string?
+Queuey.Client.Waas.QueueListItem.PublicId.init -> void
+Queuey.Client.Waas.QueueListItem.QueueListItem() -> void
+Queuey.Client.Waas.QueueListItem.Suspended.get -> bool
+Queuey.Client.Waas.QueueListItem.Suspended.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot
+Queuey.Client.Waas.QueueMetricsSnapshot.Delivered.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.Delivered.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.DepthSample.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.DepthSample.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.DlqSample.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.DlqSample.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.E2eAvgMs.get -> long
+Queuey.Client.Waas.QueueMetricsSnapshot.E2eAvgMs.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.Failed.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.Failed.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.InFlightSample.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.InFlightSample.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.P95LatencyMs.get -> long?
+Queuey.Client.Waas.QueueMetricsSnapshot.P95LatencyMs.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.QueueMetricsSnapshot() -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.Received.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.Received.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.Retries.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.Retries.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.SuccessRate.get -> double
+Queuey.Client.Waas.QueueMetricsSnapshot.SuccessRate.init -> void
+Queuey.Client.Waas.QueueMetricsSnapshot.WindowSeconds.get -> int
+Queuey.Client.Waas.QueueMetricsSnapshot.WindowSeconds.init -> void
+Queuey.Client.Waas.QueueOptions
+Queuey.Client.Waas.QueueOptions.Name.get -> string?
+Queuey.Client.Waas.QueueOptions.Name.set -> void
+Queuey.Client.Waas.QueueOptions.Policy.get -> Queuey.Client.Waas.QueuePolicy!
+Queuey.Client.Waas.QueueOptions.QueueOptions() -> void
+Queuey.Client.Waas.QueuePlan
+Queuey.Client.Waas.QueuePlan.InheritsEverything.get -> bool
+Queuey.Client.Waas.QueuePlan.ModelType.get -> string?
+Queuey.Client.Waas.QueuePlan.ModelType.init -> void
+Queuey.Client.Waas.QueuePlan.Name.get -> string!
+Queuey.Client.Waas.QueuePlan.Name.init -> void
+Queuey.Client.Waas.QueuePlan.Policy.get -> Queuey.Client.Waas.QueuePolicy!
+Queuey.Client.Waas.QueuePlan.Policy.init -> void
+Queuey.Client.Waas.QueuePlan.QueuePlan() -> void
+Queuey.Client.Waas.QueuePolicy
+Queuey.Client.Waas.QueuePolicy.Backoff.get -> Queuey.Client.Waas.RetryBackoff?
+Queuey.Client.Waas.QueuePolicy.Backoff.set -> void
+Queuey.Client.Waas.QueuePolicy.DlqEnabled.get -> bool?
+Queuey.Client.Waas.QueuePolicy.DlqEnabled.set -> void
+Queuey.Client.Waas.QueuePolicy.Filter.get -> Queuey.Client.Waas.DeliveryFilter?
+Queuey.Client.Waas.QueuePolicy.Filter.set -> void
+Queuey.Client.Waas.QueuePolicy.Idempotent.get -> bool?
+Queuey.Client.Waas.QueuePolicy.Idempotent.set -> void
+Queuey.Client.Waas.QueuePolicy.IsEmpty.get -> bool
+Queuey.Client.Waas.QueuePolicy.Ordering.get -> string?
+Queuey.Client.Waas.QueuePolicy.Ordering.set -> void
+Queuey.Client.Waas.QueuePolicy.QueuePolicy() -> void
+Queuey.Client.Waas.QueuePolicy.RetentionDays.get -> int?
+Queuey.Client.Waas.QueuePolicy.RetentionDays.set -> void
+Queuey.Client.Waas.QueuePublishOptions
+Queuey.Client.Waas.QueuePublishOptions.ContentType.get -> string?
+Queuey.Client.Waas.QueuePublishOptions.ContentType.set -> void
+Queuey.Client.Waas.QueuePublishOptions.EventType.get -> string?
+Queuey.Client.Waas.QueuePublishOptions.EventType.set -> void
+Queuey.Client.Waas.QueuePublishOptions.GroupKey.get -> string?
+Queuey.Client.Waas.QueuePublishOptions.GroupKey.set -> void
+Queuey.Client.Waas.QueuePublishOptions.IdempotencyKey.get -> string?
+Queuey.Client.Waas.QueuePublishOptions.IdempotencyKey.set -> void
+Queuey.Client.Waas.QueuePublishOptions.QueuePublishOptions() -> void
+Queuey.Client.Waas.QueuePublishOptions.Source.get -> string?
+Queuey.Client.Waas.QueuePublishOptions.Source.set -> void
+Queuey.Client.Waas.QueuePublishResult
+Queuey.Client.Waas.QueuePublishResult.EventPublicId.get -> string?
+Queuey.Client.Waas.QueuePublishResult.EventPublicId.init -> void
+Queuey.Client.Waas.QueuePublishResult.IngressAuthMode.get -> string?
+Queuey.Client.Waas.QueuePublishResult.IngressAuthMode.init -> void
+Queuey.Client.Waas.QueuePublishResult.Mode.get -> string?
+Queuey.Client.Waas.QueuePublishResult.Mode.init -> void
+Queuey.Client.Waas.QueuePublishResult.Queue.get -> string!
+Queuey.Client.Waas.QueuePublishResult.Queue.init -> void
+Queuey.Client.Waas.QueuePublishResult.QueuePublicId.get -> string?
+Queuey.Client.Waas.QueuePublishResult.QueuePublicId.init -> void
+Queuey.Client.Waas.QueuePublishResult.QueuePublishResult() -> void
+Queuey.Client.Waas.QueuePublishResult.ReceivedAtUtc.get -> System.DateTimeOffset?
+Queuey.Client.Waas.QueuePublishResult.ReceivedAtUtc.init -> void
+Queuey.Client.Waas.QueuePublishResult.Replayed.get -> bool
+Queuey.Client.Waas.QueuePublishResult.Replayed.init -> void
+Queuey.Client.Waas.QueuePublishResult.TenantPublicId.get -> string!
+Queuey.Client.Waas.QueuePublishResult.TenantPublicId.init -> void
+Queuey.Client.Waas.QueueRegistry
+Queuey.Client.Waas.QueueRegistry.QueueRegistry(System.Collections.Generic.IEnumerable<Queuey.Client.Waas.QueueDefinition!>! queues) -> void
+Queuey.Client.Waas.QueueRegistry.Queues.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueDefinition!>!
+Queuey.Client.Waas.QueueRegistry.TryGetByModel(System.Type! modelType, out Queuey.Client.Waas.QueueDefinition! definition) -> bool
+Queuey.Client.Waas.QueueRegistry.TryGetByName(string! name, out Queuey.Client.Waas.QueueDefinition! definition) -> bool
+Queuey.Client.Waas.QueueResult
+Queuey.Client.Waas.QueueResult.DisplayName.get -> string?
+Queuey.Client.Waas.QueueResult.DisplayName.init -> void
+Queuey.Client.Waas.QueueResult.PublicId.get -> string?
+Queuey.Client.Waas.QueueResult.PublicId.init -> void
+Queuey.Client.Waas.QueueResult.QueueResult() -> void
+Queuey.Client.Waas.QueueResult.TenantPublicId.get -> string?
+Queuey.Client.Waas.QueueResult.TenantPublicId.init -> void
+Queuey.Client.Waas.QueueSyncResult
+Queuey.Client.Waas.QueueSyncResult.AllSucceeded.get -> bool
+Queuey.Client.Waas.QueueSyncResult.Applied.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueApplyResult!>!
+Queuey.Client.Waas.QueueSyncResult.ApplyStarted.get -> bool?
+Queuey.Client.Waas.QueueSyncResult.ApplyStarted.init -> void
+Queuey.Client.Waas.QueueSyncResult.Created.get -> int
+Queuey.Client.Waas.QueueSyncResult.Enforcement.get -> string?
+Queuey.Client.Waas.QueueSyncResult.Enforcement.init -> void
+Queuey.Client.Waas.QueueSyncResult.Failed.get -> int
+Queuey.Client.Waas.QueueSyncResult.NotAttempted.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.QueueSyncResult.PlanId.get -> string?
+Queuey.Client.Waas.QueueSyncResult.PlanId.init -> void
+Queuey.Client.Waas.QueueSyncResult.PlanRequired.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueApplyResult!>!
+Queuey.Client.Waas.QueueSyncResult.QueueSyncResult(System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueApplyResult!>! applied, System.Collections.Generic.IReadOnlyList<string!>? notAttempted = null) -> void
+Queuey.Client.Waas.QueueSyncResult.ServerWarnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.QueueSyncResult.ServerWarnings.init -> void
+Queuey.Client.Waas.QueueSyncResult.Skipped.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.SkippedResource!>!
+Queuey.Client.Waas.QueueSyncResult.Skipped.init -> void
+Queuey.Client.Waas.QueueSyncResult.Succeeded.get -> int
+Queuey.Client.Waas.QueueSyncResult.ThrowIfAnyFailed() -> void
+Queuey.Client.Waas.QueueSyncResult.Total.get -> int
+Queuey.Client.Waas.QueueSyncResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.QueueSyncResult.WorkspaceWarnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.QueueSyncResult.WorkspaceWarnings.init -> void
+Queuey.Client.Waas.QueueyIgnoreAttribute
+Queuey.Client.Waas.QueueyIgnoreAttribute.QueueyIgnoreAttribute() -> void
+Queuey.Client.Waas.QueueyModelAttribute
+Queuey.Client.Waas.QueueyModelAttribute.Description.get -> string?
+Queuey.Client.Waas.QueueyModelAttribute.Description.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.EventTypes.get -> string![]?
+Queuey.Client.Waas.QueueyModelAttribute.EventTypes.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.GenerateSchema.get -> bool
+Queuey.Client.Waas.QueueyModelAttribute.GenerateSchema.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.IsPublic.get -> bool
+Queuey.Client.Waas.QueueyModelAttribute.IsPublic.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.Name.get -> string?
+Queuey.Client.Waas.QueueyModelAttribute.Name.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.Packages.get -> string![]?
+Queuey.Client.Waas.QueueyModelAttribute.Packages.set -> void
+Queuey.Client.Waas.QueueyModelAttribute.QueueyModelAttribute(string? name = null) -> void
+Queuey.Client.Waas.QueueyPlanRequiredException
+Queuey.Client.Waas.QueueyQueueAttribute
+Queuey.Client.Waas.QueueyQueueAttribute.DlqEnabled.get -> bool
+Queuey.Client.Waas.QueueyQueueAttribute.DlqEnabled.set -> void
+Queuey.Client.Waas.QueueyQueueAttribute.Idempotent.get -> bool
+Queuey.Client.Waas.QueueyQueueAttribute.Idempotent.set -> void
+Queuey.Client.Waas.QueueyQueueAttribute.Name.get -> string?
+Queuey.Client.Waas.QueueyQueueAttribute.Name.set -> void
+Queuey.Client.Waas.QueueyQueueAttribute.Ordering.get -> string?
+Queuey.Client.Waas.QueueyQueueAttribute.Ordering.set -> void
+Queuey.Client.Waas.QueueyQueueAttribute.QueueyQueueAttribute(string? name = null) -> void
+Queuey.Client.Waas.QueueyQueueAttribute.RetentionDays.get -> int
+Queuey.Client.Waas.QueueyQueueAttribute.RetentionDays.set -> void
+Queuey.Client.Waas.QueueyService
+Queuey.Client.Waas.QueueyService.ApplyDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueSyncResult!>!
+Queuey.Client.Waas.QueueyService.ApplyPackageAsync(string! name, string? description = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.PackageApplyResult!>!
+Queuey.Client.Waas.QueueyService.ApplyQueueAsync(Queuey.Client.Waas.QueueDefinition! definition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueApplyResult!>!
+Queuey.Client.Waas.QueueyService.ApplyStreamAsync(Queuey.Client.Waas.StreamDefinition! definition, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StreamApplyResult!>!
+Queuey.Client.Waas.QueueyService.ArchivePackageAsync(string! packagePublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.QueueyService.AssignStreamToPackageAsync(string! packagePublicId, string! catalogEntryPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.QueueyService.CheckDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DriftItem!>!>!
+Queuey.Client.Waas.QueueyService.Client.get -> Queuey.Client.QueueyClient!
+Queuey.Client.Waas.QueueyService.GetEventAsync(string! queue, string! eventPublicId, bool revealContent = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.EventRead!>!
+Queuey.Client.Waas.QueueyService.GetStoredPlanAsync(string! planId, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StoredPlan!>!
+Queuey.Client.Waas.QueueyService.InspectDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentCheck!>!
+Queuey.Client.Waas.QueueyService.Integrations.get -> Queuey.Client.Waas.IQueueyIntegrations!
+Queuey.Client.Waas.QueueyService.Management.get -> Queuey.Client.Waas.IQueueyManagement!
+Queuey.Client.Waas.QueueyService.Plan() -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamPlan!>!
+Queuey.Client.Waas.QueueyService.PlanDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.QueueyService.PlanDeploymentAsync(Queuey.Client.Waas.DeploymentFile! file, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.QueueyService.PlanQueues() -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueuePlan!>!
+Queuey.Client.Waas.QueueyService.PublishToQueueAsync(string! queue, byte[]! payload, Queuey.Client.Waas.QueuePublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueuePublishResult!>!
+Queuey.Client.Waas.QueueyService.PullDeploymentAsync(string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentFile!>!
+Queuey.Client.Waas.QueueyService.PushEventAsync(string! stream, string! eventType, string? key, byte[]! data, Queuey.Client.PublishOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.QueueyService.PushEventAsync<TData>(string! stream, string! eventType, string? key, TData data, Queuey.Client.PublishOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.QueueyService.PushEventAsync<TData>(string! stream, string! eventType, string? key, TData data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.QueueyService.PushEventAsync<TModel>(string! eventType, string? key, TModel data, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.PublishResult!>!
+Queuey.Client.Waas.QueueyService.Queues.get -> Queuey.Client.Waas.QueueRegistry!
+Queuey.Client.Waas.QueueyService.Registry.get -> Queuey.Client.Waas.StreamRegistry!
+Queuey.Client.Waas.QueueyService.RemoveStreamFromPackageAsync(string! packagePublicId, string! catalogEntryPublicId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Queuey.Client.Waas.QueueyService.StorePlanAsync(Queuey.Client.Waas.DeploymentFile! file, Queuey.Client.Waas.SyncOptions? options = null, bool submit = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeploymentPlan!>!
+Queuey.Client.Waas.QueueyService.SubmitStoredPlanAsync(string! planId, string? tenantPublicId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.StoredPlan!>!
+Queuey.Client.Waas.QueueyService.SyncAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<(Queuey.Client.Waas.QueueSyncResult! Queues, Queuey.Client.Waas.SyncResult! Streams)>!
+Queuey.Client.Waas.QueueyService.SyncQueuesAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.QueueSyncResult!>!
+Queuey.Client.Waas.QueueyService.SyncStreamsAsync(Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.SyncResult!>!
+Queuey.Client.Waas.QueueyService.SyncStreamsAsync(System.Collections.Generic.IEnumerable<System.Type!>! modelTypes, Queuey.Client.Waas.SyncOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.SyncResult!>!
+Queuey.Client.Waas.QueueyService.UpdatePackageAsync(string! packagePublicId, string? name = null, string? description = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.PackageApplyResult!>!
+Queuey.Client.Waas.QueueyService.VerifyDeliveryAsync(string! queueName, byte[]! payload, Queuey.Client.Waas.VerifyDeliveryOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.DeliveryVerification!>!
+Queuey.Client.Waas.QueueyService.VerifyFlowAsync(string! queue, Queuey.Client.Waas.FlowVerificationRequest! request, System.IProgress<Queuey.Client.Waas.FlowVerification!>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Queuey.Client.Waas.FlowVerification!>!
+Queuey.Client.Waas.QueueyServiceCollectionExtensions
+Queuey.Client.Waas.QueueySyncException
+Queuey.Client.Waas.QueueySyncException.Queues.get -> Queuey.Client.Waas.QueueSyncResult?
+Queuey.Client.Waas.QueueySyncException.QueueySyncException(string! message, Queuey.Client.Waas.ISyncRunResult! run) -> void
+Queuey.Client.Waas.QueueySyncException.Results.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamApplyResult!>!
+Queuey.Client.Waas.QueueySyncException.Run.get -> Queuey.Client.Waas.ISyncRunResult!
+Queuey.Client.Waas.QueueySyncException.Streams.get -> Queuey.Client.Waas.SyncResult?
+Queuey.Client.Waas.ReplayResult
+Queuey.Client.Waas.ReplayResult.Delivered.get -> bool
+Queuey.Client.Waas.ReplayResult.Delivered.init -> void
+Queuey.Client.Waas.ReplayResult.DurationMs.get -> long
+Queuey.Client.Waas.ReplayResult.DurationMs.init -> void
+Queuey.Client.Waas.ReplayResult.Error.get -> string?
+Queuey.Client.Waas.ReplayResult.Error.init -> void
+Queuey.Client.Waas.ReplayResult.ListenerConnected.get -> bool
+Queuey.Client.Waas.ReplayResult.ListenerConnected.init -> void
+Queuey.Client.Waas.ReplayResult.ReplayResult() -> void
+Queuey.Client.Waas.ReplayResult.StatusCode.get -> int?
+Queuey.Client.Waas.ReplayResult.StatusCode.init -> void
+Queuey.Client.Waas.RetryBackoff
+Queuey.Client.Waas.RetryBackoff.BaseDelayMs.get -> int?
+Queuey.Client.Waas.RetryBackoff.BaseDelayMs.set -> void
+Queuey.Client.Waas.RetryBackoff.Jitter.get -> string?
+Queuey.Client.Waas.RetryBackoff.Jitter.set -> void
+Queuey.Client.Waas.RetryBackoff.MaxDelayMs.get -> int?
+Queuey.Client.Waas.RetryBackoff.MaxDelayMs.set -> void
+Queuey.Client.Waas.RetryBackoff.RetryBackoff() -> void
+Queuey.Client.Waas.SkippedResource
+Queuey.Client.Waas.SkippedResource.AdoptAs.get -> string!
+Queuey.Client.Waas.SkippedResource.Management.get -> Queuey.Client.Waas.DeploymentManagementInfo!
+Queuey.Client.Waas.SkippedResource.Management.init -> void
+Queuey.Client.Waas.SkippedResource.QueueName.get -> string?
+Queuey.Client.Waas.SkippedResource.QueueName.init -> void
+Queuey.Client.Waas.SkippedResource.SkippedResource() -> void
+Queuey.Client.Waas.SkippedResource.Target.get -> string!
+Queuey.Client.Waas.SkippedResource.Target.init -> void
+Queuey.Client.Waas.StoredPlan
+Queuey.Client.Waas.StoredPlan.Adopt.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StoredPlan.Adopt.init -> void
+Queuey.Client.Waas.StoredPlan.ApprovalUrl.get -> string?
+Queuey.Client.Waas.StoredPlan.ApprovalUrl.init -> void
+Queuey.Client.Waas.StoredPlan.CanBeApplied.get -> bool
+Queuey.Client.Waas.StoredPlan.Class.get -> string?
+Queuey.Client.Waas.StoredPlan.Class.init -> void
+Queuey.Client.Waas.StoredPlan.Decision.get -> string!
+Queuey.Client.Waas.StoredPlan.Decision.init -> void
+Queuey.Client.Waas.StoredPlan.Decisions
+Queuey.Client.Waas.StoredPlan.ExpiresAt.get -> System.DateTimeOffset?
+Queuey.Client.Waas.StoredPlan.ExpiresAt.init -> void
+Queuey.Client.Waas.StoredPlan.Hash.get -> string?
+Queuey.Client.Waas.StoredPlan.Hash.init -> void
+Queuey.Client.Waas.StoredPlan.IsPendingApproval.get -> bool
+Queuey.Client.Waas.StoredPlan.IsSealed.get -> bool
+Queuey.Client.Waas.StoredPlan.NeedsSubmitting.get -> bool
+Queuey.Client.Waas.StoredPlan.PlanId.get -> string!
+Queuey.Client.Waas.StoredPlan.PlanId.init -> void
+Queuey.Client.Waas.StoredPlan.Rule.get -> string?
+Queuey.Client.Waas.StoredPlan.Rule.init -> void
+Queuey.Client.Waas.StoredPlan.Status.get -> string!
+Queuey.Client.Waas.StoredPlan.Status.init -> void
+Queuey.Client.Waas.StoredPlan.Statuses
+Queuey.Client.Waas.StoredPlan.Steps.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StoredPlanStep!>!
+Queuey.Client.Waas.StoredPlan.Steps.init -> void
+Queuey.Client.Waas.StoredPlan.StoredPlan() -> void
+Queuey.Client.Waas.StoredPlan.Tenant.get -> string!
+Queuey.Client.Waas.StoredPlan.Tenant.init -> void
+Queuey.Client.Waas.StoredPlan.Version.get -> int
+Queuey.Client.Waas.StoredPlan.Version.init -> void
+Queuey.Client.Waas.StoredPlanStep
+Queuey.Client.Waas.StoredPlanStep.Aspect.get -> string!
+Queuey.Client.Waas.StoredPlanStep.Aspect.init -> void
+Queuey.Client.Waas.StoredPlanStep.Class.get -> string?
+Queuey.Client.Waas.StoredPlanStep.Class.init -> void
+Queuey.Client.Waas.StoredPlanStep.Creates.get -> bool
+Queuey.Client.Waas.StoredPlanStep.Creates.init -> void
+Queuey.Client.Waas.StoredPlanStep.Desired.get -> System.Text.Json.JsonElement?
+Queuey.Client.Waas.StoredPlanStep.Desired.init -> void
+Queuey.Client.Waas.StoredPlanStep.Index.get -> int
+Queuey.Client.Waas.StoredPlanStep.Index.init -> void
+Queuey.Client.Waas.StoredPlanStep.Refusal.get -> string?
+Queuey.Client.Waas.StoredPlanStep.Refusal.init -> void
+Queuey.Client.Waas.StoredPlanStep.StoredPlanStep() -> void
+Queuey.Client.Waas.StoredPlanStep.Target.get -> string!
+Queuey.Client.Waas.StoredPlanStep.Target.init -> void
+Queuey.Client.Waas.StreamApplyResult
+Queuey.Client.Waas.StreamApplyResult.DryRun.get -> bool
+Queuey.Client.Waas.StreamApplyResult.DryRun.init -> void
+Queuey.Client.Waas.StreamApplyResult.Error.get -> Queuey.Client.QueueyException?
+Queuey.Client.Waas.StreamApplyResult.Error.init -> void
+Queuey.Client.Waas.StreamApplyResult.ModelType.get -> string!
+Queuey.Client.Waas.StreamApplyResult.ModelType.init -> void
+Queuey.Client.Waas.StreamApplyResult.Name.get -> string!
+Queuey.Client.Waas.StreamApplyResult.Name.init -> void
+Queuey.Client.Waas.StreamApplyResult.Packages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StreamApplyResult.Packages.init -> void
+Queuey.Client.Waas.StreamApplyResult.PublicId.get -> string?
+Queuey.Client.Waas.StreamApplyResult.PublicId.init -> void
+Queuey.Client.Waas.StreamApplyResult.Status.get -> string?
+Queuey.Client.Waas.StreamApplyResult.Status.init -> void
+Queuey.Client.Waas.StreamApplyResult.StreamApplyResult() -> void
+Queuey.Client.Waas.StreamApplyResult.Succeeded.get -> bool
+Queuey.Client.Waas.StreamApplyResult.Succeeded.init -> void
+Queuey.Client.Waas.StreamDefinition
+Queuey.Client.Waas.StreamDefinition.Description.get -> string?
+Queuey.Client.Waas.StreamDefinition.Description.init -> void
+Queuey.Client.Waas.StreamDefinition.EventTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StreamDefinition.EventTypes.init -> void
+Queuey.Client.Waas.StreamDefinition.IsPublic.get -> bool
+Queuey.Client.Waas.StreamDefinition.IsPublic.init -> void
+Queuey.Client.Waas.StreamDefinition.ModelType.get -> System.Type?
+Queuey.Client.Waas.StreamDefinition.ModelType.init -> void
+Queuey.Client.Waas.StreamDefinition.Name.get -> string!
+Queuey.Client.Waas.StreamDefinition.Name.init -> void
+Queuey.Client.Waas.StreamDefinition.Packages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StreamDefinition.Packages.init -> void
+Queuey.Client.Waas.StreamDefinition.PayloadSchema.get -> string?
+Queuey.Client.Waas.StreamDefinition.PayloadSchema.init -> void
+Queuey.Client.Waas.StreamDefinition.StreamDefinition() -> void
+Queuey.Client.Waas.StreamDiscovery
+Queuey.Client.Waas.StreamOptions
+Queuey.Client.Waas.StreamOptions.Description.get -> string?
+Queuey.Client.Waas.StreamOptions.Description.set -> void
+Queuey.Client.Waas.StreamOptions.EventTypes.get -> System.Collections.Generic.IList<string!>!
+Queuey.Client.Waas.StreamOptions.GenerateSchema.get -> bool?
+Queuey.Client.Waas.StreamOptions.GenerateSchema.set -> void
+Queuey.Client.Waas.StreamOptions.IsPublic.get -> bool?
+Queuey.Client.Waas.StreamOptions.IsPublic.set -> void
+Queuey.Client.Waas.StreamOptions.Name.get -> string?
+Queuey.Client.Waas.StreamOptions.Name.set -> void
+Queuey.Client.Waas.StreamOptions.Packages.get -> System.Collections.Generic.IList<string!>!
+Queuey.Client.Waas.StreamOptions.PayloadSchema.get -> string?
+Queuey.Client.Waas.StreamOptions.PayloadSchema.set -> void
+Queuey.Client.Waas.StreamOptions.StreamOptions() -> void
+Queuey.Client.Waas.StreamPlan
+Queuey.Client.Waas.StreamPlan.Description.get -> string?
+Queuey.Client.Waas.StreamPlan.Description.init -> void
+Queuey.Client.Waas.StreamPlan.EventTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StreamPlan.EventTypes.init -> void
+Queuey.Client.Waas.StreamPlan.HasPayloadSchema.get -> bool
+Queuey.Client.Waas.StreamPlan.HasPayloadSchema.init -> void
+Queuey.Client.Waas.StreamPlan.IsPublic.get -> bool
+Queuey.Client.Waas.StreamPlan.IsPublic.init -> void
+Queuey.Client.Waas.StreamPlan.ModelType.get -> string?
+Queuey.Client.Waas.StreamPlan.ModelType.init -> void
+Queuey.Client.Waas.StreamPlan.Name.get -> string!
+Queuey.Client.Waas.StreamPlan.Name.init -> void
+Queuey.Client.Waas.StreamPlan.Packages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.StreamPlan.Packages.init -> void
+Queuey.Client.Waas.StreamPlan.StreamPlan() -> void
+Queuey.Client.Waas.StreamRegistry
+Queuey.Client.Waas.StreamRegistry.StreamRegistry(System.Collections.Generic.IEnumerable<Queuey.Client.Waas.StreamDefinition!>! streams) -> void
+Queuey.Client.Waas.StreamRegistry.Streams.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamDefinition!>!
+Queuey.Client.Waas.StreamRegistry.TryGetByModel(System.Type! modelType, out Queuey.Client.Waas.StreamDefinition! definition) -> bool
+Queuey.Client.Waas.StreamRegistry.TryGetByName(string! name, out Queuey.Client.Waas.StreamDefinition! definition) -> bool
+Queuey.Client.Waas.SyncOptions
+Queuey.Client.Waas.SyncOptions.Adopt.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Queuey.Client.Waas.SyncOptions.Adopt.set -> void
+Queuey.Client.Waas.SyncOptions.ContinueOnError.get -> bool
+Queuey.Client.Waas.SyncOptions.ContinueOnError.set -> void
+Queuey.Client.Waas.SyncOptions.DryRun.get -> bool
+Queuey.Client.Waas.SyncOptions.DryRun.set -> void
+Queuey.Client.Waas.SyncOptions.Filter.get -> System.Func<Queuey.Client.Waas.StreamDefinition!, bool>?
+Queuey.Client.Waas.SyncOptions.Filter.set -> void
+Queuey.Client.Waas.SyncOptions.Plan.get -> Queuey.Client.Waas.StoredPlan?
+Queuey.Client.Waas.SyncOptions.Plan.set -> void
+Queuey.Client.Waas.SyncOptions.QueueFilter.get -> System.Func<Queuey.Client.Waas.QueueDefinition!, bool>?
+Queuey.Client.Waas.SyncOptions.QueueFilter.set -> void
+Queuey.Client.Waas.SyncOptions.Source.get -> Queuey.Client.Waas.DeploymentFileSource?
+Queuey.Client.Waas.SyncOptions.Source.set -> void
+Queuey.Client.Waas.SyncOptions.SyncOptions() -> void
+Queuey.Client.Waas.SyncResult
+Queuey.Client.Waas.SyncResult.AllSucceeded.get -> bool
+Queuey.Client.Waas.SyncResult.Applied.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamApplyResult!>!
+Queuey.Client.Waas.SyncResult.Failed.get -> int
+Queuey.Client.Waas.SyncResult.NotAttempted.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.SyncResult.Packages.get -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.PackageApplyResult!>!
+Queuey.Client.Waas.SyncResult.Succeeded.get -> int
+Queuey.Client.Waas.SyncResult.SyncResult(System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamApplyResult!>! applied, System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.PackageApplyResult!>? packages = null, System.Collections.Generic.IReadOnlyList<string!>? notAttempted = null) -> void
+Queuey.Client.Waas.SyncResult.ThrowIfAnyFailed() -> void
+Queuey.Client.Waas.SyncResult.Total.get -> int
+Queuey.Client.Waas.SyncResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Queuey.Client.Waas.TenantResult
+Queuey.Client.Waas.TenantResult.DisplayName.get -> string?
+Queuey.Client.Waas.TenantResult.DisplayName.init -> void
+Queuey.Client.Waas.TenantResult.Environment.get -> string?
+Queuey.Client.Waas.TenantResult.Environment.init -> void
+Queuey.Client.Waas.TenantResult.Kind.get -> string?
+Queuey.Client.Waas.TenantResult.Kind.init -> void
+Queuey.Client.Waas.TenantResult.PublicId.get -> string?
+Queuey.Client.Waas.TenantResult.PublicId.init -> void
+Queuey.Client.Waas.TenantResult.Status.get -> string?
+Queuey.Client.Waas.TenantResult.Status.init -> void
+Queuey.Client.Waas.TenantResult.TenantResult() -> void
+Queuey.Client.Waas.VerifyDeliveryOptions
+Queuey.Client.Waas.VerifyDeliveryOptions.ContentType.get -> string!
+Queuey.Client.Waas.VerifyDeliveryOptions.ContentType.set -> void
+Queuey.Client.Waas.VerifyDeliveryOptions.EventType.get -> string?
+Queuey.Client.Waas.VerifyDeliveryOptions.EventType.set -> void
+Queuey.Client.Waas.VerifyDeliveryOptions.PollInterval.get -> System.TimeSpan
+Queuey.Client.Waas.VerifyDeliveryOptions.PollInterval.set -> void
+Queuey.Client.Waas.VerifyDeliveryOptions.Timeout.get -> System.TimeSpan
+Queuey.Client.Waas.VerifyDeliveryOptions.Timeout.set -> void
+Queuey.Client.Waas.VerifyDeliveryOptions.VerifyDeliveryOptions() -> void
+Queuey.Client.Waas.WorkspaceDelivery
+Queuey.Client.Waas.WorkspaceDelivery.AuthHeaderName.get -> string?
+Queuey.Client.Waas.WorkspaceDelivery.AuthHeaderName.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.AuthMode.get -> string?
+Queuey.Client.Waas.WorkspaceDelivery.AuthMode.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.BaseUrl.get -> string?
+Queuey.Client.Waas.WorkspaceDelivery.BaseUrl.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.CredentialRef.get -> string?
+Queuey.Client.Waas.WorkspaceDelivery.CredentialRef.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.Method.get -> string?
+Queuey.Client.Waas.WorkspaceDelivery.Method.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.RateLimit.get -> Queuey.Client.Waas.DeliveryRateLimit?
+Queuey.Client.Waas.WorkspaceDelivery.RateLimit.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.Signing.get -> Queuey.Client.Waas.DeliverySigning?
+Queuey.Client.Waas.WorkspaceDelivery.Signing.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.TimeoutMs.get -> int?
+Queuey.Client.Waas.WorkspaceDelivery.TimeoutMs.set -> void
+Queuey.Client.Waas.WorkspaceDelivery.WorkspaceDelivery() -> void
+static Queuey.Client.Waas.DeliveryVerdicts.ToText(this Queuey.Client.Waas.DeliveryVerdict verdict) -> string!
+static Queuey.Client.Waas.DeploymentAdopt.Parse(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Queuey.Client.Waas.DeploymentAdopt.TargetOf(string! value) -> string!
+static Queuey.Client.Waas.DeploymentDeliveryKinds.ToFileText(this Queuey.Client.Waas.DeploymentDeliveryKind kind) -> string!
+static Queuey.Client.Waas.DeploymentDrift.Compare(Queuey.Client.Waas.DeploymentFile! declared, Queuey.Client.Waas.DeploymentFile! actual) -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.DriftItem!>!
+static Queuey.Client.Waas.DeploymentFile.JsonSchema.get -> string!
+static Queuey.Client.Waas.DeploymentFile.Parse(string! json) -> Queuey.Client.Waas.DeploymentFile!
+static Queuey.Client.Waas.DeploymentFile.SchemaUrl.get -> string!
+static Queuey.Client.Waas.DeploymentFileSource.Clean(string? repo, string? path, string? commit) -> Queuey.Client.Waas.DeploymentFileSource!
+static Queuey.Client.Waas.DeploymentFileSource.CleanCommit(string? commit) -> string?
+static Queuey.Client.Waas.DeploymentFileSource.CleanPath(string? path) -> string?
+static Queuey.Client.Waas.DeploymentFileSource.CleanRepo(string? repo) -> string?
+static Queuey.Client.Waas.DeploymentQueueModes.ToFileText(this Queuey.Client.Waas.DeploymentQueueMode mode) -> string!
+static Queuey.Client.Waas.DeploymentTemplate.QueueKindVariable(string! queueName, string? environment = null) -> string!
+static Queuey.Client.Waas.DeploymentTemplate.QueueUrlVariable(string! queueName, string? environment = null) -> string!
+static Queuey.Client.Waas.DeploymentTemplate.ToTemplate(Queuey.Client.Waas.DeploymentFile! file, string? environment = null) -> Queuey.Client.Waas.DeploymentFile!
+static Queuey.Client.Waas.DeploymentVariables.Expand(string? value, System.Func<string!, string?>? lookup = null, string? context = null) -> string?
+static Queuey.Client.Waas.DeploymentVariables.Referenced(string? value) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Queuey.Client.Waas.FlowVerificationRequest.FollowEvent(string! eventPublicId, System.TimeSpan? timeout = null) -> Queuey.Client.Waas.FlowVerificationRequest!
+static Queuey.Client.Waas.FlowVerificationRequest.SendTestEvent(byte[]! payload, string? eventType = null, System.TimeSpan? timeout = null) -> Queuey.Client.Waas.FlowVerificationRequest!
+static Queuey.Client.Waas.FlowVerificationRequest.WaitForEvent(string! eventType, string? ingressAuth = null, System.TimeSpan? timeout = null) -> Queuey.Client.Waas.FlowVerificationRequest!
+static Queuey.Client.Waas.QueueDiscovery.DefinitionsFromAssembly(System.Reflection.Assembly! assembly) -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.QueueDefinition!>!
+static Queuey.Client.Waas.QueueDiscovery.TypesWithQueueyQueue(System.Reflection.Assembly! assembly) -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+static Queuey.Client.Waas.QueueyServiceCollectionExtensions.AddQueuey(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Queuey.Client.QueueyOptions!>! configureOptions, System.Action<Queuey.Client.Waas.IQueueyBuilder!>? build = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Queuey.Client.Waas.StreamDiscovery.DefinitionsFromAssembly(System.Reflection.Assembly! assembly) -> System.Collections.Generic.IReadOnlyList<Queuey.Client.Waas.StreamDefinition!>!
+static Queuey.Client.Waas.StreamDiscovery.TypesWithQueueyModel(System.Reflection.Assembly! assembly) -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+static readonly Queuey.Client.Waas.ContextSource.FromValues -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.DeploymentIngress.AuthModeValues -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.DeploymentQueueModes.Values -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.DeploymentWorkspace.EnvironmentValues -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.QueueDelivery.KindValues -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.RetryBackoff.BaseDelayCeilingMs -> int
+static readonly Queuey.Client.Waas.RetryBackoff.MaxDelayCeilingMs -> int
+static readonly Queuey.Client.Waas.WorkspaceDelivery.AuthModeValues -> System.Collections.Generic.IReadOnlyList<string!>!
+static readonly Queuey.Client.Waas.WorkspaceDelivery.MethodValues -> System.Collections.Generic.IReadOnlyList<string!>!

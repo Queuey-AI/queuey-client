@@ -10,6 +10,7 @@ namespace Queuey.Client.Waas;
 /// on deploy and <c>PushEventAsync</c> on save — plus the <see cref="Registry"/> and the underlying
 /// <see cref="Client"/> as an escape hatch to the frozen SDK.
 /// </summary>
+/// <remarks>Queuey implements this interface, and it is for calling, not for implementing: a minor version may add members to it.</remarks>
 public interface IQueueyService
 {
     /// <summary>Publishes an event to a stream by name. <paramref name="key"/> maps to the group key (nullable).</summary>

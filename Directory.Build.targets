@@ -1,0 +1,29 @@
+<Project>
+
+  <!--
+    The public API of every library package is written down in PublicAPI.Shipped.txt beside its project, and the build
+    fails when the code and the file disagree (RS0016: added without being written down; RS0017: removed while still
+    written down). A change to a package's public API is therefore a change to that file, visible in review. New API goes
+    to PublicAPI.Unshipped.txt and moves to Shipped when it is released.
+
+    A target, not a prop: IsPackable and PackAsTool are set in the project file, after Directory.Build.props. The CLI is a
+    tool, not a library, so it has no public API to track.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' and '$(PackAsTool)' != 'true'">
+    <TrackPublicApi>true</TrackPublicApi>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TrackPublicApi)' == 'true'">
+    <!-- Byggetid alene: PrivateAssets="all" holder analysatoren ute av nuspec, så ingen forbruker får den. 3.3.4 og ikke
+         5.x: 3.3.4 kjører på kompilatoren i både .NET 8- og 9-SDK-en, en nyere analysator som ikke laster, ville stille
+         sluttet å vokte. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(TrackPublicApi)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017</WarningsAsErrors>
+  </PropertyGroup>
+
+</Project>
