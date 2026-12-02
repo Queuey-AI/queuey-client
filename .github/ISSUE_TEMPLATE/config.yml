@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Queuey-AI/queuey-client/security/advisories/new
+    about: Report it privately. Do not open a public issue for a vulnerability.
+  - name: Documentation
+    url: https://queuey.ai/docs
+    about: Guides and reference for Queuey, the CLI and self-hosting.

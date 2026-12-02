@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in Queuey does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Leave out secrets, API keys, license files and payload data.
+        A security vulnerability is reported privately: https://github.com/Queuey-AI/queuey-client/security/advisories/new
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where is the bug?
+      options:
+        - Self-hosted server or console (the Docker images)
+        - queuey CLI
+        - .NET client library (Queuey.Client, Queuey.Client.Waas)
+        - Edge (Queuey.Edge, Queuey.Edge.Mqtt)
+        - Hosting packages (Queuey.Server.Hosting, Queuey.Aspire.Hosting)
+        - Hosted service (queuey.ai)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag, the package version, or the output of `queuey --version`.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The commands or the code, in order.
+      render: shell
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, and for a self-hosted installation the Docker version (`docker version`).
+      placeholder: "Ubuntu 24.04, Docker Engine 27.3"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output and logs
+      description: >-
+        The error message or the relevant lines. For a self-hosted installation, `queuey server status`
+        and `queuey server logs server`. Remove secrets first.
+      render: shell
