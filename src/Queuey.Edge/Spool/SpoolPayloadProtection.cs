@@ -21,7 +21,7 @@ namespace Queuey.Edge;
 /// the key was set keeps draining, and a row that cannot be opened with the
 /// configured key is quarantined — never sent, never silently dropped.</para>
 /// </summary>
-public static class SpoolPayloadProtection
+internal static class SpoolPayloadProtection
 {
     public const int KeyBytes = 32;
     public const byte SchemeAesGcmV1 = 1;

@@ -39,7 +39,7 @@ internal sealed class QueueyEdgePublisher : IQueueyPublisher
         byte[] bytes;
         try
         {
-            bytes = JsonSerializer.SerializeToUtf8Bytes(payload, QueueyJson.Options);
+            bytes = JsonSerializer.SerializeToUtf8Bytes(payload, EdgeJson.Options);
         }
         catch (Exception ex) when (ex is NotSupportedException or JsonException)
         {

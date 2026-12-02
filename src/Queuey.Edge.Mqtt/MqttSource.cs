@@ -124,7 +124,7 @@ public sealed class MqttSource : BackgroundService, IEdgeIntake
     /// <see cref="MqttSourceOptions.ClientId"/>), so the broker session
     /// survives a new hostname.
     /// </summary>
-    public MqttSource(
+    internal MqttSource(
         MqttSourceOptions options,
         IQueueyPublisher publisher,
         ILogger<MqttSource> logger,

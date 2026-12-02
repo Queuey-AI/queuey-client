@@ -1,7 +1,7 @@
 namespace Queuey.Edge;
 
-/// <summary>Keys in the spool's <c>edge_meta</c> table. Public so the CLI can read what the host wrote.</summary>
-public static class EdgeMetaKeys
+/// <summary>Keys in the spool's <c>edge_meta</c> table. The CLI and Queuey.Edge.Mqtt read them through InternalsVisibleTo.</summary>
+internal static class EdgeMetaKeys
 {
     /// <summary>
     /// The node's stable identity: the configured <see cref="EdgeHealthReportOptions.NodeId"/>, or a UUIDv7 that

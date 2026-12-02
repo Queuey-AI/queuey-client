@@ -9,7 +9,7 @@ namespace Queuey.Edge;
 /// or older than they are. Also the seam that makes 48-hour backoff
 /// testable without waiting 48 hours.
 /// </summary>
-public interface IEdgeClock
+internal interface IEdgeClock
 {
     DateTimeOffset UtcNow { get; }
 

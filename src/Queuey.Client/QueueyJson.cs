@@ -14,7 +14,7 @@ namespace Queuey.Client;
 /// enum <b>names</b> as strings. Enum-valued fields are therefore modeled per-field as the exact
 /// wire type (string or int-backed enum), not via a blanket converter.
 /// </remarks>
-public static class QueueyJson
+internal static class QueueyJson
 {
     /// <summary>The canonical options used by the SDK for request/response bodies.</summary>
     public static readonly JsonSerializerOptions Options = Create();

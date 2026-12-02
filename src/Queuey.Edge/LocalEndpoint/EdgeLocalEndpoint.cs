@@ -202,7 +202,7 @@ internal sealed class EdgeLocalEndpoint : BackgroundService
     {
         response.StatusCode = status;
         response.ContentType = "application/json";
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(body, QueueyJson.Options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(body, EdgeJson.Options);
         response.ContentLength64 = bytes.Length;
         await response.OutputStream.WriteAsync(bytes, ct).ConfigureAwait(false);
     }

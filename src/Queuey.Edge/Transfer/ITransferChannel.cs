@@ -11,7 +11,7 @@ namespace Queuey.Edge;
 /// Implementations must be safe to call repeatedly with the same envelope —
 /// the transfer identity makes retries idempotent at Cloud.
 /// </summary>
-public interface ITransferChannel
+internal interface ITransferChannel
 {
     Task<TransferAttempt> SendAsync(EventEnvelope envelope, int attemptNumber, CancellationToken cancellationToken);
 }
@@ -20,7 +20,7 @@ public interface ITransferChannel
 /// The result of one send. <see cref="Ack"/> is non-null exactly when
 /// <see cref="Outcome"/> is <see cref="TransferClass.Accepted"/>.
 /// </summary>
-public sealed record TransferAttempt(TransferOutcome Outcome, CloudAck? Ack);
+internal sealed record TransferAttempt(TransferOutcome Outcome, CloudAck? Ack);
 
 /// <summary>
 /// Proof of Cloud custody. <see cref="CloudEventId"/> may be null: a queue
@@ -29,4 +29,4 @@ public sealed record TransferAttempt(TransferOutcome Outcome, CloudAck? Ack);
 /// from the <c>X-Queuey-Idempotent-Replay</c> header and is a SUCCESS: the
 /// original accept already holds custody.
 /// </summary>
-public sealed record CloudAck(string? CloudEventId, bool Replayed, DateTimeOffset AtUtc);
+internal sealed record CloudAck(string? CloudEventId, bool Replayed, DateTimeOffset AtUtc);

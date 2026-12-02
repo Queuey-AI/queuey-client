@@ -3,7 +3,7 @@ using Queuey.Edge;
 namespace Queuey.Edge.Tests.TestSupport;
 
 /// <summary>A fresh spool in a per-test temp directory, cleaned on dispose.</summary>
-public sealed class SpoolFixture : IDisposable
+internal sealed class SpoolFixture : IDisposable
 {
     public string Directory { get; }
     public EdgeStorageOptions Options { get; }
