@@ -1,0 +1,134 @@
+name: Self-host smoke (Linux)
+
+# The two commands a stranger types, on a clean Linux machine: `queuey server init` and
+# `queuey server start`, from nothing to a delivered test event, and the time it took.
+# The runner has Docker and nothing of Queuey: the images come from the public registry,
+# without signing in, as they would for anyone. The CLI is built from this commit the way
+# the release builds it, a self-contained single file.
+#
+# The goal is five minutes from the first command to the delivered event, images included.
+# The run fails when it takes longer, or when the event does not arrive.
+#
+# Runs only when someone asks for it, as ci.yml does:
+#   gh workflow run selfhost-smoke.yml --ref <branch>                  # the CLI's default server version
+#   gh workflow run selfhost-smoke.yml --ref <branch> -f version=1.0.1 # another pinned version
+# or the `run-selfhost-smoke` label on a PR. A push never starts one.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Server version to set up. Empty uses the version this CLI sets up by default."
+        required: false
+        type: string
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SERVER_VERSION: ${{ inputs.version }}
+  SERVER_DIR: ${{ runner.temp }}/queuey-server
+  GOAL_SECONDS: "300"
+
+jobs:
+  smoke:
+    name: init, start and a delivered test event
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-selfhost-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      # As release.yml publishes it. Not part of the five minutes: a user downloads this file.
+      - name: Build the CLI as the release does
+        run: |
+          dotnet publish src/Queuey.Client.Cli -c Release -r linux-x64 \
+            --self-contained -p:PublishSingleFile=true -o "$RUNNER_TEMP/cli"
+          mkdir -p "$RUNNER_TEMP/bin"
+          cp "$RUNNER_TEMP/cli/Queuey.Client.Cli" "$RUNNER_TEMP/bin/queuey"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: The machine has nothing of Queuey, and is signed in nowhere
+        run: |
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          docker logout >/dev/null 2>&1 || true
+          if docker image ls --format '{{.Repository}}' | grep -q 'queuey'; then
+            echo "::error::The runner already has a Queuey image, so this would not be a clean machine."
+            docker image ls | grep queuey
+            exit 1
+          fi
+          docker version --format 'Docker {{.Server.Version}}'
+          docker compose version
+          queuey --version || true
+
+      - name: queuey server init
+        run: |
+          date +%s > "$RUNNER_TEMP/started"
+          if [[ -n "$SERVER_VERSION" ]]; then
+            queuey server init --dir "$SERVER_DIR" --version "$SERVER_VERSION"
+          else
+            queuey server init --dir "$SERVER_DIR"
+          fi
+          date +%s > "$RUNNER_TEMP/after-init"
+
+      - name: queuey server start
+        run: |
+          queuey server start --dir "$SERVER_DIR" | tee "$RUNNER_TEMP/start.log"
+          date +%s > "$RUNNER_TEMP/after-start"
+          if ! grep -q 'reached a receiver on this machine' "$RUNNER_TEMP/start.log"; then
+            echo "::error::start ended without a delivered test event."
+            exit 1
+          fi
+
+      - name: queuey server status
+        run: |
+          queuey server status --dir "$SERVER_DIR" --json | tee "$RUNNER_TEMP/status.json"
+          state="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["state"])' "$RUNNER_TEMP/status.json")"
+          if [[ "$state" != "running" ]]; then
+            echo "::error::status says '$state', not running."
+            exit 1
+          fi
+
+      - name: The five minutes
+        run: |
+          started="$(cat "$RUNNER_TEMP/started")"
+          init=$(( $(cat "$RUNNER_TEMP/after-init") - started ))
+          total=$(( $(cat "$RUNNER_TEMP/after-start") - started ))
+          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$RUNNER_TEMP/status.json")"
+          delivery="$(grep -o 'in [0-9]* ms' "$RUNNER_TEMP/start.log" | head -n 1)"
+          {
+            echo "## Self-host smoke on Linux"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Server version | \`$version\` |"
+            echo "| \`queuey server init\` | $init s |"
+            echo "| \`queuey server start\` | $(( total - init )) s |"
+            echo "| From the first command to a delivered event | **$total s** (goal: $GOAL_SECONDS s) |"
+            echo "| The test delivery | $delivery |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( total > GOAL_SECONDS )); then
+            echo "::error::From the first command to a delivered event took $total s; the goal is $GOAL_SECONDS s."
+            exit 1
+          fi
+
+      - name: What the services said, when it failed
+        if: failure()
+        run: |
+          queuey server status --dir "$SERVER_DIR" || true
+          queuey server logs --dir "$SERVER_DIR" --tail 200 || true
+
+      - name: Remove the installation
+        if: always()
+        run: queuey server stop --dir "$SERVER_DIR" --delete-data --yes || true
