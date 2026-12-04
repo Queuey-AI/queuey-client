@@ -162,8 +162,8 @@ internal static class ServerLicenseCommand
             Console.WriteLine("The license is installed, but it has expired" +
                                      (license.GraceEndsAt is { } ends ? string.Create(CultureInfo.InvariantCulture, $"; it counts until {ends:yyyy-MM-dd}") : "") +
                                      $". Renew it on {ConsoleTab}.");
-        Console.WriteLine("The server takes it into use within a couple of minutes, without a restart. " +
-                                 "The console's license page shows it after the next `queuey server start`.");
+        Console.WriteLine("The server takes it into use within about a minute, without a restart, " +
+                                 "and the console's license page shows it from then.");
         return ExitCodes.Success;
     }
 

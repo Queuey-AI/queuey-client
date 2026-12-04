@@ -840,7 +840,7 @@ SERVER
                  beside the license in force: one it does not accept for this installation
                  is not installed, and the current license stays, byte for byte. Then the
                  license as status shows it, and whether it is in grace or frozen. The server
-                 takes it into use within a couple of minutes, without a restart. --json
+                 takes it into use within about a minute, without a restart. --json
                  prints { ""installed"": true, ""path"": …, ""license"": {…} }, with the
                  server's object as license. Needs a running server; renewing is done on the
                  Self-hosted tab, and the new file is installed the same way.

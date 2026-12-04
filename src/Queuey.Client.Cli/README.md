@@ -138,7 +138,7 @@ The running server judges it first, and only a license it accepts for this
 installation replaces `license/queuey.license` in the folder; anything else
 leaves the current license as it was and says why. A license that is accepted
 but leaves the installation in grace or frozen is installed, and the output
-says so. The server takes it into use within a couple of minutes, without a
+says so. The server takes it into use within about a minute, without a
 restart. Install a renewed license's file the same way.
 
 ### Backup and restore

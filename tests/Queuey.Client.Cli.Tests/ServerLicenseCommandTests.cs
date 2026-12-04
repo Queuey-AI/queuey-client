@@ -82,7 +82,7 @@ public sealed partial class ServerCommandTests
             "  lic-42 for Acme (production), expires 2027-12-01",
             "  Volume over 30 days: 1,200 received events, of 1,000,000 covered",
             "  Activation code: QY1.abc-def_123",
-            "The server takes it into use within a couple of minutes, without a restart. The console's license page shows it after the next `queuey server start`.",
+            "The server takes it into use within about a minute, without a restart, and the console's license page shows it from then.",
         }, lines);
         AssertNoLicenseIn(run);
     }
