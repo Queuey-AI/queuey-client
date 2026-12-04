@@ -73,7 +73,7 @@ machine only.
 
 ```bash
 queuey server init                       # Queuey 1.0.0's package, in ~/.queuey/server
-queuey server start                      # waits until it is healthy, then a test delivery
+queuey server start                      # waits until it is healthy, then a test delivery (queue server-test, log only after)
 queuey server status                     # services, then the license and the activation code
 queuey server logs server --follow
 queuey server stop                       # keeps the data

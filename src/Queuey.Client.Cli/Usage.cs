@@ -809,7 +809,10 @@ SERVER
                  with a generated password in developer.json in the folder, and makes you the
                  installation's owner. Then the test delivery: one event in through the ingress,
                  to the queue server-test, delivered to a receiver the CLI runs on this machine.
-                 --no-test skips it. Exit 0 only when the event arrived.
+                 The queue delivers only during the test: once the event is delivered it is set
+                 to log only, since the receiver stops with the test, and events sent to it later
+                 are logged. A test that fails leaves it delivering. --no-test skips the test.
+                 Exit 0 only when the event arrived.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Queuey.Client.Cli;
 using Queuey.Server.Hosting;
 
@@ -668,6 +669,82 @@ public sealed partial class ServerCommandTests : IDisposable
         }
     }
 
+    // Funnet 2026-12-04 i en ende-til-ende-kjøring: mottakeren stoppet etter testen, og køen sto igjen i Deliver mot en
+    // adresse ingen lytter på. Neste event til køen ble holdt for en mottaker som aldri kommer tilbake.
+    [Fact]
+    public async Task A_queue_from_before_is_set_to_deliver_before_the_test_and_to_log_only_once_the_event_is_delivered()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""");
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+        Assert.All(api.Handler.Requests.Where(r => r.Method == HttpMethod.Patch), r => Assert.StartsWith("/queues/que_1", r.Path));
+        Assert.Contains("(queue server-test, now set to log only).", run.Stdout);
+        Assert.DoesNotContain("still set to deliver", run.Stdout + run.Stderr);
+    }
+
+    [Fact]
+    public async Task A_new_queue_is_set_to_deliver_once_and_to_log_only_after_the_test()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[]}]""");
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("POST /queues", api.Handler.Requests.Select(r => r.Key));
+        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+    }
+
+    [Fact]
+    public async Task A_failed_test_delivery_leaves_the_queue_delivering_so_the_failure_can_be_looked_at()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""") { Delivers = false };
+        TimeSpan before = TestDelivery.Timeout;
+        TestDelivery.Timeout = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            var run = await Start(api);
+
+            Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+            Assert.Equal(new[] { "mode 3", "address", "event", "status" }, api.Steps);
+            Assert.DoesNotContain("log only", run.Stdout + run.Stderr);
+        }
+        finally
+        {
+            TestDelivery.Timeout = before;
+        }
+    }
+
+    [Fact]
+    public async Task A_queue_that_cannot_be_set_to_log_only_does_not_fail_start_and_is_named_in_one_line()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""") { RefusesLogOnly = true };
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+        Assert.Contains("evt_test went in through the ingress and reached a receiver on this machine", run.Stdout);
+        Assert.Contains("(queue server-test).", run.Stdout);
+        string warning = Assert.Single(run.Stderr.Split('\n'), line => line.Contains("server-test", StringComparison.Ordinal));
+        Assert.Contains("is still set to deliver", warning);
+        Assert.Contains("answered 500", warning);
+    }
+
     [Fact]
     public async Task The_first_start_creates_the_developer_with_a_private_password_file_and_never_shows_the_admin_password()
     {
@@ -757,8 +834,31 @@ public sealed partial class ServerCommandTests : IDisposable
         public RecordingHandler Handler { get; }
         public bool Delivers { get; init; } = true;
 
+        /// <summary>Whether <c>PATCH /queues/{id}</c> with <c>mode: 1</c> (LogOnly) answers 500, as a server that fails it.</summary>
+        public bool RefusesLogOnly { get; init; }
+
         public string? LicenseOf(RecordedRequest request)
             => Handler.Headers[Handler.Requests.IndexOf(request)].TryGetValue("X-License-PublicId", out string? license) ? license : null;
+
+        /// <summary>
+        /// What the test delivery did to the queue and its event, in order: <c>mode 3</c> and <c>mode 1</c> for a mode set
+        /// on the queue, <c>address</c>, <c>event</c> when the ingress took it, <c>status</c> when its status was read.
+        /// </summary>
+        public IReadOnlyList<string> Steps => Handler.Requests.Select(Step).OfType<string>().ToList();
+
+        private static string? Step(RecordedRequest request)
+        {
+            if (request.Method == HttpMethod.Patch && request.Path.EndsWith("/delivery", StringComparison.Ordinal))
+                return "address";
+            if (request.Method == HttpMethod.Patch && request.Path.StartsWith("/queues/", StringComparison.Ordinal)
+                && request.Json.TryGetProperty("mode", out JsonElement mode))
+                return $"mode {mode.GetInt32()}";
+            if (request.Key.StartsWith("POST /events/", StringComparison.Ordinal))
+                return "event";
+            if (request.Key.StartsWith("GET /events/", StringComparison.Ordinal))
+                return "status";
+            return null;
+        }
 
         private HttpResponseMessage Answer(RecordedRequest request, string me, string tenants)
         {
@@ -775,6 +875,8 @@ public sealed partial class ServerCommandTests : IDisposable
                 _deliveryUrl = request.Json.GetProperty("url").GetString();
                 return Json("{}");
             }
+            if (RefusesLogOnly && request.Method == HttpMethod.Patch && request.Json.TryGetProperty("mode", out JsonElement mode) && mode.GetInt32() == 1)
+                return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("mode not saved") };
             if (request.Method == HttpMethod.Patch) return Json("{}");
             if (key.StartsWith("POST /events/", StringComparison.Ordinal))
             {
