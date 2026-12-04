@@ -9,7 +9,7 @@
          er Microsofts. Navnerommet er likevel Aspire.Hosting, som for Aspires egne integrasjoner: AddQueuey uten egen using. -->
     <PackageId>Queuey.Aspire.Hosting</PackageId>
     <Title>Queuey.Aspire.Hosting</Title>
-    <Description>Queuey in an Aspire AppHost: builder.AddQueuey("queuey", "1.0.0") runs a self-hosted Queuey on this machine from Queuey's pinned image, and WithReference(queuey) gives an app the addresses and a key for Queuey.Client. Starts nothing on restore, build or publish. Contains no Queuey server code.</Description>
+    <Description>Queuey in an Aspire AppHost: builder.AddQueuey("queuey", "1.0.1") runs a self-hosted Queuey on this machine from Queuey's pinned image, and WithReference(queuey) gives an app the addresses and a key for Queuey.Client. Starts nothing on restore, build or publish. Contains no Queuey server code.</Description>
     <PackageTags>aspire;integration;hosting;queuey;self-hosted;webhooks</PackageTags>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageProjectUrl>https://github.com/Queuey-AI/queuey-client</PackageProjectUrl>

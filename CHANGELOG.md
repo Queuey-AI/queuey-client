@@ -4,6 +4,40 @@ All notable changes to the Queuey .NET packages and the `queuey` CLI are in this
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the packages follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0, as the README's stability rule describes.
 
+## [1.0.1] - 2026-12-04
+
+Every package is 1.0.1 and is released together with the others. The libraries' code is unchanged from 1.0.0; the
+changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the packages are built with.
+
+### Changed
+
+- `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
+  `QueueyServerOptions` and `AddQueuey` name 1.0.1 too.
+- The CLI README's license section names the activation link in the installation's console, describes Free,
+  Registered and Unlimited in short, and shows the install command. A new section covers backup and restore of a CLI
+  installation with the package's own backup and restore services.
+- `queuey server license install` says that the server takes the file into use within about a minute, without a
+  restart.
+- An error from a local installation's API carries the API's status and error code. With `--json` they are in `status`
+  and `code`, where `code` was `queuey_error` before.
+
+### Fixed
+
+- `queuey server start` left the queue `server-test` delivering to the test's receiver, which stops with the test, so
+  events sent to the queue later were held for a receiver that never answers. The queue is now set to deliver at each
+  test and to log only once the test event is delivered. A test that fails leaves it delivering.
+- `queuey server start` and `queuey server upgrade` ended with an error on a frozen installation, although the
+  installation ran: a frozen installation refuses the change that sets the queue to deliver. The test delivery is now
+  skipped there, says so, and the command exits 0.
+
+### Security
+
+- The CLI ships `Microsoft.AspNetCore.SignalR.Client` 8.0.34 (8.0.11 before), which brings
+  `Microsoft.AspNetCore.SignalR.Common` past GHSA-334f-vvp4-7g6p.
+- The packages no longer reference `Microsoft.SourceLink.GitHub` 8.0.0, whose `Microsoft.Build.Tasks.Git` has
+  GHSA-23fw-v26w-5fgq. SourceLink comes from the .NET SDK instead. It was a build-time reference only: the packages
+  still name the repository and the commit, and the symbols still map to the source.
+
 ## [1.0.0] - 2026-12-02
 
 The first stable release. Every package is 1.0.0 and is released together with the others:
@@ -65,4 +99,5 @@ something an application calls; code that used them no longer compiles.
   private network that Queuey's delivery cannot reach, and `queuey pull --emit-code` still writes the queue
   declarations.
 
+[1.0.1]: https://github.com/Queuey-AI/queuey-client/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Queuey-AI/queuey-client/compare/v0.1.0-preview.14...v1.0.0

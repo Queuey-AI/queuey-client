@@ -1,5 +1,5 @@
 <Query Kind="Program">
-  <NuGetReference Version="1.0.0">Queuey.Client.Waas</NuGetReference>
+  <NuGetReference Version="1.0.1">Queuey.Client.Waas</NuGetReference>
   <NuGetReference>Microsoft.Extensions.DependencyInjection</NuGetReference>
   <Namespace>Microsoft.Extensions.DependencyInjection</Namespace>
   <Namespace>Queuey.Client</Namespace>
