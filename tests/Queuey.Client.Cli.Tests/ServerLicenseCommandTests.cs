@@ -347,7 +347,7 @@ public sealed partial class ServerCommandTests
         // innhold, feilkode, det feilen sier
         { "", "file_empty", "is empty" },
         { " \r\n\t\n", "file_empty", "is empty" },
-        { Header + "." + Body, "not_a_license", "Self-hosted tab in the Queuey console" },
+        { Header + "." + Body, "not_a_license", "through the activation link in this installation's console, or from the Self-hosted tab in the Queuey console" },
         { Token + "." + Signature, "not_a_license", "three base64url parts separated by dots" },
         { Header + ".." + Signature, "not_a_license", "is not a license file" },
         { Header + "." + Body + "=." + Signature, "not_a_license", "is not a license file" },

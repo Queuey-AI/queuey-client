@@ -23,6 +23,10 @@ internal static class ServerLicenseCommand
 
     private const string ConsoleTab = "the Self-hosted tab in the Queuey console";
 
+    // Filen kommer to steder fra (2026-12-04): lenken ved aktiveringskoden i installasjonens eget konsoll (/activate i Queueys
+    // konsoll), og Self-hosted-fanen. Fornyelse skjer bare i fanen, så ConsoleTab står alene der det gjelder fornyelse.
+    private const string LicenseSource = "through the activation link in this installation's console, or from " + ConsoleTab;
+
     /// <summary>What <c>server license install</c> was given: the file as typed, and the license in it.</summary>
     internal sealed record Request(string File, string License);
 
@@ -52,7 +56,7 @@ internal static class ServerLicenseCommand
 
         if (map.Positionals.Count < 2 || string.IsNullOrWhiteSpace(map.Positionals[1]))
             throw new CliUsageException("missing_argument", "Missing the license file: queuey server license install <file>.",
-                $"Download the installation's license from {ConsoleTab}, and give the path to that file.");
+                $"Download the installation's license {LicenseSource}, and give the path to that file.");
         string file = map.Positionals[1];
         return new Request(file, Read(file));
     }
@@ -70,25 +74,25 @@ internal static class ServerLicenseCommand
                     "The argument is a license itself, not the path to a license file. It is not shown.",
                     "Save the license in a file, and give the path to that file.");
             throw new CliUsageException("missing_file", $"There is no license file at '{full}'.",
-                $"Give the path to the license file you downloaded from {ConsoleTab}.");
+                $"Give the path to the license file you downloaded {LicenseSource}.");
         }
 
         long length = new FileInfo(full).Length;
         if (length > LicenseFile.MaxBytes)
             throw new CliUsageException("file_too_large",
                 string.Create(CultureInfo.InvariantCulture, $"{full} is {length:N0} bytes, and a license file is at most 64 KB. It is not a license file."),
-                $"Download the installation's license from {ConsoleTab}, and install that file.");
+                $"Download the installation's license {LicenseSource}, and install that file.");
 
         string text = CliFiles.ReadAllText(full);
         if (text.Trim().Length == 0)
             throw new CliUsageException("file_empty", $"{full} is empty.",
-                $"Download the installation's license from {ConsoleTab}, and install that file.");
+                $"Download the installation's license {LicenseSource}, and install that file.");
 
         return LicenseFile.AsCompactJws(text)
                ?? throw new CliUsageException("not_a_license",
                    $"{full} is not a license file. A license file is the signed license Queuey issues for an installation: " +
                    "one line of three base64url parts separated by dots.",
-                   $"Download the installation's license from {ConsoleTab}, and install that file.");
+                   $"Download the installation's license {LicenseSource}, and install that file.");
     }
 
     /// <summary>Installs the license in <paramref name="request"/> in the installation in <paramref name="folder"/>.</summary>
