@@ -745,6 +745,59 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Contains("answered 500", warning);
     }
 
+    // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon ble startet på nytt, og start endte med exit 1 fordi
+    // endringen som setter køen til levering ble avvist. Installasjonen kjørte, og frysingen er ikke en feil ved starten.
+    [Fact]
+    public async Task A_frozen_installation_skips_the_test_delivery_and_start_succeeds()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""")
+        { RefusesChangesWith = "installation_frozen" };
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { "mode 3" }, api.Steps);
+        Assert.Contains("Test delivery … skipped: the installation is frozen", run.Stdout);
+        Assert.Contains("`queuey server status` says why it is frozen", run.Stdout);
+        Assert.DoesNotContain("went in through the ingress", run.Stdout);
+        Assert.DoesNotContain("Queuey error", run.Stderr);
+    }
+
+    [Fact]
+    public async Task A_frozen_installation_without_the_test_queue_skips_the_test_delivery_too()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[]}]""")
+        { RefusesChangesWith = "installation_frozen" };
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Empty(api.Steps);
+        Assert.Contains("skipped: the installation is frozen", run.Stdout);
+    }
+
+    [Fact]
+    public async Task A_change_refused_for_another_reason_still_fails_start()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""")
+        { RefusesChangesWith = "forbidden" };
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Contains("answered 403", run.Stderr);
+        Assert.DoesNotContain("skipped", run.Stdout);
+    }
+
     [Fact]
     public async Task The_first_start_creates_the_developer_with_a_private_password_file_and_never_shows_the_admin_password()
     {
@@ -837,6 +890,12 @@ public sealed partial class ServerCommandTests : IDisposable
         /// <summary>Whether <c>PATCH /queues/{id}</c> with <c>mode: 1</c> (LogOnly) answers 500, as a server that fails it.</summary>
         public bool RefusesLogOnly { get; init; }
 
+        /// <summary>
+        /// The error code every change (<c>POST /queues</c> and each <c>PATCH</c>) is refused with, as 403 in the API's
+        /// error envelope; null when changes go through. <c>installation_frozen</c> is a frozen installation.
+        /// </summary>
+        public string? RefusesChangesWith { get; init; }
+
         public string? LicenseOf(RecordedRequest request)
             => Handler.Headers[Handler.Requests.IndexOf(request)].TryGetValue("X-License-PublicId", out string? license) ? license : null;
 
@@ -869,6 +928,12 @@ public sealed partial class ServerCommandTests : IDisposable
             if (key == "POST /onboarding") return Json("""{"licenseId":"lic_own"}""");
             if (key == "GET /tenants") return Json(tenants);
             if (key == "POST /tenants") return Json("""{"publicId":"ten_new"}""");
+            if (RefusesChangesWith is { } code && (key == "POST /queues" || request.Method == HttpMethod.Patch))
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+                {
+                    Content = new StringContent("{\"error\":{\"code\":\"" + code + "\",\"message\":\"Nothing new can be made or changed.\"}}",
+                        System.Text.Encoding.UTF8, "application/json"),
+                };
             if (key == "POST /queues") return Json("""{"publicId":"que_new"}""");
             if (key.EndsWith("/delivery", StringComparison.Ordinal) && request.Method == HttpMethod.Patch)
             {
