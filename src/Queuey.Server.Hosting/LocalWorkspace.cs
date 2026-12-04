@@ -28,8 +28,27 @@ internal sealed class LocalApi(HttpClient http, string baseUrl, string token)
         using var response = await http.SendAsync(request, ct);
         string text = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
-            throw new QueueyException($"{method} {path} answered {(int)response.StatusCode}: {LocalDeveloper.Short(text)}");
+            throw new QueueyException($"{method} {path} answered {(int)response.StatusCode}: {LocalDeveloper.Short(text)}",
+                (int)response.StatusCode, ErrorCodeOf(text));
         return JsonDocument.Parse(text.Length == 0 ? "{}" : text);
+    }
+
+    // Koden i feilkonvolutten ({ "error": { "code" } }), så den som kaller kan skille en fryst installasjon fra en feil.
+    private static string? ErrorCodeOf(string text)
+    {
+        try
+        {
+            using JsonDocument body = JsonDocument.Parse(text);
+            return body.RootElement.ValueKind == JsonValueKind.Object
+                   && body.RootElement.TryGetProperty("error", out JsonElement error) && error.ValueKind == JsonValueKind.Object
+                   && error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String
+                ? code.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");

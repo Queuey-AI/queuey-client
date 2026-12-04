@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Queuey.Client;
 using Queuey.Server.Hosting;
 
 namespace Queuey.Client.Cli;
@@ -208,7 +209,19 @@ internal static class ServerCommand
 
         Console.WriteLine();
         Console.Write("Test delivery … ");
-        TestDeliveryResult result = await TestDelivery.RunAsync(folder, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
+        TestDeliveryResult result;
+        try
+        {
+            result = await TestDelivery.RunAsync(folder, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
+        }
+        // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon avviser endringen som setter køen til levering,
+        // og start (og upgrade) endte med feil selv om installasjonen kjørte. Frysingen er ikke en feil ved starten.
+        catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
+        {
+            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set the queue {TestDelivery.QueueName} to deliver. " +
+                              "What runs keeps running; `queuey server status` says why it is frozen.");
+            return ExitCodes.Success;
+        }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
                           (result.StillDelivering is null ? $"(queue {TestDelivery.QueueName}, now set to log only)." : $"(queue {TestDelivery.QueueName})."));
         if (result.StillDelivering is { } why)

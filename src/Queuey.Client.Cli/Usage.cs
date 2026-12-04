@@ -812,7 +812,9 @@ SERVER
                  The queue delivers only during the test: once the event is delivered it is set
                  to log only, since the receiver stops with the test, and events sent to it later
                  are logged. A test that fails leaves it delivering. --no-test skips the test.
-                 Exit 0 only when the event arrived.
+                 Exit 0 only when the event arrived, or when the installation is frozen: a frozen
+                 installation refuses the change that sets the queue to deliver, so the test is
+                 skipped and says so.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the

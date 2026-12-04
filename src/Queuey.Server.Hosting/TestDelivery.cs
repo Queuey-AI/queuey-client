@@ -29,11 +29,15 @@ internal sealed record TestDeliveryResult(string EventId, string Workspace, stri
 /// It signs in as the developer (<see cref="LocalDeveloper"/>), and makes what it needs the first time: the account, a
 /// workspace when there is none, and the queue <c>server-test</c>. The queue delivers only during the test: it is set to
 /// deliver before its address is set, and to log only once the event is delivered, because the receiver stops with the
-/// test. A test that fails leaves the queue delivering, as it was when it failed.
+/// test. A test that fails leaves the queue delivering, as it was when it failed. A frozen installation refuses the
+/// changes the test starts with (<see cref="FrozenCode"/>), so nothing is sent; the caller says the test was skipped.
 /// </summary>
 internal static class TestDelivery
 {
     public const string QueueName = "server-test";
+
+    /// <summary>The API's error code when the installation is frozen and refuses every change.</summary>
+    public const string FrozenCode = "installation_frozen";
     private const int DeliverMode = 3;      // QueueMode.Deliver
     private const int LogOnlyMode = 1;      // QueueMode.LogOnly
     private const int Delivered = 2;        // EventStatus.Delivered
