@@ -72,7 +72,7 @@ the console, PostgreSQL, Redis and a Keycloak to sign in with, for this
 machine only.
 
 ```bash
-queuey server init                       # Queuey 1.0.0's package, in ~/.queuey/server
+queuey server init                       # Queuey 1.0.1's package, in ~/.queuey/server
 queuey server start                      # waits until it is healthy, then a test delivery (queue server-test, log only after)
 queuey server status                     # services, then the license and the activation code
 queuey server logs server --follow
@@ -81,7 +81,7 @@ queuey server upgrade --version <newer>  # backup, new package, migrate plan, st
 queuey server license install <file>     # the server checks it, then it is the installation's license
 ```
 
-`init` sets up the server version this CLI was released with (1.0.0); `--version <v>`
+`init` sets up the server version this CLI was released with (1.0.1); `--version <v>`
 sets up another pinned version instead. `upgrade` always takes `--version`: it never
 picks a version by itself.
 

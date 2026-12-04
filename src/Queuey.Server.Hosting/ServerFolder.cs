@@ -118,10 +118,10 @@ internal sealed class ServerFolder
     /// The server version <c>queuey server init</c> sets up when no <c>--version</c> is given: the Queuey release this
     /// package was released with. <c>queuey server upgrade</c> never uses it; an upgrade always names its version.
     /// </summary>
-    // Ett sted for standardversjonen (1.0.0, 2026-12-02). Den følger klientutgivelsen, ikke serverens siste: en CLI som
+    // Ett sted for standardversjonen (1.0.1 fra 2026-12-04; 1.0.0 fra 2026-12-02). Den følger klientutgivelsen, ikke serverens siste: en CLI som
     // er gitt ut, setter opp den serveren den ble prøvd mot. Hev den når en ny server skal være standard for nye
     // installasjoner. Intern med vilje: en offentlig const ville blitt bakt inn i den som kompilerer mot den.
-    public const string DefaultVersion = "1.0.0";
+    public const string DefaultVersion = "1.0.1";
 
     /// <summary>The image a version runs, <c>ghcr.io/queuey-ai/server:&lt;version&gt;</c>, as the package's compose.yaml names it.</summary>
     public static string ServerImage(string version) => $"{ServerImageRepository}:{version}";
