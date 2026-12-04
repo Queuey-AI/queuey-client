@@ -6,7 +6,7 @@ licence and source. It also reproduces the licence texts and notices those
 licences require. Queuey's own code is licensed under the MIT License; see
 [LICENSE](LICENSE).
 
-Versions are those resolved for release **v1.0.0**, except the .NET runtime
+Versions are those resolved for release **v1.0.1**, except the .NET runtime
 inside the self-contained binaries, which is the one the release build
 publishes (see [.NET runtime](#net-runtime)).
 
@@ -87,18 +87,18 @@ tag `v8.0.10`.
 
 MIT License. Copyright (c) .NET Foundation and Contributors; the packages
 carry © Microsoft Corporation. Source: <https://github.com/dotnet/aspnetcore>,
-tag `v8.0.11`. Used by the CLI only.
+tag `v8.0.34`. Used by the CLI only.
 
 | Component | Version | Licence | Dependency of | Inside |
 |---|---|---|---|---|
-| Microsoft.AspNetCore.SignalR.Client | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.SignalR.Client.Core | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.SignalR.Common | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.SignalR.Protocols.Json | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.Http.Connections.Client | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.Http.Connections.Common | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.AspNetCore.Connections.Abstractions | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
-| Microsoft.Extensions.Features | 8.0.11 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.SignalR.Client | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.SignalR.Client.Core | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.SignalR.Common | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.SignalR.Protocols.Json | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.Http.Connections.Client | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.Http.Connections.Common | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.AspNetCore.Connections.Abstractions | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
+| Microsoft.Extensions.Features | 8.0.34 | MIT | — | `Queuey.Cli`, binaries |
 
 ### .NET libraries
 
@@ -260,19 +260,15 @@ MIT License. Copyright (c) .NET Foundation and Contributors. Source:
 
 Each release's binaries carry the newest .NET 8 servicing release that the
 release build's .NET SDK publishes for `net8.0`. v0.1.0-preview.14 was built
-with SDK 9.0.319, which publishes 8.0.32. The release build of v1.0.0 uses the
-newest .NET 9 SDK when it runs; the runtime it publishes replaces the row above
-once that build has shown it.
+with SDK 9.0.319, which publishes 8.0.32. v1.0.0 was built with SDK 9.0.321.
+The release build of v1.0.1 uses the newest .NET 9 SDK when it runs; the runtime
+it publishes replaces the row above once that build has shown it.
 
 ### Not distributed
 
 These are resolved during a build, but no Queuey package or binary contains
 them and no Queuey package declares them as dependencies:
 
-- `Microsoft.SourceLink.GitHub` 8.0.0, with `Microsoft.SourceLink.Common` and
-  `Microsoft.Build.Tasks.Git` 8.0.0 (MIT): build-time only; they add source
-  links to the symbols. This holds for `Queuey.Server.Hosting` and
-  `Queuey.Aspire.Hosting` as for the other packages.
 - `Microsoft.NET.ILLink.Tasks` (MIT): .NET SDK tooling used while publishing
   the binaries.
 - `NETStandard.Library` 2.0.3, the netstandard2.0 reference assemblies the
@@ -325,7 +321,7 @@ this notice:
 - The `corefx` packages:
   <https://github.com/dotnet/corefx/blob/master/THIRD-PARTY-NOTICES.TXT>.
 - ASP.NET Core:
-  <https://github.com/dotnet/aspnetcore/blob/v8.0.11/THIRD-PARTY-NOTICES.txt>.
+  <https://github.com/dotnet/aspnetcore/blob/v8.0.34/THIRD-PARTY-NOTICES.txt>.
 - dotnet/efcore has no third-party notices file at `v8.0.10`.
 
 Every package listed under .NET libraries and ASP.NET Core SignalR client also

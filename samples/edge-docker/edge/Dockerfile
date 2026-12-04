@@ -3,7 +3,7 @@
 # against glibc (linux-x64, linux-arm64), and Alpine has musl.
 FROM debian:bookworm-slim
 
-ARG QUEUEY_VERSION=1.0.0
+ARG QUEUEY_VERSION=1.0.1
 ARG TARGETARCH
 
 RUN set -eu; \

@@ -12,7 +12,7 @@ nodes ──MQTT QoS 1──▶ Mosquitto ──▶ Queuey Edge ══ uplink �
 
 No .NET is needed: Edge is the self-contained `queuey` binary from a
 [GitHub release](https://github.com/Queuey-AI/queuey-client/releases), on
-Debian slim (`edge/Dockerfile`). The Compose file builds `1.0.0`
+Debian slim (`edge/Dockerfile`). The Compose file builds `1.0.1`
 (`QUEUEY_VERSION` picks another). Use `1.0.0` or later. Before `0.1.0-preview.14`,
 a recreated Edge container opened a new session on the broker, and what the
 broker had queued for the old one was never delivered. Before
