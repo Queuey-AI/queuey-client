@@ -1169,16 +1169,16 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 
 | Command | What it does |
 | --- | --- |
-| `server init` | Set up Queuey 1.0.0, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version |
+| `server init` | Set up Queuey 1.0.1, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version |
 | `server start` | Start it, wait until it is healthy, and run a test delivery to a receiver on this machine, through the queue `server-test`, which is set to log only afterwards. The first start makes you the owner |
 | `server status` / `server logs` | Each service's state and health, the license and its activation code; or the logs |
 | `server stop` | Stop it and keep the data; `--delete-data` deletes the data, and asks first |
 | `server upgrade --version <v>` | Back up, swap in the new version's package, show `migrate plan`, and start |
 | `server license install <file>` | Install a license file from the console, after the running server has accepted it for this installation; anything else leaves the current license as it was |
 
-The same installation is there for .NET without the CLI: `QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.0"))`
+The same installation is there for .NET without the CLI: `QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.1"))`
 in [`Queuey.Server.Hosting`](src/Queuey.Server.Hosting/README.md) starts it and returns the addresses and a key for
-Queuey.Client, and `builder.AddQueuey("queuey", "1.0.0")` in [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md)
+Queuey.Client, and `builder.AddQueuey("queuey", "1.0.1")` in [`Queuey.Aspire.Hosting`](src/Queuey.Aspire.Hosting/README.md)
 does it in an AppHost, where `WithReference(queuey)` gives an app those as environment variables.
 
 ### Exit codes

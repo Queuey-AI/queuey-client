@@ -789,7 +789,7 @@ SERVER
   queuey server init [--version <v>] [--dir <path>] [--email <e>] [--console-port <p>] [--api-port <p>]
                      [--ingress-port <p>] [--idp-port <p>]
                  Sets up a self-hosted Queuey for this machine only, in ~/.queuey/server (or --dir,
-                 QUEUEY_SERVER_DIR; a new or empty folder). The version is 1.0.0, the one this CLI
+                 QUEUEY_SERVER_DIR; a new or empty folder). The version is 1.0.1, the one this CLI
                  was released with, unless --version names another pinned version (such as 1.1.0
                  or 1.1.0-rc.1; never latest). It sets up the Compose package for that version,
                  copied out of the image ghcr.io/queuey-ai/server:<v> (pulled when it is not here),

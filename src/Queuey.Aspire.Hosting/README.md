@@ -10,7 +10,7 @@ dotnet add package Queuey.Aspire.Hosting
 needs no extra `using`.
 
 ```csharp
-var queuey = builder.AddQueuey("queuey", "1.0.0");
+var queuey = builder.AddQueuey("queuey", "1.0.1");
 
 builder.AddProject<Projects.Orders>("orders")
     .WithReference(queuey)

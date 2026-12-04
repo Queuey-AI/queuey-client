@@ -5,7 +5,7 @@ Runs a self-hosted Queuey on this machine for local development, and gives your 
 ```csharp
 using Queuey.Server.Hosting;
 
-QueueyServerConnection queuey = await QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.0"));
+QueueyServerConnection queuey = await QueueyServer.EnsureRunningAsync(new QueueyServerOptions("1.0.1"));
 
 foreach (var (name, value) in queuey.ToEnvironment())
     Environment.SetEnvironmentVariable(name, value);   // QUEUEY_API_BASE, QUEUEY_INGRESS_BASE, QUEUEY_API_KEY, …
