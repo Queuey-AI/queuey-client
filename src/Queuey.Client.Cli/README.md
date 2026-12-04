@@ -108,14 +108,62 @@ license object as `license`. A server from before the license command, or one
 that is not running, shows the services as before and says why there is no
 license; the license never changes the exit code.
 
-`queuey server license install <file>` installs the license file you download
-from the Self-hosted tab in the Queuey console. The running server judges it
-first, and only a license it accepts for this installation replaces
-`license/queuey.license` in the folder; anything else leaves the current
-license as it was and says why. A license that is accepted but leaves the
-installation in grace or frozen is installed, and the output says so. The
-server takes it into use within a couple of minutes, without a restart.
-Renewing is done in the console; install the new file the same way.
+### The license
+
+Self-hosted Queuey comes in three editions:
+
+- **Free** needs no license file and no account. It has a volume limit.
+- **Registered** is free with a Queuey account. It covers more volume, one
+  year at a time, and is renewed at no cost.
+- **Unlimited** is a paid yearly subscription per installation, with no
+  volume limit.
+
+The limits and the price are on [queuey.ai/self-hosted](https://queuey.ai/self-hosted).
+
+The license file comes from Queuey, with the installation's activation code
+(`QY1.…`). The license page of the installation's console shows the code to
+an owner, with a link to `https://app.queuey.ai/activate` that has the code
+filled in, and `queuey server status` prints it. On `/activate` you sign in,
+register the installation or buy Unlimited, and download `queuey.license`.
+The Self-hosted tab in the Queuey console does the same with the code pasted
+in, and is where a license is renewed and its file downloaded again.
+
+Install the file in the installation with:
+
+```bash
+queuey server license install ./queuey.license
+```
+
+The running server judges it first, and only a license it accepts for this
+installation replaces `license/queuey.license` in the folder; anything else
+leaves the current license as it was and says why. A license that is accepted
+but leaves the installation in grace or frozen is installed, and the output
+says so. The server takes it into use within about a minute, without a
+restart. Install a renewed license's file the same way.
+
+### Backup and restore
+
+`queuey server` has no backup or restore command. The package in the folder
+has `backup` and `restore` services for `docker compose`, and
+`queuey server upgrade` runs the same backup before it changes anything. To
+take a backup while the installation runs, in the folder `queuey server init`
+set up (`~/.queuey/server` by default):
+
+```bash
+docker compose run --rm backup
+```
+
+It writes `backups/queuey-backup-<time>.tar` with every database, the
+`secrets` volume, and the folder's `.env`, `queuey.json`, `oidc-client-secret`
+and license. The archive holds the installation's secrets in plain form: keep
+it where you keep its passwords, and off this machine. The files the CLI adds
+for this machine, such as `compose.override.yaml` and `developer.json`, are
+not in it.
+
+A restore goes onto a clean installation of the same Queuey version, with
+`docker compose` in the folder, as the Restore section of `README.md` in the
+folder describes. `queuey server stop --delete-data` empties this
+installation's data for that, and keeps the folder and its configuration.
 
 ## Configuration
 

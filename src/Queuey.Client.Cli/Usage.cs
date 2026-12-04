@@ -834,15 +834,16 @@ SERVER
                  migrations do and whether the previous version still runs on them), and starts
                  it as start does. Going back is restoring that backup; see README.md.
   queuey server license install <file> [--dir <path>] [--json]
-                 Installs a license file from the Self-hosted tab in the Queuey console as
-                 license/queuey.license in the folder. The running server judges it first,
+                 Installs a license file as license/queuey.license in the folder. The file
+                 comes through the activation link in the installation's console, or from
+                 the Self-hosted tab in the Queuey console. The running server judges it first,
                  beside the license in force: one it does not accept for this installation
                  is not installed, and the current license stays, byte for byte. Then the
                  license as status shows it, and whether it is in grace or frozen. The server
-                 takes it into use within a couple of minutes, without a restart. --json
+                 takes it into use within about a minute, without a restart. --json
                  prints { ""installed"": true, ""path"": …, ""license"": {…} }, with the
-                 server's object as license. Needs a running server; renewing is done in the
-                 console, and the new file is installed the same way.
+                 server's object as license. Needs a running server; renewing is done on the
+                 Self-hosted tab, and the new file is installed the same way.
 
 WHOAMI
   queuey whoami [--profile <name>] [--json]
