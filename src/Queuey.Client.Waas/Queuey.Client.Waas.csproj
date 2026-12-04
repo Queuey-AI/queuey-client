@@ -40,7 +40,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
     <!-- AddQueuey DI extension over IHttpClientFactory (transitively brings DI abstractions). -->
     <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
     <!-- SyncOnStartup registers an IHostedService so a failed sync aborts host startup. -->
