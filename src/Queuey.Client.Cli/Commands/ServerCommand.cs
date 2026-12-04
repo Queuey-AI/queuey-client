@@ -210,7 +210,10 @@ internal static class ServerCommand
         Console.Write("Test delivery … ");
         TestDeliveryResult result = await TestDelivery.RunAsync(folder, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
-                          $"(queue {TestDelivery.QueueName}).");
+                          (result.StillDelivering is null ? $"(queue {TestDelivery.QueueName}, now set to log only)." : $"(queue {TestDelivery.QueueName})."));
+        if (result.StillDelivering is { } why)
+            Console.Error.WriteLine($"The queue {TestDelivery.QueueName} is still set to deliver to a receiver that has stopped, so events sent to it are held; " +
+                                    $"set it to log only in the console (setting it failed: {why}).");
         return ExitCodes.Success;
     }
 

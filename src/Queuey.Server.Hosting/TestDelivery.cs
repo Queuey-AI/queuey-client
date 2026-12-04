@@ -17,19 +17,25 @@ using Queuey.Client;
 
 namespace Queuey.Server.Hosting;
 
-/// <summary>What the test delivery did: the event, where it went, and how long from the ingress to the receiver.</summary>
-internal sealed record TestDeliveryResult(string EventId, string Workspace, string Queue, TimeSpan Took);
+/// <summary>
+/// What the test delivery did: the event, where it went, and how long from the ingress to the receiver.
+/// <paramref name="StillDelivering"/> is why the queue could not be set to log only afterwards, or null when it was.
+/// </summary>
+internal sealed record TestDeliveryResult(string EventId, string Workspace, string Queue, TimeSpan Took, string? StillDelivering = null);
 
 /// <summary>
 /// The test delivery <c>queuey server start</c> ends with: one event in through the installation's ingress, the way a
 /// producer sends it, and out to a receiver this CLI runs on this machine, the way a developer's own receiver gets it.
 /// It signs in as the developer (<see cref="LocalDeveloper"/>), and makes what it needs the first time: the account, a
-/// workspace when there is none, and the queue <c>server-test</c>.
+/// workspace when there is none, and the queue <c>server-test</c>. The queue delivers only during the test: it is set to
+/// deliver before its address is set, and to log only once the event is delivered, because the receiver stops with the
+/// test. A test that fails leaves the queue delivering, as it was when it failed.
 /// </summary>
 internal static class TestDelivery
 {
     public const string QueueName = "server-test";
     private const int DeliverMode = 3;      // QueueMode.Deliver
+    private const int LogOnlyMode = 1;      // QueueMode.LogOnly
     private const int Delivered = 2;        // EventStatus.Delivered
 
     /// <summary>How long to wait for the event at the receiver. A seam: the tests do not wait a minute.</summary>
@@ -77,6 +83,8 @@ internal static class TestDelivery
         LocalPorts ports = folder.Ports;
         (LocalApi api, string tenant) = await LocalWorkspace.OpenAsync(ports, developer, http, preferred, ct);
         string queue = await QueueAsync(api, tenant, ct);
+        // Hver gang, ikke bare når køen lages: den forrige testen satte den til LogOnly, og en kø fra før kan stå hvor som helst.
+        (await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}", new { mode = DeliverMode }, ct)).Dispose();
 
         using var receiver = Receiver.Start(await AddressContainersReachAsync(folder, ct));
         string nonce = ServerFolder.RandomHex(12);
@@ -111,19 +119,35 @@ internal static class TestDelivery
         // Mottakeren har svart 200; statusen settes like etter. Testen venter litt på den, så «levert» betyr det Queuey sier.
         for (int i = 0; i < 20 && await EventStatusAsync(api, queue, eventId, ct) != "Delivered"; i++)
             await Task.Delay(250, ct);
-        return new TestDeliveryResult(eventId, tenant, queue, took);
+        return new TestDeliveryResult(eventId, tenant, queue, took, await SetLogOnlyAsync(api, queue, ct));
     }
 
-    // Køen server-test i arbeidsområdet, laget og satt til å levere første gang.
+    // Mottakeren stopper med testen. I Deliver ville køen holdt neste event for en adresse ingen lytter på, og probet den
+    // til noen svarer (funnet 2026-12-04). LogOnly tar imot og logger uten å levere, og workeren gjør det som venter, til
+    // Logged neste gang den kjører køen.
+    // Beste forsøk: testen har lyktes, så en feil her feiler ikke start, men den som kaller, sier den.
+    private static async Task<string?> SetLogOnlyAsync(LocalApi api, string queue, CancellationToken ct)
+    {
+        try
+        {
+            (await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}", new { mode = LogOnlyMode }, ct)).Dispose();
+            return null;
+        }
+        catch (Exception ex) when (ex is QueueyException or HttpRequestException or JsonException
+                                       || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return ex is OperationCanceledException ? "the API did not answer in time" : ex.Message;
+        }
+    }
+
+    // Køen server-test i arbeidsområdet, laget første gang. Modusen settes av testen selv, hver gang.
     private static async Task<string> QueueAsync(LocalApi api, string tenant, CancellationToken ct)
     {
         if (await LocalWorkspace.QueueAsync(api, tenant, QueueName, ct) is { } existing)
             return existing;
 
         using var queue = await api.SendAsync(HttpMethod.Post, "/queues", new { tenantPublicId = tenant, displayName = QueueName }, ct);
-        string queueId = queue.RootElement.GetProperty("publicId").GetString()!;
-        (await api.SendAsync(HttpMethod.Patch, $"/queues/{queueId}", new { mode = DeliverMode }, ct)).Dispose();
-        return queueId;
+        return queue.RootElement.GetProperty("publicId").GetString()!;
     }
 
     private static async Task<string> EventStatusAsync(LocalApi api, string queue, string eventId, CancellationToken ct)
