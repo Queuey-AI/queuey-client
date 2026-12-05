@@ -806,38 +806,38 @@ SERVER
                  ports publish beyond 127.0.0.1, or when its Compose project belongs to another
                  folder.
   queuey server start [--dir <path>] [--no-test]
-                 docker compose up -d, and waits until every service is healthy. The first start
-                 creates you in Keycloak (the email from init) and makes you the installation's
-                 owner. At a terminal it asks for your password, twice and hidden, and keeps it
-                 nowhere; Enter, or no terminal, gives a generated one, kept in developer.json in
-                 the folder. Keycloak may refuse a password by its policy: start says why and
-                 asks again. The first start also makes the installation's key, for your
-                 workspace: it publishes and administers the workspace's queues, and does not
-                 read events. It is kept in app-key.json, and later starts reuse it while it
-                 works. One that stops working is replaced by signing in as you: with the
-                 generated password, or by asking for yours at a terminal; without one, start
-                 fails and says what to do. Then the test delivery, with the key: one event in
-                 through the ingress, to the queue server-test, delivered to a receiver the CLI
-                 runs on this machine. The receiver getting it is the proof; the key does not
-                 read the event back. The queue delivers only during the test: once the receiver
-                 has the event it is set to log only, since the receiver stops with the test, and
-                 events sent to it later are logged. A test that fails leaves it delivering.
-                 --no-test skips the test. Exit 0 only when the event arrived or the test was
-                 skipped. A frozen installation refuses the changes the test makes, and a new
-                 key, so start skips them and says so; a server-test that is only there archived
-                 is skipped too, and stays archived. For the installation in ~/.queuey/server,
-                 start writes the CLI profile local in ~/.queuey/config.json: the API and
-                 ingress, the workspace and the account. When the installation's sign-in service
-                 is on, the profile has no key: `queuey login --profile local`, approved once in
-                 the browser, makes `queuey --profile local …` work as you. A key already in it
-                 stays, and start says it wins over a login and how to remove it. Without the
-                 sign-in service the profile has the key, so `queuey --profile local …` works at
-                 once. A profile local that names another API host is left as it is, and start
-                 says so. It ends with the console's address and who signs in, one line for the
-                 CLI, one for an app (`queuey server key`), and the installation's MCP address
-                 (<api>/mcp) with a line that adds it to an AI client: without a key when the
-                 sign-in service is on, else with X-Api-Key from `queuey server key`. The key is
-                 never shown.
+                 1. docker compose up -d, and waits until every service is healthy.
+                 2. The first time, creates you in Keycloak (the email from init) and makes you
+                    the installation's owner. At a terminal it asks for your password, twice and
+                    hidden, and keeps it nowhere; Enter, or no terminal, gives a generated one,
+                    kept in developer.json in the folder. Keycloak may refuse a password by its
+                    policy: start says why and asks again.
+                 3. The first time, makes the installation's key for your workspace, kept in
+                    app-key.json; later starts reuse it. It publishes events and changes the
+                    workspace's queues, including where they deliver, and can listen to them. It
+                    does not fetch stored events from the API; commands that do, need
+                    `queuey login`. A key the API refuses (401), or whose workspace is gone
+                    (404), is replaced by signing in as you, and start says so; with a password
+                    you chose and no terminal, start fails and says what to do. A key someone
+                    narrowed in the console (403) is kept, and the test is skipped.
+                 4. The test delivery, with the key: one event in through the ingress, to the
+                    queue server-test, delivered to a receiver the CLI runs on this machine. The
+                    queue delivers only during the test, and is set to log only once the receiver
+                    has the event. A test that fails leaves it delivering. --no-test skips it. A
+                    frozen installation, or a server-test that is only there archived, skips it
+                    and says so.
+                 5. Three lines: CLI: (how to use the CLI), App: (how an app gets the key) and
+                    MCP: (the address to add to an AI client; MCP is how AI clients connect to
+                    Queuey). The MCP line has no key when the installation's sign-in service is
+                    on, and sends X-Api-Key otherwise. The key is never shown.
+                 Exit 0 only when the event arrived or the test was skipped.
+                 The profile local: for the installation in ~/.queuey/server, start writes it in
+                 ~/.queuey/config.json with the API and ingress, the workspace and the account.
+                 With the sign-in service on it has no key: `queuey login --profile local`,
+                 approved once in the browser, makes `queuey --profile local …` work as you; a
+                 key already in it stays, and start says how to remove it. Without the sign-in
+                 service it has the installation's key; a key you put there stays. A profile
+                 local that names another API host is left as it is.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the
@@ -868,7 +868,8 @@ SERVER
                  and QUEUEY_LICENSE in a file (0600; one git ignores) or the project's
                  user-secrets, and --show-secret prints them. Without either, no secret is
                  printed: it says where the key is, what it may do, and how to get it. A --write
-                 that cannot take the key fails before anything is written.
+                 that cannot take the key fails before anything is written; a QUEUEY_API_KEY that
+                 was there is named, masked.
   queuey server license install <file> [--dir <path>] [--json]
                  Installs a license file as license/queuey.license in the folder. The file
                  comes through the activation link in the installation's console, or from

@@ -131,7 +131,8 @@ public static class QueueyServer
     /// a new or empty folder), creates the developer, their account and workspace, and a key; later calls start it if it is
     /// stopped and return the same. Idempotent, and safe to call from two processes at once.
     /// </summary>
-    /// <exception cref="QueueyConfigurationException">Docker is missing, the folder holds another version or another
+    /// <exception cref="QueueyConfigurationException">Docker is missing, the installation's key was narrowed in the console
+    /// (it is kept, and the message says what to do), the folder holds another version or another
     /// installation, or the installation is no longer one for this machine only.</exception>
     /// <exception cref="QueueyException">It did not start, or did not get healthy in time.</exception>
     public static async Task<QueueyServerConnection> EnsureRunningAsync(QueueyServerOptions options, CancellationToken cancellationToken = default)
@@ -176,7 +177,7 @@ public static class QueueyServer
 
         using HttpClient http = HttpFactory();
         DeveloperRecord developer = await LocalDeveloper.EnsureAsync(folder, state.DeveloperEmail, http, cancellationToken);
-        AppKeyRecord key = await AppKey.EnsureAsync(folder, developer, http, cancellationToken);
+        AppKeyRecord key = await AppKey.EnsureAsync(folder, developer, http, cancellationToken, log: options.Log);
         return new QueueyServerConnection(folder.Path, state.Version, state.Ports, developer.Email, key);
     }
 
@@ -198,33 +199,70 @@ internal sealed record AppKeyRecord(string ApiKey, string Tenant, string License
     }
 }
 
+/// <summary>What the kept key answered when it was tried on its own workspace.</summary>
+internal enum KeptKeyState
+{
+    /// <summary>It works, and is used.</summary>
+    Works,
+
+    /// <summary>The API refused it (401): revoked, or never valid. A new one is made.</summary>
+    Refused,
+
+    /// <summary>Its workspace is gone (404). A new one is made.</summary>
+    WorkspaceGone,
+
+    /// <summary>
+    /// The API knows it, and it may no longer list its workspace's queues (403): someone narrowed it in the console. It is
+    /// kept as it is, and no new one is made.
+    /// </summary>
+    Narrowed,
+}
+
 /// <summary>
-/// The key <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and <c>queuey server start</c> keeps for the CLI: a
-/// starter key for the developer's workspace, which may publish there and administer its queues and streams but not read
-/// events, made once and reused while it works. A key that is refused, or whose workspace is gone, is replaced: making one signs in as the
-/// developer.
+/// The installation's key: the one <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and
+/// <c>queuey server start</c> keeps for the CLI. It is a key for the developer's workspace, made once and reused while it
+/// works. A key that is refused, or whose workspace is gone, is replaced: making one signs in as the developer. A key
+/// someone narrowed is kept, and nothing replaces it without the person.
 /// </summary>
 internal static class AppKey
 {
+    /// <summary>What the installation's key may do, as the CLI and the READMEs say it. One sentence pair, the same everywhere.</summary>
+    public const string WhatItMay =
+        "It publishes events and changes the workspace's queues, including where they deliver, and can listen to them. " +
+        "It does not fetch stored events from the API; commands that do, need `queuey login`.";
+
     /// <summary>
-    /// The kept key while it works, else a new one. <paramref name="askPassword"/> asks the person for the password they
-    /// chose, when a new key is needed and the password is not at hand: it gets why the previous one did not sign in (null
-    /// the first time), and returns null to give up. It is null where nobody can answer, as in an AppHost or a test run; the
-    /// call then fails and says what to do.
+    /// The kept key while it works, else a new one; a narrowed key throws (<see cref="Narrowed"/>). <c>askPassword</c> asks
+    /// the person for the password they chose, when a new key is needed and the password is not at hand: it gets why the
+    /// previous one did not sign in (null the first time), and returns null to give up. It is null where nobody can answer,
+    /// as in an AppHost or a test run; the call then fails and says what to do. <c>log</c> gets a line when a kept key is
+    /// replaced.
     /// </summary>
     public static async Task<AppKeyRecord> EnsureAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, CancellationToken ct,
-        Func<string?, string?>? askPassword = null)
+        Func<string?, string?>? askPassword = null, Action<string>? log = null)
+    {
+        (AppKeyRecord key, bool narrowed) = await KeepOrMakeAsync(folder, developer, http, ct, askPassword, log);
+        return narrowed ? throw Narrowed(folder, key) : key;
+    }
+
+    /// <summary>
+    /// As <see cref="EnsureAsync"/>, but a narrowed key is returned, with <c>Narrowed</c> true, instead of thrown, for a
+    /// caller that goes on without it, as <c>queuey server start</c> does.
+    /// </summary>
+    public static async Task<(AppKeyRecord Key, bool Narrowed)> KeepOrMakeAsync(ServerFolder folder, DeveloperRecord developer,
+        HttpClient http, CancellationToken ct, Func<string?, string?>? askPassword = null, Action<string>? log = null)
     {
         AppKeyRecord? kept = AppKeyRecord.Read(folder);
         // Nøkkelen prøves med seg selv, så en senere start ikke trenger passordet (et valgt passord er ikke lagret).
-        if (kept is not null && await WorksAsync(folder.Ports, kept, http, ct))
-            return kept;
+        KeptKeyState state = kept is null ? KeptKeyState.Refused : await TryAsync(folder.Ports, kept, http, ct);
+        if (kept is not null && state is KeptKeyState.Works or KeptKeyState.Narrowed)
+            return (kept, state == KeptKeyState.Narrowed);
 
         (LocalApi api, string tenant) = await SignInAsync(folder, developer, http, kept, askPassword, ct);
         string path = folder.File(ServerFolder.AppKeyFile);
 
-        // Startnøkkelen for arbeidsområdet (POST /licenses/{lic}/apikeys/starter): ProducerAdmin for det, og aldri mer enn
-        // utvikleren selv har. Endepunktet er [LockedWhenFrozen]: en fryst installasjon svarer installation_frozen.
+        // Nøkkelen lages med endepunktet apikeys/starter: den gjelder ett arbeidsområde, og gir aldri mer enn utvikleren selv
+        // har. En fryst installasjon lager ingen ny; API-et svarer installation_frozen.
         using JsonDocument minted = await api.SendAsync(HttpMethod.Post, $"/licenses/{api.License}/apikeys/starter",
             new { name = "queuey-server-hosting", tenantPublicId = tenant }, ct);
         string? apiKey = minted.RootElement.TryGetProperty("apiKey", out JsonElement value) ? value.GetString() : null;
@@ -233,28 +271,48 @@ internal static class AppKey
 
         var key = new AppKeyRecord(apiKey!, tenant, api.License!);
         ServerFolder.WritePrivate(path, JsonSerializer.Serialize(key, Text.Json) + "\n");
-        return key;
+        if (kept is not null)
+            log?.Invoke((state == KeptKeyState.WorkspaceGone
+                            ? $"The workspace {kept.Tenant} of the installation's key is gone, so a new key was made for {tenant}."
+                            : "The API refused the installation's key, so a new one was made.") +
+                        $" If the old key is still listed in the console ({folder.Ports.ConsoleUrl}), revoke it there.");
+        return (key, false);
     }
 
     /// <summary>
-    /// Whether <paramref name="key"/> still works: the API lists its workspace's queues (<c>GET /tenants/{tenant}/queues</c>,
-    /// with <c>tenant.read</c> on that workspace, part of the starter key's profile). A refused key (401, 403), or a workspace
-    /// that is gone (404), does not. Anything else, such as an API that does not answer, throws.
+    /// What the kept key answers on its own workspace: the API lists the workspace's queues
+    /// (<c>GET /tenants/{tenant}/queues</c>) with it. Anything but 401, 403 and 404, such as an API that does not answer,
+    /// throws.
     /// </summary>
-    // Ruten har arbeidsområdet i seg: nøkkelen gjelder bare det, og GET /tenants spør om hele lisensen, som den alltid får 403 på
-    // (funnet 2026-12-05 i backend-koden, ResourceGrant.AppliesTo; fakene svarte 200, så testene så det ikke).
-    internal static async Task<bool> WorksAsync(LocalPorts ports, AppKeyRecord key, HttpClient http, CancellationToken ct)
+    // Ruten har arbeidsområdet i seg: nøkkelen gjelder bare det, og API-et svarer 403 til en nøkkel for ett arbeidsområde på
+    // ruter som spør om hele lisensen, som GET /tenants (funnet 2026-12-05; fakene svarte 200, så testene så det ikke).
+    // 403 her betyr at nøkkelen er kjent og innskrenket (security-review 2026-12-05): en ny, bred nøkkel ville gått rundt
+    // det personen valgte i konsollet, så den beholdes.
+    internal static async Task<KeptKeyState> TryAsync(LocalPorts ports, AppKeyRecord key, HttpClient http, CancellationToken ct)
     {
         try
         {
-            using JsonDocument queues = await LocalApi.WithKey(http, ports.ApiUrl, key).GetJsonAsync($"/tenants/{key.Tenant}/queues", ct);
-            return queues.RootElement.ValueKind == JsonValueKind.Array;
+            (await LocalApi.WithKey(http, ports.ApiUrl, key).GetJsonAsync($"/tenants/{key.Tenant}/queues", ct)).Dispose();
+            return KeptKeyState.Works;
         }
         catch (QueueyException ex) when (ex.StatusCode is 401 or 403 or 404)
         {
-            return false;
+            return ex.StatusCode switch { 401 => KeptKeyState.Refused, 403 => KeptKeyState.Narrowed, _ => KeptKeyState.WorkspaceGone };
         }
     }
+
+    /// <summary>Why a narrowed key stops the call, and what the person does.</summary>
+    public static QueueyConfigurationException Narrowed(ServerFolder folder, AppKeyRecord key)
+        => new($"The installation's key in {folder.File(ServerFolder.AppKeyFile)} may no longer read the queues of workspace " +
+               $"{key.Tenant} (the API answered 403), so it is kept as it is and no new one is made.")
+        {
+            SuggestedAction = NarrowedAction(folder),
+        };
+
+    /// <summary>What the person does about a narrowed key.</summary>
+    public static string NarrowedAction(ServerFolder folder)
+        => $"Give the key its rights back in the console ({folder.Ports.ConsoleUrl}), or delete {folder.File(ServerFolder.AppKeyFile)} " +
+           "for a new key at the next start; the old one works until it is revoked in the console.";
 
     // Innlogging som utvikleren. Et valgt passord står ikke i developer.json: det spørres om, tre forsøk, eller så feiler kallet
     // med hva personen gjør. Det som skrives inn, holdes bare i minnet.
@@ -287,10 +345,11 @@ internal static class AppKey
         => new((kept is null
                    ? $"The installation in {folder.Path} has no key yet"
                    : $"The key in {folder.File(ServerFolder.AppKeyFile)} no longer works") +
-               $", and a new one is made by signing in as {developer.Email}, whose password is the one they chose and is not kept.")
+               $", and a new one is made by signing in as {developer.Email}; the password you chose at the first start is not kept.")
         {
-            SuggestedAction = "Run `queuey server start` at a terminal, which asks for the password. Or sign the CLI in as yourself " +
-                              $"with `queuey login --api-base {folder.Ports.ApiUrl}`, or make a key in the console ({folder.Ports.ConsoleUrl}).",
+            SuggestedAction = "To get a new key: run `queuey server start` at a terminal (it asks for the password), or make a key in the " +
+                              $"console ({folder.Ports.ConsoleUrl}). To use the CLI as yourself without a key: " +
+                              $"`queuey login --api-base {folder.Ports.ApiUrl}`.",
         };
 }
 

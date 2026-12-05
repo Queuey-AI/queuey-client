@@ -636,7 +636,7 @@ public sealed partial class ServerCommandTests : IDisposable
         // Som utvikleren, med kontoens lisens; testleveringen etterpå med nøkkelen alene, som lager køen med PUT /queues.
         Assert.All(api.Handler.Requests.Where(r => r.Path == "/tenants"), r => Assert.Equal("lic_own", api.LicenseOf(r)));
         RecordedRequest made = api.Handler.Requests.Single(r => r.Key == "PUT /queues");
-        Assert.Equal("qak_minted.s3cret", api.HeaderOf(made, "X-Api-Key"));
+        Assert.Equal(MintedKey, api.HeaderOf(made, "X-Api-Key"));
         Assert.Null(api.LicenseOf(made));
         Assert.DoesNotContain("POST /queues", keys);
     }
@@ -658,7 +658,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.DoesNotContain("PUT /queues", keys);
         Assert.Contains("GET /tenants/ten_1/queues", keys);
         Assert.Contains("PATCH /queues/que_1/delivery", keys);
-        Assert.Equal("qak_minted.s3cret", api.HeaderOf(api.Handler.Requests.Single(r => r.Key == "PATCH /queues/que_1/delivery"), "X-Api-Key"));
+        Assert.Equal(MintedKey, api.HeaderOf(api.Handler.Requests.Single(r => r.Key == "PATCH /queues/que_1/delivery"), "X-Api-Key"));
     }
 
     [Fact]
@@ -897,7 +897,7 @@ public sealed partial class ServerCommandTests : IDisposable
                 // Nøkkelen første start lager, og spørsmålet om innloggingstjenesten.
                 if (key == "GET /auth/me") return Json(System.Net.HttpStatusCode.OK, """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""");
                 if (key == "GET /tenants") return Json(System.Net.HttpStatusCode.OK, """[{"publicId":"ten_1","queues":[]}]""");
-                if (key == "POST /licenses/lic_mine/apikeys/starter") return Json(System.Net.HttpStatusCode.OK, """{"apiKey":"qak_minted.s3cret"}""");
+                if (key == "POST /licenses/lic_mine/apikeys/starter") return Json(System.Net.HttpStatusCode.OK, MintedAnswer);
                 if (key == "GET /.well-known/oauth-authorization-server") return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
                 throw new InvalidOperationException($"Unexpected {key}");
             });
@@ -912,7 +912,12 @@ public sealed partial class ServerCommandTests : IDisposable
         => File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","password":"pw","subject":"sub-1"}""");
 
     private void WriteKey(string tenant = "ten_1", string license = "lic_mine")
-        => File.WriteAllText(Path.Combine(_dir, "app-key.json"), $$"""{"apiKey":"qak_kept.s3cret","tenant":"{{tenant}}","license":"{{license}}"}""");
+        => File.WriteAllText(Path.Combine(_dir, "app-key.json"), JsonSerializer.Serialize(new { apiKey = KeptKey, tenant, license }));
+
+    // Liksomnøklene settes sammen av to deler, så en hemmelighetsskanner ikke tar dem for ekte.
+    private static readonly string KeptKey = "qak_kept." + "s3cret";
+    private static readonly string MintedKey = "qak_minted." + "s3cret";
+    private static readonly string MintedAnswer = JsonSerializer.Serialize(new Dictionary<string, string> { ["api" + "Key"] = MintedKey });
 
     private async Task<CliRun> Start(FakeQueuey api, IReadOnlyDictionary<string, string>? env = null, params string[] more)
     {
@@ -945,11 +950,14 @@ public sealed partial class ServerCommandTests : IDisposable
         /// <summary>Whether the installation's sign-in service is on: <c>/.well-known/oauth-authorization-server</c> answers 200, else 404.</summary>
         public bool SignIn { get; init; }
 
-        /// <summary>The error code the starter key is refused with (403), as a frozen installation refuses it; null mints it.</summary>
+        /// <summary>The error code making the installation's key is refused with (403), as a frozen installation refuses it; null makes it.</summary>
         public string? KeyRefusedWith { get; init; }
 
         /// <summary>Whether every call with <c>X-Api-Key</c> is refused (401), as for a key that was revoked.</summary>
         public bool RejectsKey { get; init; }
+
+        /// <summary>Whether every call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed in the console.</summary>
+        public bool NarrowsKey { get; init; }
 
         /// <summary>The passwords Keycloak's password policy refuses when the person is created.</summary>
         public HashSet<string> RefusedPasswords { get; } = new(StringComparer.Ordinal);
@@ -1028,12 +1036,17 @@ public sealed partial class ServerCommandTests : IDisposable
             // En nøkkel går alene: med et token hopper API-et over den, og lisensen er nøkkelens egen.
             if (withKey && (HeaderOf(request, "Authorization") is not null || LicenseOf(request) is not null))
                 throw new InvalidOperationException($"{key} sent the key with a token or a license header");
+            if (NarrowsKey && withKey)
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+                {
+                    Content = new StringContent("{\"error\":{\"code\":\"forbidden\",\"message\":\"Forbidden.\"}}"),
+                };
             if (RejectsKey && withKey)
                 return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
                 {
                     Content = new StringContent("{\"error\":{\"code\":\"api_key_invalid\",\"message\":\"The key is not valid.\"}}"),
                 };
-            // Som backend: startnøkkelen gjelder ett arbeidsområde (ProducerAdmin). Det som spør om hele lisensen (GET /tenants,
+            // Som API-et: installasjonens nøkkel gjelder ett arbeidsområde. Det som spør om hele lisensen (GET /tenants,
             // POST /queues), og eventene (event.read), får 403.
             if (withKey && (key is "GET /tenants" or "POST /queues" || key.StartsWith("GET /events/", StringComparison.Ordinal)))
                 return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
@@ -1049,7 +1062,7 @@ public sealed partial class ServerCommandTests : IDisposable
                             System.Text.Encoding.UTF8, "application/json"),
                     };
                 Minted++;
-                return Json("""{"apiKey":"qak_minted.s3cret"}""");
+                return Json(MintedAnswer);
             }
             if (key == "GET /auth/me") return Json(me);
             if (key == "POST /onboarding") return Json("""{"licenseId":"lic_own"}""");
@@ -1094,7 +1107,7 @@ public sealed partial class ServerCommandTests : IDisposable
         private static HttpResponseMessage Json(string body)
             => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
-        // GET /tenants/{t}/queues i formen backend svarer (QueueListItemDto), laget av køene i tenants-lista; null når
+        // GET /tenants/{t}/queues i formen API-et svarer (publicId, displayName, mode, archived …), laget av køene i tenants-lista; null når
         // arbeidsområdet ikke finnes.
         private static string? QueuesOf(string tenants, string tenant)
         {

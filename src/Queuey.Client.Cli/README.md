@@ -74,8 +74,9 @@ machine only.
 ```bash
 queuey server init                       # Queuey 1.0.1's package, in ~/.queuey/server
 queuey server start                      # waits until it is healthy, then a test delivery (queue server-test, log only after)
+queuey login --profile local             # once, when the installation's sign-in service is on (see below)
 queuey --profile local whoami            # the CLI profile start wrote for this installation
-queuey server key --write .env           # the installation's key, where an app reads it (--show-secret prints it)
+queuey server key --write .env           # the installation's key, where an app reads it (or user-secrets; --show-secret prints it)
 queuey server status                     # services, then the license and the activation code
 queuey server logs server --follow
 queuey server stop                       # keeps the data
@@ -91,27 +92,38 @@ The package comes out of the server image for the version
 (`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it
 is always the one that version was released with; the folder is the package's own, and
 `docker compose` in it does the same as `queuey server`. At a terminal, `init`
-asks for your email (Enter takes `developer@queuey.localhost`), and the first
-`start` asks for your password, twice and hidden. A password you choose is kept
-nowhere; Enter, or no terminal, gives a generated one, kept in `developer.json`
-in the folder. The first `start` creates you in Keycloak, makes you the
-installation's owner, and makes the installation's key for your workspace, kept
-in `app-key.json`; later starts reuse it without your password. The key publishes
-and administers the workspace's queues; it does not read events. With it, `start`
-sends one event in through the ingress and checks that a receiver on this machine
-gets it, on every start, whichever password you have. For the installation in
-`~/.queuey/server` it writes the CLI profile `local` (the addresses, the workspace and
-the account). When the installation's sign-in service is on, the profile has no key:
-run `queuey login --profile local` once, approve it in the browser, and
-`queuey --profile local …` works as you, events included. A key already in the
-profile stays, since a key wins over a login, and `start` says how to remove it.
-Without the sign-in service the profile has the key, and `queuey --profile local …`
-works at once. A `local` that names another host is left alone. It ends with the
-console's address and who signs in, one line for the CLI, one for an app
-(`queuey server key --write .env`), and the installation's MCP address
-(`http://127.0.0.1:8080/mcp`) with a line that adds it to an AI client: without a key
-when the sign-in service is on, else with `X-Api-Key` from `queuey server key`. The
-key is never printed unless you ask with `--show-secret`.
+asks for your email (Enter takes `developer@queuey.localhost`).
+
+`start` does this:
+
+1. Starts the installation and waits until it is healthy, then prints its addresses.
+2. The first time, creates you in Keycloak and makes you the installation's owner. At a
+   terminal it asks for your password, twice and hidden; a password you choose is kept
+   nowhere. Enter, or no terminal, gives a generated one, kept in `developer.json` in the
+   folder. It prints who signs in to the console.
+3. The first time, makes the installation's key for your workspace, kept in
+   `app-key.json`; later starts reuse it without your password. It publishes events and
+   changes the workspace's queues, including where they deliver, and can listen to them.
+   It does not fetch stored events from the API; commands that do, need `queuey login`.
+   A key the API refuses, or whose workspace is gone, is replaced, and `start` says so. A
+   key someone narrowed in the console is kept as it is.
+4. With that key, sends one event in through the ingress and checks that a receiver on
+   this machine gets it (`--no-test` skips it).
+5. Ends with three lines: `CLI:` (how to use the CLI), `App:` (how an app gets the
+   installation's key) and `MCP:` (the address to add to an AI client; MCP is how AI
+   clients connect to Queuey). The MCP line has no key when the installation's sign-in
+   service is on, and sends `X-Api-Key` otherwise. The key is never printed unless you
+   ask with `--show-secret`.
+
+For the installation in `~/.queuey/server`, `start` writes the CLI profile `local`: the
+addresses, the workspace and the account. When the installation's sign-in service is on,
+the profile has no key: run `queuey login --profile local` once, approve it in the
+browser, and `queuey --profile local …` works as you. A key already in the profile stays,
+since a key wins over a login, and `start` says how to remove it. Without the sign-in
+service the profile has the installation's key, and `queuey --profile local …` works at
+once; a key you put there yourself is left alone. A `local` that names another host is
+left alone too.
+
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often
 `172.17.0.1`), so a receiver must listen on that address or on all interfaces, not on

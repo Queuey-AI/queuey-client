@@ -35,11 +35,12 @@ internal sealed record DeveloperRecord(
 
 /// <summary>
 /// The first person of an installation <c>queuey server init</c> made. On the first start it creates them in the bundled
-/// Keycloak with a password they choose at a terminal, or a generated one, gives them the installation's owner role with <c>bootstrap-admin</c>, and adds a
-/// Keycloak client for this CLI that takes a password, so <c>start</c> can sign in as them and run the test delivery.
+/// Keycloak with a password they choose at a terminal, or a generated one, gives them the installation's owner role with
+/// <c>bootstrap-admin</c>, and adds a Keycloak client for this CLI that takes a password, so <c>start</c> can sign in as
+/// them to make the installation's key.
 /// </summary>
-// Valgt av Kenneth 2026-11-12 (selfhost 4.8): testleveringen trenger et token, og på en ny installasjon finnes ingen person.
-// Klienten med passord-grant opprettes bare her, i en installasjon for én maskin; realmen pakken leverer, har den ikke.
+// Valgt 2026-11-12: installasjonens nøkkel lages som utvikleren, og på en ny installasjon finnes ingen person. Klienten med
+// passord-grant opprettes bare her, i en installasjon for én maskin; realmen pakken leverer, har den ikke.
 internal static class LocalDeveloper
 {
     public const string DefaultEmail = "developer@queuey.localhost";

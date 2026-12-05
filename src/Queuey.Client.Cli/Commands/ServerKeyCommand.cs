@@ -11,7 +11,7 @@ namespace Queuey.Client.Cli;
 /// workspace, to the person, by the same rule as <c>queuey keys mint</c>: <c>--write &lt;file&gt;</c> puts it where an app
 /// reads it, <c>--show-secret</c> prints it, and without either no secret is printed.
 /// </summary>
-// Spor A (selfhost første start, 2026-12-05): nøkkelen lå i app-key.json, og bare biblioteket ga den videre. CLI-en viser den nå
+// 2026-12-05: nøkkelen lå i app-key.json, og bare biblioteket ga den videre. CLI-en viser den nå
 // etter husregelen for hemmeligheter, så en person kan gi den til en app eller en MCP-klient uten å åpne fila.
 internal static class ServerKeyCommand
 {
@@ -29,7 +29,7 @@ internal static class ServerKeyCommand
 
         if (AppKeyRecord.Read(folder) is not { } key)
             return CliErrors.Configuration(map, "no_key", $"The installation in {folder.Path} has no key yet.",
-                "`queuey server start` makes it.");
+                "`queuey server start` makes it, unless the installation is frozen; `queuey server status` says whether it is.");
 
         LocalPorts ports = folder.Ports;
         var values = new (string Name, string Value)[]
@@ -90,8 +90,7 @@ internal static class ServerKeyCommand
             return ExitCodes.Success;
         }
 
-        Console.WriteLine($"The installation's key is in {file}; it is not shown. It may publish to workspace {key.Tenant} and " +
-                          "administer its queues, but not read events.");
+        Console.WriteLine($"The installation's key, for workspace {key.Tenant}, is in {file}; it is not shown. {AppKey.WhatItMay}");
         Console.WriteLine("  To put it where an app reads it, without showing it: queuey server key --write .env");
         Console.WriteLine("  --write takes .env (or another file git ignores) or user-secrets (the .NET project's user secrets).");
         Console.WriteLine("  --show-secret prints it here instead.");
@@ -107,9 +106,10 @@ internal static class ServerKeyCommand
                 null, status: null, ExitCodes.RuntimeError, "Error");
 
         string? tightenedFrom;
+        IReadOnlyDictionary<string, string?> previous;
         try
         {
-            (_, tightenedFrom) = target.Write(values);
+            (previous, tightenedFrom) = target.Write(values);
         }
         catch (CliFileException ex)
         {
@@ -118,6 +118,10 @@ internal static class ServerKeyCommand
         }
 
         string[] names = values.Select(v => v.Name).ToArray();
+        // Som keys mint: en annen API-nøkkel som sto der, virker til den trekkes tilbake. Den vises maskert.
+        string? replacedApiKey = previous.TryGetValue(QueueyEnvironmentVariables.ApiKey, out string? old) && old is not null && old != key.ApiKey
+            ? CliHost.MaskKey(old)
+            : null;
         if (json)
         {
             Console.WriteLine(JsonSerializer.Serialize(new
@@ -130,15 +134,20 @@ internal static class ServerKeyCommand
                 variables = names,
                 mode = target.Kind == "file" ? "0600" : null,
                 tightenedFrom,
+                replacedApiKey,
             }, CliHost.JsonOut));
-            return ExitCodes.Success;
         }
-
-        Console.WriteLine($"Wrote {string.Join(", ", names)} to {target.Shown}. The key is not shown.");
-        Console.WriteLine(target.Kind != "file"
-            ? "The app reads them from its configuration, with QueueyOptions.UseSettings(key => configuration[key])."
-            : "The SDK reads them from the environment, not from a file: load the file into the app's environment, or write to " +
-              "user-secrets instead.");
+        else
+        {
+            Console.WriteLine($"Wrote {string.Join(", ", names)} to {target.Shown}. The key is not shown.");
+            Console.WriteLine(target.Kind != "file"
+                ? "The app reads them from its configuration, with QueueyOptions.UseSettings(key => configuration[key])."
+                : "The SDK reads them from the environment, not from a file: load the file into the app's environment, or write to " +
+                  "user-secrets instead.");
+        }
+        if (replacedApiKey is not null)
+            Console.Error.WriteLine($"Note: {target.Shown} held another QUEUEY_API_KEY ({TerminalText.Line(replacedApiKey)}) before. It may still " +
+                                    "work, and it may reach the whole license, not one workspace: revoke it in the Queuey console if nothing needs it.");
         if (tightenedFrom is not null)
             Console.Error.WriteLine($"Note: {target.Shown} had mode {tightenedFrom}; it is 0600 now, readable and writable only by you.");
         return ExitCodes.Success;

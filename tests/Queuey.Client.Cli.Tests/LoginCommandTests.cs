@@ -607,7 +607,7 @@ public sealed class LoginCommandTests : IDisposable
     }
 
 
-    // Spor A, oppfølging 2 (2026-12-05): `queuey server start` skriver profilen local uten nøkkel og sier
+    // 2026-12-05: `queuey server start` skriver profilen local uten nøkkel og sier
     // `queuey login --profile local`, uten --api-base. Login finner verten i profilen og beholder arbeidsområdet.
     [Fact]
     public async Task Login_with_the_profile_a_local_installation_wrote_finds_its_host_there_and_keeps_its_workspace()

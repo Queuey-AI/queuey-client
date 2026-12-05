@@ -180,12 +180,37 @@ public sealed class QueueyServerTests : IDisposable
         _queuey.Minted = "qak_second.secret";
         _queuey.Calls.Clear();
 
-        QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(Options());
+        var lines = new List<string>();
+        var options = Options();
+        options.Log = lines.Add;
+        QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(options);
 
         Assert.Equal("qak_second.secret", again.ApiKey);
+        Assert.Contains("The API refused the installation's key, so a new one was made. If the old key is still listed in the console " +
+                        "(http://127.0.0.1:3000), revoke it there.", lines);
         Assert.Contains("POST /realms/queuey/protocol/openid-connect/token", _queuey.Calls);
         Assert.Contains("POST /licenses/lic_own/apikeys/starter", _queuey.Calls);
         Assert.Contains("qak_second.secret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+    }
+
+    // Security-review 2026-12-05: 403 betyr at nøkkelen er kjent og innskrenket i konsollet. En ny, bred nøkkel ville gått
+    // rundt det valget, så den beholdes, og kallet sier hva personen gjør.
+    [Fact]
+    public async Task A_key_someone_narrowed_is_kept_and_the_call_says_what_to_do()
+    {
+        await QueueyServer.EnsureRunningAsync(Options());
+        string file = Path.Combine(_dir, "app-key.json");
+        string before = File.ReadAllText(file);
+        _queuey.NarrowsKey = true;
+        _queuey.Calls.Clear();
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.Contains("may no longer read the queues of workspace ten_local (the API answered 403), so it is kept as it is", refused.Message);
+        Assert.Contains("Give the key its rights back in the console (http://127.0.0.1:3000)", refused.SuggestedAction);
+        Assert.Contains($"or delete {file} for a new key at the next start", refused.SuggestedAction);
+        Assert.Equal(before, File.ReadAllText(file));
+        Assert.DoesNotContain(_queuey.Calls, c => c.Contains("apikeys", StringComparison.Ordinal) || c.Contains("openid-connect", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -296,6 +321,9 @@ public sealed class QueueyServerTests : IDisposable
         /// <summary>Whether a call with <c>X-Api-Key</c> is refused (401), as for a revoked key.</summary>
         public bool RejectsKey { get; set; }
 
+        /// <summary>Whether a call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed in the console.</summary>
+        public bool NarrowsKey { get; set; }
+
         /// <summary>The passwords Keycloak's password policy refuses.</summary>
         public HashSet<string> RefusedPasswords { get; } = new(StringComparer.Ordinal);
 
@@ -323,7 +351,9 @@ public sealed class QueueyServerTests : IDisposable
                     throw new InvalidOperationException($"{key} sent the key with a token or a license header");
                 if (RejectsKey)
                     return Json("""{"error":{"code":"api_key_invalid","message":"The key is not valid."}}""", HttpStatusCode.Unauthorized);
-                // Som backend: en nøkkel for ett arbeidsområde får 403 på det som spør om hele lisensen (ResourceGrant.AppliesTo).
+                if (NarrowsKey)
+                    return Json("""{"error":{"code":"forbidden","message":"Forbidden."}}""", HttpStatusCode.Forbidden);
+                // Som API-et: en nøkkel for ett arbeidsområde får 403 på ruter som spør om hele lisensen.
                 if (key == "GET /tenants")
                     return Json("""{"error":{"code":"forbidden","message":"Forbidden."}}""", HttpStatusCode.Forbidden);
                 if (key.StartsWith("GET /tenants/", StringComparison.Ordinal) && key.EndsWith("/queues", StringComparison.Ordinal))

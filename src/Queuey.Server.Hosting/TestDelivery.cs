@@ -26,11 +26,11 @@ internal sealed record TestDeliveryResult(string EventId, string Workspace, stri
 /// <summary>
 /// The test delivery <c>queuey server start</c> ends with: one event in through the installation's ingress, the way a
 /// producer sends it, and out to a receiver this CLI runs on this machine, the way a developer's own receiver gets it.
-/// It uses the installation's key (<see cref="AppKey"/>), a starter key for the workspace that may administer its queues,
-/// and makes the queue <c>server-test</c> the first time. The queue delivers only during the test: it is set to deliver
+/// It uses the installation's key (<see cref="AppKey"/>), which may change the workspace's queues, and makes the queue
+/// <c>server-test</c> the first time. The queue delivers only during the test: it is set to deliver
 /// before its address is set, and to log only once the receiver has the event, because the receiver stops with the test.
-/// That the receiver got the event, with the test's nonce, is the proof: the key may not read events, so the test does not
-/// ask Queuey for the event's status. A test that fails leaves the queue delivering, as it was when it failed. A frozen
+/// That the receiver got the event, with the test's nonce, is the proof: the key may not fetch stored events from the API,
+/// so the test does not ask Queuey for the event's status. A test that fails leaves the queue delivering, as it was when it failed. A frozen
 /// installation refuses the changes the test starts with (<see cref="FrozenCode"/>), so nothing is sent; the caller says
 /// the test was skipped.
 /// </summary>
@@ -89,9 +89,10 @@ internal static class TestDelivery
     }
 
     /// <summary>Runs the test in the workspace of <paramref name="key"/>, with that key.</summary>
-    // Bare kall nøkkelen har lov til (ProducerAdmin for arbeidsområdet): køene listes og lages med arbeidsområdet i ruten eller
-    // kroppen, aldri GET /tenants eller POST /queues, som krever hele lisensen. GET /events/{q}/{id} krever event.read, som
-    // nøkkelen ikke har (avgjort 2026-12-05: backend endres ikke), så statusen leses ikke; mottakeren er beviset.
+    // Bare kall nøkkelen har lov til: køene listes og lages med arbeidsområdet i ruten eller kroppen, aldri GET /tenants
+    // eller POST /queues, der API-et svarer 403 til en nøkkel for ett arbeidsområde fordi de spør om hele lisensen.
+    // GET /events/{q}/{id} krever retten til å lese eventer, som nøkkelen ikke har. Avgjort 2026-12-05 å ikke gi den den
+    // retten: statusen trengs bare til ett ord i rapportlinjen, og mottakeren som fikk noncen, beviser leveringen bedre.
     public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, AppKeyRecord key, HttpClient http, CancellationToken ct)
     {
         LocalPorts ports = folder.Ports;

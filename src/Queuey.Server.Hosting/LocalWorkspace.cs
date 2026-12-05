@@ -12,7 +12,7 @@ namespace Queuey.Server.Hosting;
 
 /// <summary>
 /// The API of a local installation, as the developer (a token from Keycloak, with the account's license header once it is
-/// known) or with the app's key (the key alone: it names its own license).
+/// known) or with the installation's key (the key alone: it names its own license).
 /// </summary>
 internal sealed class LocalApi
 {
@@ -32,9 +32,9 @@ internal sealed class LocalApi
         _apiKey = apiKey;
     }
 
-    /// <summary>The API with the app's key, in <c>X-Api-Key</c>, and nothing else.</summary>
-    // Ingen X-License-PublicId: en nøkkel uten headeren får sin egen lisens (SelectedLicenseMiddleware i backend), og et token
-    // sendes aldri sammen med den, siden API-et da hopper over nøkkelen.
+    /// <summary>The API with the installation's key, in <c>X-Api-Key</c>, and nothing else.</summary>
+    // Ingen X-License-PublicId: API-et gir en nøkkel uten headeren nøkkelens egen lisens (på serveren, ikke i dette repoet).
+    // Et token sendes aldri sammen med den, siden API-et da hopper over nøkkelen.
     public static LocalApi WithKey(HttpClient http, string baseUrl, AppKeyRecord key) => new(http, baseUrl, null, key.ApiKey);
 
     /// <summary>The account the developer's token acts for, sent as <c>X-License-PublicId</c>. Never set with a key.</summary>
@@ -85,8 +85,9 @@ internal sealed class LocalApi
 }
 
 /// <summary>
-/// The developer's account and workspace in a local installation, made the first time something needs them: the key
-/// <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and <c>queuey server start</c> keeps for the CLI.
+/// The developer's account and workspace in a local installation, made the first time something needs them: the
+/// installation's key, which <see cref="QueueyServer.EnsureRunningAsync"/> gives an app and <c>queuey server start</c> keeps
+/// for the CLI.
 /// </summary>
 internal static class LocalWorkspace
 {
@@ -103,7 +104,7 @@ internal static class LocalWorkspace
         return (api, await WorkspaceAsync(api, preferred, ct));
     }
 
-    // Kontoen: den første personen har ingen før testleveringen eller konsollet lager den. bootstrap-admin gir plattformens
+    // Kontoen: den første personen har ingen før installasjonens nøkkel eller konsollet lager den. bootstrap-admin gir plattformens
     // lisens med Viewer (accessSource «platform»), som bare leser; den teller ikke.
     private static async Task<string> AccountAsync(LocalApi api, DeveloperRecord developer, CancellationToken ct)
     {
