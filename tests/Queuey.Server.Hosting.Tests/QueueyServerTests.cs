@@ -74,6 +74,9 @@ public sealed class QueueyServerTests : IDisposable
 
         Assert.Equal("qak_minted.secret", again.ApiKey);
         Assert.DoesNotContain(_queuey.Calls, c => c.Contains("apikeys", StringComparison.Ordinal));
+        // Nøkkelen prøves med seg selv, uten innlogging: et valgt passord står ikke på disk.
+        Assert.DoesNotContain(_queuey.Calls, c => c.EndsWith("/openid-connect/token", StringComparison.Ordinal));
+        Assert.Equal("qak_minted.secret", Assert.Single(_queuey.KeysSent));
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("create", StringComparison.Ordinal) || c.Contains("bootstrap-admin", StringComparison.Ordinal));
         Assert.Contains("compose up -d", _docker.Calls);
     }
@@ -167,6 +170,79 @@ public sealed class QueueyServerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_key_that_is_refused_later_is_replaced_by_signing_in_with_the_kept_password()
+    {
+        await QueueyServer.EnsureRunningAsync(Options());
+        _queuey.RejectsKey = true;
+        _queuey.Minted = "qak_second.secret";
+        _queuey.Calls.Clear();
+
+        QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(Options());
+
+        Assert.Equal("qak_second.secret", again.ApiKey);
+        Assert.Contains("POST /realms/queuey/protocol/openid-connect/token", _queuey.Calls);
+        Assert.Contains("POST /licenses/lic_own/apikeys/starter", _queuey.Calls);
+        Assert.Contains("qak_second.secret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+    }
+
+    [Fact]
+    public async Task A_refused_key_with_a_chosen_password_fails_and_says_what_to_do_without_asking()
+    {
+        await QueueyServer.EnsureRunningAsync(Options());
+        // Som etter en første start i en terminal der personen valgte passordet: fila har ikke passordet.
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"kc-1"}""");
+        _queuey.RejectsKey = true;
+        _queuey.Calls.Clear();
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.Contains("no longer works", refused.Message);
+        Assert.Contains("is not kept", refused.Message);
+        Assert.Contains("queuey login --api-base http://127.0.0.1:18080", refused.SuggestedAction);
+        Assert.Contains("make a key in the console", refused.SuggestedAction);
+        Assert.DoesNotContain(_queuey.Calls, c => c.Contains("apikeys", StringComparison.Ordinal) || c.Contains("queuey/protocol", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_chosen_password_is_never_written_and_a_refused_one_is_asked_for_again_with_keycloaks_reason()
+    {
+        var folder = new ServerFolder(_dir);
+        Directory.CreateDirectory(_dir);
+        folder.WriteState(new ServerState("1.0.0", new LocalPorts(Api: 18080, Ingress: 18081), Array.Empty<string>(), "me@example.test"));
+        _queuey.RefusedPasswords.Add("short");
+        var reasons = new List<string?>();
+        var answers = new Queue<string>(new[] { "short", "Long-enough-1" });
+        using var http = new HttpClient(_queuey, disposeHandler: false);
+
+        DeveloperRecord developer = await LocalDeveloper.EnsureAsync(folder, "me@example.test", http, CancellationToken.None, why =>
+        {
+            reasons.Add(why);
+            return answers.Dequeue();
+        });
+
+        Assert.Equal(new[] { null, "Keycloak refused the password: Password policy not met" }, reasons);
+        Assert.Equal("Long-enough-1", developer.Password);
+        Assert.True(developer.PasswordChosen);
+        string file = File.ReadAllText(Path.Combine(_dir, "developer.json"));
+        Assert.DoesNotContain("Long-enough-1", file);
+        Assert.DoesNotContain("password", file);
+        DeveloperRecord read = LocalDeveloper.Read(folder)!;
+        Assert.Null(read.Password);
+        Assert.True(read.PasswordChosen);
+    }
+
+    [Fact]
+    public async Task A_generated_password_is_kept_and_the_record_says_it_was_not_chosen()
+    {
+        await QueueyServer.EnsureRunningAsync(Options());
+
+        DeveloperRecord read = LocalDeveloper.Read(new ServerFolder(_dir))!;
+
+        Assert.Equal(32, read.Password!.Length);
+        Assert.False(read.PasswordChosen);
+    }
+
+    [Fact]
     public void Neither_the_key_nor_the_password_is_in_what_the_records_print()
     {
         Assert.DoesNotContain("qak_secret", new AppKeyRecord("qak_secret.s", "ten_1", "lic_1").ToString());
@@ -196,6 +272,18 @@ public sealed class QueueyServerTests : IDisposable
         public string Tenants { get; set; } = """[{"publicId":"ten_local","displayName":"Local","queues":[]}]""";
         public TimeSpan Delay { get; set; }
 
+        /// <summary>The key the next mint answers with.</summary>
+        public string Minted { get; set; } = "qak_minted.secret";
+
+        /// <summary>Whether a call with <c>X-Api-Key</c> is refused (401), as for a revoked key.</summary>
+        public bool RejectsKey { get; set; }
+
+        /// <summary>The passwords Keycloak's password policy refuses.</summary>
+        public HashSet<string> RefusedPasswords { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The <c>X-Api-Key</c> each call that had one sent.</summary>
+        public List<string> KeysSent { get; } = new();
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
@@ -209,6 +297,16 @@ public sealed class QueueyServerTests : IDisposable
             HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK)
                 => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
+            if (request.Headers.TryGetValues("X-Api-Key", out var sent))
+            {
+                lock (KeysSent) KeysSent.Add(sent.Single());
+                if (RejectsKey)
+                    return Json("""{"error":{"code":"api_key_invalid","message":"The key is not valid."}}""", HttpStatusCode.Unauthorized);
+            }
+            if (key == "POST /admin/realms/queuey/users"
+                && RefusedPasswords.Any(p => request.Content!.ReadAsStringAsync().Result.Contains($"\"value\":\"{p}\"", StringComparison.Ordinal)))
+                return Json("""{"errorMessage":"Password policy not met"}""", HttpStatusCode.BadRequest);
+
             if (key.EndsWith("/openid-connect/token", StringComparison.Ordinal)) return (Json("""{"access_token":"t"}"""));
             if (key == "POST /admin/realms/queuey/users")
             {
@@ -219,7 +317,7 @@ public sealed class QueueyServerTests : IDisposable
             if (key == "POST /admin/realms/queuey/clients") return new HttpResponseMessage(HttpStatusCode.Created);
             if (key == "GET /auth/me") return (Json("""{"licenses":[{"licensePublicId":"lic_own","role":"Owner","accessSource":"direct"}]}"""));
             if (key == "GET /tenants") return Json(Tenants);
-            if (key == "POST /licenses/lic_own/apikeys/starter") return (Json("""{"apiKey":"qak_minted.secret"}"""));
+            if (key == "POST /licenses/lic_own/apikeys/starter") return Json($$"""{"apiKey":"{{Minted}}"}""");
             throw new InvalidOperationException($"Unexpected {key}");
         }
     }

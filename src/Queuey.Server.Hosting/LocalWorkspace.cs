@@ -10,22 +10,47 @@ using Queuey.Client;
 
 namespace Queuey.Server.Hosting;
 
-/// <summary>The API of a local installation, as the developer, with the account's license header once it is known.</summary>
-internal sealed class LocalApi(HttpClient http, string baseUrl, string token)
+/// <summary>
+/// The API of a local installation, as the developer (a token from Keycloak) or with the app's key, with the account's
+/// license header once it is known.
+/// </summary>
+internal sealed class LocalApi
 {
+    private readonly HttpClient _http;
+    private readonly string _baseUrl;
+    private readonly string? _token;
+    private readonly string? _apiKey;
+
+    /// <summary>The API as the developer, with their access token.</summary>
+    public LocalApi(HttpClient http, string baseUrl, string token) : this(http, baseUrl, token, null) { }
+
+    private LocalApi(HttpClient http, string baseUrl, string? token, string? apiKey)
+    {
+        _http = http;
+        _baseUrl = baseUrl;
+        _token = token;
+        _apiKey = apiKey;
+    }
+
+    /// <summary>The API with the app's key, in <c>X-Api-Key</c>, and its account.</summary>
+    public static LocalApi WithKey(HttpClient http, string baseUrl, AppKeyRecord key) => new(http, baseUrl, null, key.ApiKey) { License = key.License };
+
     public string? License { get; set; }
 
     public async Task<JsonDocument> GetJsonAsync(string path, CancellationToken ct) => await SendAsync(HttpMethod.Get, path, null, ct);
 
     public async Task<JsonDocument> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(method, baseUrl + path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var request = new HttpRequestMessage(method, _baseUrl + path);
+        if (_apiKey is not null)
+            request.Headers.Add("X-Api-Key", _apiKey);
+        else
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
         if (License is not null)
             request.Headers.Add("X-License-PublicId", License);
         if (body is not null)
             request.Content = Json(body);
-        using var response = await http.SendAsync(request, ct);
+        using var response = await _http.SendAsync(request, ct);
         string text = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
             throw new QueueyException($"{method} {path} answered {(int)response.StatusCode}: {LocalDeveloper.Short(text)}",

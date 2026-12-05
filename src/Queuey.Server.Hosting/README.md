@@ -19,8 +19,12 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
   until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the
   folder), your account and workspace, and a key for that workspace that may publish and administer its queues and
   streams.
-- **Later calls** start it if it is stopped and return the same addresses and key. They never change the version: upgrading
+- **Later calls** start it if it is stopped and return the same addresses and key, checked against the API with the key
+  itself. A key that no longer works is replaced, by signing in as you. They never change the version: upgrading
   is `queuey server upgrade --version <v>`, which takes a backup first.
+- **A password you chose** at the first `queuey server start` in a terminal is not in `developer.json`. The key works
+  without it; should the key need replacing, the call fails and says what to do (`queuey server start` in a terminal
+  asks for the password).
 - Everything listens on 127.0.0.1. An app in a container gets the addresses as `host.docker.internal` with
   `ToEnvironment(fromContainer: true)`. Docker Desktop forwards that; a Linux host does not yet.
 

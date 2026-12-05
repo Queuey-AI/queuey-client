@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -81,7 +82,10 @@ public sealed class QueueyServerConnection
     /// <summary>The ingress, from this machine.</summary>
     public Uri IngressBase { get; }
 
-    /// <summary>Who signs in to the console. The password is in <c>developer.json</c> in the folder.</summary>
+    /// <summary>
+    /// Who signs in to the console. The password is in <c>developer.json</c> in the folder, unless the person chose it at
+    /// the first <c>queuey server start</c>.
+    /// </summary>
     public string DeveloperEmail { get; }
 
     /// <summary>The developer's workspace (<c>ten_…</c>).</summary>
@@ -196,21 +200,32 @@ internal sealed record AppKeyRecord(string ApiKey, string Tenant, string License
 }
 
 /// <summary>
-/// The key <see cref="QueueyServer.EnsureRunningAsync"/> gives an app: a starter key for the developer's workspace, which may
-/// publish there and administer its queues and streams, made once and reused.
+/// The key <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and <c>queuey server start</c> keeps for the CLI: a
+/// starter key for the developer's workspace, which may publish there and administer its queues and streams, made once and
+/// reused while it works. A key that is refused, or whose workspace is gone, is replaced: making one signs in as the
+/// developer.
 /// </summary>
 internal static class AppKey
 {
-    public static async Task<AppKeyRecord> EnsureAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, CancellationToken ct)
+    /// <summary>
+    /// The kept key while it works, else a new one. <paramref name="askPassword"/> asks the person for the password they
+    /// chose, when a new key is needed and the password is not at hand: it gets why the previous one did not sign in (null
+    /// the first time), and returns null to give up. It is null where nobody can answer, as in an AppHost or a test run; the
+    /// call then fails and says what to do.
+    /// </summary>
+    public static async Task<AppKeyRecord> EnsureAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, CancellationToken ct,
+        Func<string?, string?>? askPassword = null)
     {
         AppKeyRecord? kept = AppKeyRecord.Read(folder);
-        (LocalApi api, string tenant) = await LocalWorkspace.OpenAsync(folder.Ports, developer, http, kept?.Tenant, ct);
-        string path = folder.File(ServerFolder.AppKeyFile);
-        if (kept is not null && kept.Tenant == tenant && kept.License == api.License)
+        // Nøkkelen prøves med seg selv, så en senere start ikke trenger passordet (et valgt passord er ikke lagret).
+        if (kept is not null && await WorksAsync(folder.Ports, kept, http, ct))
             return kept;
 
+        (LocalApi api, string tenant) = await SignInAsync(folder, developer, http, kept, askPassword, ct);
+        string path = folder.File(ServerFolder.AppKeyFile);
+
         // Startnøkkelen for arbeidsområdet (POST /licenses/{lic}/apikeys/starter): ProducerAdmin for det, og aldri mer enn
-        // utvikleren selv har.
+        // utvikleren selv har. Endepunktet er [LockedWhenFrozen]: en fryst installasjon svarer installation_frozen.
         using JsonDocument minted = await api.SendAsync(HttpMethod.Post, $"/licenses/{api.License}/apikeys/starter",
             new { name = "queuey-server-hosting", tenantPublicId = tenant }, ct);
         string? apiKey = minted.RootElement.TryGetProperty("apiKey", out JsonElement value) ? value.GetString() : null;
@@ -221,6 +236,62 @@ internal static class AppKey
         ServerFolder.WritePrivate(path, JsonSerializer.Serialize(key, Text.Json) + "\n");
         return key;
     }
+
+    /// <summary>
+    /// Whether <paramref name="key"/> still works: the API lists the workspaces it may see (<c>GET /tenants</c>, which needs
+    /// <c>tenant.read</c>, part of the starter key's profile), and its own is among them. A refused key (401, 403) does not.
+    /// Anything else, such as an API that does not answer, throws.
+    /// </summary>
+    internal static async Task<bool> WorksAsync(LocalPorts ports, AppKeyRecord key, HttpClient http, CancellationToken ct)
+    {
+        try
+        {
+            using JsonDocument tenants = await LocalApi.WithKey(http, ports.ApiUrl, key).GetJsonAsync("/tenants", ct);
+            return tenants.RootElement.ValueKind == JsonValueKind.Array
+                   && tenants.RootElement.EnumerateArray().Any(t => LocalWorkspace.Str(t, "publicId") == key.Tenant);
+        }
+        catch (QueueyException ex) when (ex.StatusCode is 401 or 403)
+        {
+            return false;
+        }
+    }
+
+    // Innlogging som utvikleren. Et valgt passord står ikke i developer.json: det spørres om, tre forsøk, eller så feiler kallet
+    // med hva personen gjør. Det som skrives inn, holdes bare i minnet.
+    private static async Task<(LocalApi Api, string Tenant)> SignInAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http,
+        AppKeyRecord? kept, Func<string?, string?>? askPassword, CancellationToken ct)
+    {
+        string? why = null;
+        for (int attempt = 1; ; attempt++)
+        {
+            DeveloperRecord who = developer;
+            if (string.IsNullOrEmpty(developer.Password))
+            {
+                string? typed = askPassword?.Invoke(why);
+                if (string.IsNullOrEmpty(typed))
+                    throw PasswordNeeded(folder, developer, kept);
+                who = developer with { Password = typed };
+            }
+            try
+            {
+                return await LocalWorkspace.OpenAsync(folder.Ports, who, http, kept?.Tenant, ct);
+            }
+            catch (QueueyException ex) when (ex.ErrorCode == LocalDeveloper.SignInRefusedCode && !ReferenceEquals(who, developer) && attempt < 3)
+            {
+                why = $"Keycloak did not sign {developer.Email} in with that password.";
+            }
+        }
+    }
+
+    private static QueueyConfigurationException PasswordNeeded(ServerFolder folder, DeveloperRecord developer, AppKeyRecord? kept)
+        => new((kept is null
+                   ? $"The installation in {folder.Path} has no key yet"
+                   : $"The key in {folder.File(ServerFolder.AppKeyFile)} no longer works") +
+               $", and a new one is made by signing in as {developer.Email}, whose password is the one they chose and is not kept.")
+        {
+            SuggestedAction = "Run `queuey server start` at a terminal, which asks for the password. Or sign the CLI in as yourself " +
+                              $"with `queuey login --api-base {folder.Ports.ApiUrl}`, or make a key in the console ({folder.Ports.ConsoleUrl}).",
+        };
 }
 
 /// <summary>
