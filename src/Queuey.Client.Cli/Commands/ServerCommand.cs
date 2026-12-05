@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +25,7 @@ namespace Queuey.Client.Cli;
 /// queuey server logs     [service …] [--dir] [--follow] [--tail n] [--since t]
 /// queuey server stop     [--dir] [--delete-data [--yes]]
 /// queuey server upgrade  --version &lt;v&gt; [--dir] [--no-test]
+/// queuey server key      [--dir] [--write &lt;file&gt; | --show-secret] [--json]
 /// queuey server license install &lt;file&gt; [--dir] [--json]
 /// </code>
 /// </summary>
@@ -47,6 +49,7 @@ internal static class ServerCommand
                 ["force"] = "Deleting the data is --delete-data, which asks first.",
             }),
         ["upgrade"] = new("server upgrade", flags: new[] { "no-test" }, values: new[] { "dir", "version" }),
+        ["key"] = ServerKeyCommand.Options,
         ["license"] = ServerLicenseCommand.Options,
     };
 
@@ -55,6 +58,18 @@ internal static class ServerCommand
 
     /// <summary>Reads the person's answer. A seam, so a test can answer.</summary>
     internal static Func<string?> ReadLine { get; set; } = Console.ReadLine;
+
+    /// <summary>Reads a password without showing it. A seam, so a test can answer.</summary>
+    internal static Func<CancellationToken, string?> ReadSecret { get; set; } = ReadHidden;
+
+    /// <summary>
+    /// The installation folder when neither <c>--dir</c> nor <c>QUEUEY_SERVER_DIR</c> names one, <c>~/.queuey/server</c>: the
+    /// one installation that gets the CLI profile <c>local</c>. A seam: the tests use their own folder.
+    /// </summary>
+    internal static Func<string> DefaultFolder { get; set; } = () => ServerFolder.Resolve(null, _ => null).Path;
+
+    /// <summary>The CLI profile <c>queuey server start</c> writes for the installation in <see cref="DefaultFolder"/>.</summary>
+    internal const string LocalProfile = "local";
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -95,6 +110,7 @@ internal static class ServerCommand
                 "logs" => await LogsAsync(folder, map, cancel.Token),
                 "stop" => await StopAsync(folder, map, cancel.Token),
                 "upgrade" => await UpgradeAsync(folder, map, cancel.Token),
+                "key" => ServerKeyCommand.Run(folder, map),
                 "license" => await ServerLicenseCommand.InstallAsync(folder, license!, map.Has("json"), cancel.Token),
                 _ => ExitCodes.Usage,
             };
@@ -117,8 +133,8 @@ internal static class ServerCommand
         // upgrade krever alltid versjonen.
         string version = map.Has("version") ? RequireVersion(map) : ServerFolder.DefaultVersion;
         LocalPorts ports = ReadPorts(map);
-        string email = (map.Get("email") ?? LocalDeveloper.DefaultEmail).Trim();
-        if (email.Count(c => c == '@') != 1 || email.StartsWith('@') || email.EndsWith('@'))
+        string? email = map.Get("email")?.Trim();
+        if (email is not null && !IsEmail(email))
             return CliErrors.Usage(map, "invalid_value", $"--email takes an email address; got '{CliErrors.Shown(email)}'.");
 
         if (folder.HasPackage)
@@ -128,6 +144,9 @@ internal static class ServerCommand
         if (!folder.IsMissingOrEmpty)
             return CliErrors.Usage(map, "folder_not_empty", $"{folder.Path} is not empty, and init writes only into a new or empty folder.",
                 "Choose another --dir, such as a new folder for the installation.");
+
+        // Uten --email spør init i en terminal; uten en terminal (CI, et skript) gjelder standarden, som før.
+        email ??= IsTerminal() ? AskEmail() : LocalDeveloper.DefaultEmail;
 
         await Installation.InitAsync(folder, version, ports, email, Console.Error.WriteLine, ct);
 
@@ -139,6 +158,22 @@ internal static class ServerCommand
         Console.WriteLine();
         Console.WriteLine("Next: queuey server start");
         return ExitCodes.Success;
+    }
+
+    private static bool IsEmail(string email) => email.Count(c => c == '@') == 1 && !email.StartsWith('@') && !email.EndsWith('@');
+
+    private static string AskEmail()
+    {
+        while (true)
+        {
+            Console.Write($"Your email, to sign in to the console with (Enter for {LocalDeveloper.DefaultEmail}): ");
+            string answer = ReadLine()?.Trim() ?? "";
+            if (answer.Length == 0)
+                return LocalDeveloper.DefaultEmail;
+            if (IsEmail(answer))
+                return answer;
+            Console.WriteLine($"That is not an email address: '{CliErrors.Shown(answer)}'.");
+        }
     }
 
     private static string RequireVersion(ArgMap map)
@@ -197,37 +232,255 @@ internal static class ServerCommand
         }
 
         using HttpClient http = Http();
+        // Spørsmålene stilles bare i en terminal. Uten en (CI, et skript) er alt som før: et generert passord, og en feil der
+        // et valgt passord trengs.
+        bool interactive = IsTerminal();
         bool isNew = LocalDeveloper.Read(folder) is null;
-        DeveloperRecord developer = await LocalDeveloper.EnsureAsync(folder, state.DeveloperEmail, http, ct);
+        DeveloperRecord developer = await LocalDeveloper.EnsureAsync(folder, state.DeveloperEmail, http, ct,
+            interactive ? ChoosePassword(folder, state.DeveloperEmail, ct) : null);
 
+        // Konsollets adresse står rett over; den gjentas ikke.
         Console.WriteLine();
-        Console.WriteLine($"Sign in to the console as {developer.Email}; the password is in {folder.File(ServerFolder.DeveloperFile)}." +
+        Console.WriteLine((developer.PasswordChosen
+                              ? $"Sign in to the console as {developer.Email}, with the password you chose; it is not kept anywhere."
+                              : $"Sign in to the console as {developer.Email}; the password is in {folder.File(ServerFolder.DeveloperFile)}.") +
                           (isNew ? " You are the installation's owner." : ""));
 
-        if (!testDelivery)
-            return ExitCodes.Success;
+        // Installasjonens nøkkel, som CLI-en, profilen local og MCP bruker. Den lages ved første start og gjenbrukes mens den
+        // virker. En nøkkel noen har innskrenket i konsollet, beholdes, og testen hoppes over.
+        AppKeyRecord? previous = AppKeyRecord.Read(folder);
+        AppKeyRecord? key = null;
+        bool narrowed = false;
+        try
+        {
+            (key, narrowed) = await AppKey.KeepOrMakeAsync(folder, developer, http, ct, interactive ? AskPassword(developer.Email, ct) : null,
+                line => Console.Error.WriteLine($"Note: {line}"));
+        }
+        // En fryst installasjon lager ingen ny nøkkel (API-et svarer installation_frozen), og det er ikke en feil ved starten.
+        catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
+        {
+        }
+        // Innloggingstjenesten avgjør profilen: med den logger personen inn i profilen local og får alt de selv kan; uten den
+        // står nøkkelen der, som er det eneste CLI-en kan bruke.
+        bool signIn = await SignInIsOnAsync(http, ports, ct);
+        string profile = LocalProfileLine(folder, key, narrowed, previous?.ApiKey, signIn);
+
+        if (testDelivery)
+            await TestDeliveryAsync(folder, key, narrowed, http, ct);
 
         Console.WriteLine();
+        Console.WriteLine(profile);
+        if (key is not null)
+            Console.WriteLine(narrowed ? NarrowedAppLine : AppLine);
+        foreach (string line in McpLines(ports, signIn, key is not null))
+            Console.WriteLine(line);
+        return ExitCodes.Success;
+    }
+
+    // Testleveringen kjører med nøkkelen, også når passordet er valgt og ikke lagret. Uten nøkkel (en fryst installasjon lager
+    // ingen), eller med en nøkkel noen har innskrenket, hoppes den over.
+    private static async Task TestDeliveryAsync(ServerFolder folder, AppKeyRecord? key, bool narrowed, HttpClient http, CancellationToken ct)
+    {
+        Console.WriteLine();
         Console.Write("Test delivery … ");
+        if (key is null)
+        {
+            Console.WriteLine("skipped: the installation is frozen, so it cannot make the key the test runs with. " +
+                              "What runs keeps running; `queuey server status` says why it is frozen.");
+            return;
+        }
+        if (narrowed)
+        {
+            Console.WriteLine("skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
+                              $"and does not run the test. {AppKey.NarrowedAction(folder)}");
+            return;
+        }
+
         TestDeliveryResult result;
         try
         {
-            result = await TestDelivery.RunAsync(folder, developer, http, AppKeyRecord.Read(folder)?.Tenant, ct);
+            result = await TestDelivery.RunAsync(folder, key, http, ct);
         }
         // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon avviser endringen som setter køen til levering,
         // og start (og upgrade) endte med feil selv om installasjonen kjørte. Frysingen er ikke en feil ved starten.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
         {
-            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set the queue {TestDelivery.QueueName} to deliver. " +
+            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set up the queue {TestDelivery.QueueName} to deliver. " +
                               "What runs keeps running; `queuey server status` says why it is frozen.");
-            return ExitCodes.Success;
+            return;
+        }
+        // Bare en arkivert server-test finnes: den tas ikke tilbake uten personen, og ingressen tar ikke imot til den.
+        catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.ArchivedCode)
+        {
+            Console.WriteLine($"skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
+                              "Restore the queue in the console to run the test again.");
+            return;
         }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
                           (result.StillDelivering is null ? $"(queue {TestDelivery.QueueName}, now set to log only)." : $"(queue {TestDelivery.QueueName})."));
         if (result.StillDelivering is { } why)
             Console.Error.WriteLine($"The queue {TestDelivery.QueueName} is still set to deliver to a receiver that has stopped, so events sent to it are held; " +
                                     $"set it to log only in the console (setting it failed: {why}).");
-        return ExitCodes.Success;
+    }
+
+    // Profilen local: bare for installasjonen i standardmappen, og bare når den ikke peker et annet sted. Med
+    // innloggingstjenesten på skrives den uten nøkkel, så `queuey login --profile local` gir personen alt de selv kan: en
+    // nøkkel i profilen vinner over innloggingen og henter ikke lagrede eventer. Login finner adressen i profilen. En nøkkel
+    // som ikke er installasjonens (nå eller før denne starten), byttes aldri ut. Linjen sier hva som skjedde, og hva personen
+    // gjør. En profil som ikke kan skrives, feiler ikke starten: installasjonen kjører.
+    // 2026-12-05: en nøkkel noen har innskrenket i konsollet, skrives ikke til profilen, og en profil uten nøkkel får ingen
+    // mens personen har en innlogging for installasjonen: nøkkelen ville vunnet over den uten at personen valgte det. Det
+    // gjelder også når innloggingstjenesten ikke svarte nå (et tidsavbrudd, en tjeneste som starter).
+    private static string LocalProfileLine(ServerFolder folder, AppKeyRecord? key, bool narrowed, string? previousKey, bool signIn)
+    {
+        LocalPorts ports = folder.Ports;
+        string here = signIn ? $" `queuey login --api-base {ports.ApiUrl}` signs the CLI in to this one." : "";
+        string defaultFolder = DefaultFolder();
+        if (!string.Equals(folder.Path, defaultFolder, StringComparison.Ordinal))
+            return $"CLI: the profile {LocalProfile} is only written for the installation in {defaultFolder}." +
+                   (signIn ? here : " For this one, give the CLI the QUEUEY_ variables `queuey server key --show-secret` prints.");
+        if (key is null)
+            return $"CLI: the profile {LocalProfile} was not written: the installation is frozen, so it has no key to put in it.{here}";
+        if (narrowed)
+            return $"CLI: the profile {LocalProfile} was not touched: the installation's key may no longer read the workspace's queues." +
+                   (signIn ? here : $" {AppKey.NarrowedAction(folder)}");
+
+        try
+        {
+            bool loggedIn = !signIn && HasLogin(ports.ApiUrl);
+            var (outcome, path, elsewhere) = UserProfiles.WriteInstallation(LocalProfile, CliHost.Env, signIn ? null : key.ApiKey,
+                key.License, key.Tenant, ports.ApiUrl, ports.IngressUrl, previousKey, loggedIn);
+            return outcome switch
+            {
+                UserProfiles.InstallationProfile.PointsElsewhere =>
+                    $"CLI: the profile {LocalProfile} in {path} points to {TerminalText.Line(elsewhere ?? "")}, so it was left as it is. " +
+                    $"Rename that profile, and the next start writes {LocalProfile} for this installation.{here}",
+                UserProfiles.InstallationProfile.KeyWins =>
+                    $"CLI: the profile {LocalProfile} in {path} has an apiKey, which wins over a login. To work as yourself, remove " +
+                    $"\"apiKey\" from it, then run `queuey login --profile {LocalProfile}`.",
+                UserProfiles.InstallationProfile.OtherKey =>
+                    $"CLI: the profile {LocalProfile} in {path} has another API key than the installation's, so it was left as it is. " +
+                    $"To use the installation's key there, remove \"apiKey\" from it, and the next start writes it.",
+                UserProfiles.InstallationProfile.LoggedIn =>
+                    $"CLI: the profile {LocalProfile} in {path} has no API key, and this machine has a login for {ports.ApiUrl}, so the " +
+                    "installation's key was not put in it: a key there would win over the login. To use the key there anyway, add it as " +
+                    "\"apiKey\"; `queuey server key --show-secret` shows it.",
+                _ when signIn =>
+                    $"CLI: run `queuey login --profile {LocalProfile}` and approve it once in the browser. Then `queuey --profile {LocalProfile} …` works as you.",
+                _ => $"CLI: `queuey --profile {LocalProfile} …` works now, with the installation's key (in {path}).",
+            };
+        }
+        catch (Exception ex) when (ex is QueueyConfigurationException or CliFileException)
+        {
+            return $"CLI: the profile {LocalProfile} was not written: {ex.Message}";
+        }
+    }
+
+    // En lagret innlogging for API-verten, slik login lagrer den (LoginStore.HostKey), uansett lisens.
+    private static bool HasLogin(string apiUrl)
+        => LoginStore.Read(LoginStore.PathOf(CliHost.Env)).For(LoginStore.HostKey(new Uri(apiUrl, UriKind.Absolute))).Any();
+
+    // Hva nøkkelen kan, sagt én gang, med den samme setningen som README-ene (AppKey.WhatItMay).
+    private static readonly string AppLine = $"App: `queuey server key --write .env` gives an app the installation's key. {AppKey.WhatItMay}";
+
+    private const string NarrowedAppLine =
+        "App: `queuey server key --write .env` gives an app the installation's key, which someone narrowed in the console.";
+
+    // MCP: med innloggingstjenesten på (/.well-known/oauth-authorization-server svarer) logger klienten inn i nettleseren, og
+    // linjen har ingen nøkkel. Uten den tar /mcp bare en API-nøkkel, i X-Api-Key, og uten nøkkel (fryst) lover linjen ingen.
+    // Nøkkelen selv står aldri i teksten. --show-secret skriver flere linjer enn nøkkelen, så linjen sier ikke at den kan
+    // sendes rett inn i en variabel.
+    internal static IReadOnlyList<string> McpLines(LocalPorts ports, bool signIn, bool hasKey)
+    {
+        string mcp = $"{ports.ApiUrl}/mcp";
+        var lines = new List<string> { $"MCP (how AI clients connect to Queuey): {mcp}" };
+        if (signIn)
+        {
+            lines.Add($"  Add it to an AI client, such as Claude Code: claude mcp add --transport http queuey {mcp}");
+            lines.Add("  The client signs you in in the browser.");
+        }
+        else if (!hasKey)
+        {
+            lines.Add("  It takes the installation's key, and the installation has none yet.");
+        }
+        else
+        {
+            lines.Add($"  Add it to an AI client with the installation's key, such as Claude Code: claude mcp add --transport http queuey {mcp} " +
+                      "--header 'X-Api-Key: ${QUEUEY_API_KEY}'");
+            lines.Add("  QUEUEY_API_KEY must hold the key where the client runs; `queuey server key --show-secret` shows it.");
+        }
+        return lines;
+    }
+
+    private static async Task<bool> SignInIsOnAsync(HttpClient http, LocalPorts ports, CancellationToken ct)
+    {
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            using HttpResponseMessage answer = await http.GetAsync($"{ports.ApiUrl}/.well-known/oauth-authorization-server", wait.Token);
+            return answer.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            return false;
+        }
+    }
+
+    // Passordet personen velger ved første start: to ganger, skjult. Enter gir et generert, som lagres. Det valgte lagres aldri.
+    private static Func<string?, string?> ChoosePassword(ServerFolder folder, string email, CancellationToken ct) => refused =>
+    {
+        if (refused is not null)
+            Console.WriteLine($"{refused.TrimEnd('.')}. Choose another.");
+        while (true)
+        {
+            Console.Write($"Choose a password for {email} to sign in to the console. It is kept nowhere, so remember it. " +
+                          $"Enter for a generated one, kept in developer.json in {folder.Path}: ");
+            string? first = ReadSecret(ct);
+            if (string.IsNullOrEmpty(first))
+                return null;
+            Console.Write("Type it again: ");
+            if (ReadSecret(ct) == first)
+                return first;
+            Console.WriteLine("The two did not match.");
+        }
+    };
+
+    // En ny nøkkel trengs, og passordet personen valgte, står ikke på disk.
+    private static Func<string?, string?> AskPassword(string email, CancellationToken ct) => why =>
+    {
+        Console.WriteLine(why ?? $"The installation needs a new key, which is made by signing in as {email}.");
+        Console.Write("Your password (it is not kept): ");
+        return ReadSecret(ct);
+    };
+
+    // Tastene leses uten ekko. Ctrl+C stopper ikke ReadKey, så det ventes på en tast mens avbruddet sjekkes.
+    private static string? ReadHidden(CancellationToken ct)
+    {
+        var typed = new StringBuilder();
+        while (true)
+        {
+            while (!Console.KeyAvailable)
+            {
+                ct.ThrowIfCancellationRequested();
+                Thread.Sleep(25);
+            }
+            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+            if (key.Key == ConsoleKey.Enter)
+            {
+                Console.WriteLine();
+                return typed.ToString();
+            }
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                if (typed.Length > 0)
+                    typed.Length--;
+            }
+            else if (!char.IsControl(key.KeyChar))
+            {
+                typed.Append(key.KeyChar);
+            }
+        }
     }
 
     private static HttpClient Http()
@@ -262,7 +515,8 @@ internal static class ServerCommand
                 version = folder.Version,
                 state,
                 madeByInit = folder.State is not null,
-                addresses = folder.State is null ? null : new { console = ports.ConsoleUrl, api = ports.ApiUrl, ingress = ports.IngressUrl, signIn = ports.IdpUrl },
+                addresses = folder.State is null ? null : new { console = ports.ConsoleUrl, api = ports.ApiUrl, ingress = ports.IngressUrl, signIn = ports.IdpUrl, mcp = $"{ports.ApiUrl}/mcp" },
+                developer = folder.State is null ? null : LocalDeveloper.Read(folder)?.Email,
                 services = services.Select(s => new { service = s.Service, state = s.State, health = s.Health.Length == 0 ? null : s.Health, exitCode = s.Running ? (int?)null : s.ExitCode }),
                 license = license.Json,
                 licenseUnavailable = license.Unavailable,
@@ -276,7 +530,13 @@ internal static class ServerCommand
             if (state == "stopped")
                 Console.WriteLine("  Nothing runs. Start it with `queuey server start`; the data is kept.");
             else if (folder.State is not null)
-                Console.WriteLine($"  console {ports.ConsoleUrl} · ingress {ports.IngressUrl}");
+            {
+                Console.WriteLine($"  console {ports.ConsoleUrl} · ingress {ports.IngressUrl} · MCP {ports.ApiUrl}/mcp");
+                if (LocalDeveloper.Read(folder) is { } developer)
+                    Console.WriteLine($"  sign in as {developer.Email}, " +
+                                      (developer.PasswordChosen ? "with the password you chose" : $"password in {folder.File(ServerFolder.DeveloperFile)}") +
+                                      (AppKeyRecord.Read(folder) is null ? "" : "; `queuey server key` gives the installation's key"));
+            }
             foreach (string line in LicenseLines(license))
                 Console.WriteLine(line);
         }

@@ -16,11 +16,17 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
 
 - **The first call** copies the Compose package out of Queuey's image for the version you pin
   (`ghcr.io/queuey-ai/server:<version>`, pulled from GitHub's container registry), starts it with Docker Compose and waits
-  until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the
-  folder), your account and workspace, and a key for that workspace that may publish and administer its queues and
-  streams.
-- **Later calls** start it if it is stopped and return the same addresses and key. They never change the version: upgrading
-  is `queuey server upgrade --version <v>`, which takes a backup first.
+  until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the folder, unless
+  you chose it at the first `queuey server start` in a terminal), your account and workspace, and the installation's key
+  for that workspace. It publishes events, changes the workspace's queues, including where they deliver, can listen to
+  them, and manages the workspace's streams, packages and integrations. It cannot list or search stored events; commands
+  that do, need `queuey login`.
+- **Later calls** start it if it is stopped and return the same addresses and key, checked against the API with the key
+  itself, in its own workspace. A key the API refuses, or whose workspace is gone, is replaced by signing in as you, and
+  `Log` says so. A key someone narrowed in the console is kept: the call throws and says what to do. They never change the
+  version: upgrading is `queuey server upgrade --version <v>`, which takes a backup first.
+- **A password you chose** is not in `developer.json`. The key works without it; should the key need replacing, the call
+  fails and says what to do (`queuey server start` in a terminal asks for the password).
 - Everything listens on 127.0.0.1. An app in a container gets the addresses as `host.docker.internal` with
   `ToEnvironment(fromContainer: true)`. Docker Desktop forwards that; a Linux host does not yet.
 
