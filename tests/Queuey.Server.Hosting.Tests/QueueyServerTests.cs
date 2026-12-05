@@ -77,6 +77,9 @@ public sealed class QueueyServerTests : IDisposable
         // Nøkkelen prøves med seg selv, uten innlogging: et valgt passord står ikke på disk.
         Assert.DoesNotContain(_queuey.Calls, c => c.EndsWith("/openid-connect/token", StringComparison.Ordinal));
         Assert.Equal("qak_minted.secret", Assert.Single(_queuey.KeysSent));
+        // Nøkkelen gjelder ett arbeidsområde, så den prøves der: GET /tenants spør om hele lisensen og gir den alltid 403.
+        Assert.Contains("GET /tenants/ten_local/queues", _queuey.Calls);
+        Assert.DoesNotContain("GET /tenants", _queuey.Calls);
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("create", StringComparison.Ordinal) || c.Contains("bootstrap-admin", StringComparison.Ordinal));
         Assert.Contains("compose up -d", _docker.Calls);
     }
@@ -183,6 +186,21 @@ public sealed class QueueyServerTests : IDisposable
         Assert.Contains("POST /realms/queuey/protocol/openid-connect/token", _queuey.Calls);
         Assert.Contains("POST /licenses/lic_own/apikeys/starter", _queuey.Calls);
         Assert.Contains("qak_second.secret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+    }
+
+    [Fact]
+    public async Task A_key_whose_workspace_is_gone_is_replaced()
+    {
+        await QueueyServer.EnsureRunningAsync(Options());
+        _queuey.Tenants = """[{"publicId":"ten_new","displayName":"Local"}]""";
+        _queuey.Minted = "qak_second.secret";
+        _queuey.Calls.Clear();
+
+        QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(Options());
+
+        Assert.Contains("GET /tenants/ten_local/queues", _queuey.Calls);
+        Assert.Equal("qak_second.secret", again.ApiKey);
+        Assert.Equal("ten_new", again.TenantPublicId);
     }
 
     [Fact]
@@ -300,8 +318,18 @@ public sealed class QueueyServerTests : IDisposable
             if (request.Headers.TryGetValues("X-Api-Key", out var sent))
             {
                 lock (KeysSent) KeysSent.Add(sent.Single());
+                // En nøkkel går alene: med et token hopper API-et over den, og lisensen er nøkkelens egen.
+                if (request.Headers.Authorization is not null || request.Headers.Contains("X-License-PublicId"))
+                    throw new InvalidOperationException($"{key} sent the key with a token or a license header");
                 if (RejectsKey)
                     return Json("""{"error":{"code":"api_key_invalid","message":"The key is not valid."}}""", HttpStatusCode.Unauthorized);
+                // Som backend: en nøkkel for ett arbeidsområde får 403 på det som spør om hele lisensen (ResourceGrant.AppliesTo).
+                if (key == "GET /tenants")
+                    return Json("""{"error":{"code":"forbidden","message":"Forbidden."}}""", HttpStatusCode.Forbidden);
+                if (key.StartsWith("GET /tenants/", StringComparison.Ordinal) && key.EndsWith("/queues", StringComparison.Ordinal))
+                    return Tenants.Contains($"\"{key.Split('/')[2]}\"", StringComparison.Ordinal)
+                        ? Json("[]")
+                        : new HttpResponseMessage(HttpStatusCode.NotFound);
             }
             if (key == "POST /admin/realms/queuey/users"
                 && RefusedPasswords.Any(p => request.Content!.ReadAsStringAsync().Result.Contains($"\"value\":\"{p}\"", StringComparison.Ordinal)))

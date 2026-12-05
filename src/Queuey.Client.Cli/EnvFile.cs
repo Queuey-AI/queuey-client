@@ -15,47 +15,55 @@ namespace Queuey.Client.Cli;
 /// <summary>A dotenv file the CLI writes a secret into: checked before anything is minted, and merged line by line.</summary>
 internal static class EnvFile
 {
+    /// <summary>What a check that fails says when the command would have minted the secret.</summary>
+    internal const string NothingMinted = "Nothing was minted.";
+
+    /// <summary>What a check that fails says the file would get, unless the command names its secret itself.</summary>
+    internal const string SigningSecret = "the signing secret";
+
     /// <summary>Runs git with arguments in a directory: its exit code and output, or null when git cannot be run. A seam.</summary>
     internal static Func<string, string[], (int Exit, string Output)?> Git { get; set; } = GitSource.RunGitWithExit;
 
     /// <summary>
     /// Throws when <paramref name="path"/> may not hold a secret: its folder is missing, it is a link or not a file, or it lies
-    /// in a git repository and git does not ignore it. Returns the full path. Nothing is written.
+    /// in a git repository and git does not ignore it. Returns the full path. Nothing is written. The errors name
+    /// <paramref name="secret"/> as what the file would get, and end with <paramref name="nothingDone"/>, which says what the
+    /// command did not do: <c>keys mint</c> mints nothing, <c>server key</c> writes nothing.
     /// </summary>
-    public static string Check(string path)
+    public static string Check(string path, string nothingDone = NothingMinted, string secret = SigningSecret)
     {
         string full = Path.GetFullPath(path);
         string folder = Path.GetDirectoryName(full)!;
         if (!Directory.Exists(folder))
-            throw new CliUsageException("invalid_value", $"--write names a file in {folder}, which does not exist. Nothing was minted.", null);
+            throw new CliUsageException("invalid_value", $"--write names a file in {folder}, which does not exist. {nothingDone}", null);
         if (Directory.Exists(full))
-            throw new CliUsageException("invalid_value", $"--write names {path}, which is a folder. Nothing was minted.", "Name a file, such as .env.");
+            throw new CliUsageException("invalid_value", $"--write names {path}, which is a folder. {nothingDone}", "Name a file, such as .env.");
         if (File.Exists(full) && new FileInfo(full).LinkTarget is not null)
-            throw new CliUsageException("invalid_value", $"--write names {path}, which is a link. Nothing was minted.",
+            throw new CliUsageException("invalid_value", $"--write names {path}, which is a link. {nothingDone}",
                 "Name the file itself, so the secret lands where you can see it.");
 
         if (Git(folder, new[] { "rev-parse", "--is-inside-work-tree" }) is not { } inside)
         {
             if (InsideAGitFolder(folder))
-                throw NotIgnored(path, "git could not be run, so whether git ignores it could not be checked");
-            return Writable(full, path);
+                throw NotIgnored(path, secret, nothingDone, "git could not be run, so whether git ignores it could not be checked");
+            return Writable(full, path, nothingDone);
         }
 
         if (inside.Exit != 0 || inside.Output.Trim() != "true")
         {
             // Security-review av #67 (BØR B): git kan feile inne i et repo (safe.directory, en ødelagt .git). Da avgjør mappene.
             if (InsideAGitFolder(folder))
-                throw NotIgnored(path, "git could not say whether this is a repository it ignores the file in");
-            return Writable(full, path); // Ikke i et repo.
+                throw NotIgnored(path, secret, nothingDone, "git could not say whether this is a repository it ignores the file in");
+            return Writable(full, path, nothingDone); // Ikke i et repo.
         }
 
         // check-ignore: 0 er ignorert, 1 er ikke. En fil git alt sporer, er ikke ignorert, selv om et mønster treffer den.
         (int Exit, string Output)? ignored = Git(folder, new[] { "check-ignore", "-q", "--", full });
         return ignored switch
         {
-            { Exit: 0 } => Writable(full, path),
-            { Exit: 1 } => throw NotIgnored(path, "it is in a git repository, and git does not ignore it"),
-            _ => throw NotIgnored(path, "git could not say whether it ignores it"),
+            { Exit: 0 } => Writable(full, path, nothingDone),
+            { Exit: 1 } => throw NotIgnored(path, secret, nothingDone, "it is in a git repository, and git does not ignore it"),
+            _ => throw NotIgnored(path, secret, nothingDone, "git could not say whether it ignores it"),
         };
     }
 
@@ -81,7 +89,7 @@ internal static class EnvFile
     /// minted into a file that cannot take it. Throws otherwise.
     /// </summary>
     // Security-review av #67 (KAN E): en .env som ikke kunne leses, ble oppdaget først etter mintingen.
-    private static string Writable(string full, string path)
+    private static string Writable(string full, string path, string nothingDone)
     {
         if (!File.Exists(full))
             return full;
@@ -93,7 +101,7 @@ internal static class EnvFile
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new CliUsageException("invalid_value", $"--write names {path}, which this user cannot read and write ({ex.GetType().Name}). " +
-                "Nothing was minted.", "Name a file of your own, such as .env.");
+                nothingDone, "Name a file of your own, such as .env.");
         }
     }
 
@@ -255,8 +263,8 @@ internal static class EnvFile
         return false;
     }
 
-    private static QueueyConfigurationException NotIgnored(string path, string why)
-        => new($"{path} would get the signing secret, and {why}. Nothing was minted.")
+    private static QueueyConfigurationException NotIgnored(string path, string secret, string nothingDone, string why)
+        => new($"{path} would get {secret}, and {why}. {nothingDone}")
         {
             SuggestedAction = $"Add {Path.GetFileName(path)} to .gitignore (echo {Path.GetFileName(path)} >> .gitignore), or name a file outside the repository.",
         };

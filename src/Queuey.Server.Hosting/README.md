@@ -18,9 +18,9 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
   (`ghcr.io/queuey-ai/server:<version>`, pulled from GitHub's container registry), starts it with Docker Compose and waits
   until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the
   folder), your account and workspace, and a key for that workspace that may publish and administer its queues and
-  streams.
+  streams, but not read events.
 - **Later calls** start it if it is stopped and return the same addresses and key, checked against the API with the key
-  itself. A key that no longer works is replaced, by signing in as you. They never change the version: upgrading
+  itself, in its own workspace. A key that no longer works, or whose workspace is gone, is replaced, by signing in as you. They never change the version: upgrading
   is `queuey server upgrade --version <v>`, which takes a backup first.
 - **A password you chose** at the first `queuey server start` in a terminal is not in `developer.json`. The key works
   without it; should the key need replacing, the call fails and says what to do (`queuey server start` in a terminal

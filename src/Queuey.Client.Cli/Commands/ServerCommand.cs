@@ -260,39 +260,39 @@ internal static class ServerCommand
         string profile = LocalProfileLine(folder, key, noKey);
 
         if (testDelivery)
-            await TestDeliveryAsync(folder, developer, http, key?.Tenant ?? AppKeyRecord.Read(folder)?.Tenant, ct);
+            await TestDeliveryAsync(folder, key, noKey, http, ct);
 
+        bool signIn = await SignInIsOnAsync(http, ports, ct);
         Console.WriteLine();
         Console.WriteLine(profile);
-        foreach (string line in await McpLinesAsync(http, folder.Ports, ct))
+        foreach (string line in KeyLines(ports, key, signIn).Concat(McpLines(ports, signIn)))
             Console.WriteLine(line);
         return ExitCodes.Success;
     }
 
-    // Testleveringen logger inn som utvikleren: en startnøkkel (ProducerAdmin) mangler event.read, som GET /events/{q}/{id}
-    // krever, så den kan ikke lese eventet tilbake. Et valgt passord står ikke på disk, så testen kjører bare i starten som
-    // spurte om det.
-    private static async Task TestDeliveryAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, string? tenant, CancellationToken ct)
+    // Testleveringen kjører med nøkkelen, også når passordet er valgt og ikke lagret. Uten nøkkel (en fryst installasjon lager
+    // ingen) hoppes den over.
+    private static async Task TestDeliveryAsync(ServerFolder folder, AppKeyRecord? key, string? noKey, HttpClient http, CancellationToken ct)
     {
         Console.WriteLine();
         Console.Write("Test delivery … ");
-        if (string.IsNullOrEmpty(developer.Password))
+        if (key is null)
         {
-            Console.WriteLine($"skipped: the test signs in as {developer.Email} to set up its queue and read the event back, " +
-                              "and the password you chose is not kept.");
+            Console.WriteLine($"skipped: the test runs with the installation's key, and {noKey}. " +
+                              "What runs keeps running; `queuey server status` says why it is frozen.");
             return;
         }
 
         TestDeliveryResult result;
         try
         {
-            result = await TestDelivery.RunAsync(folder, developer, http, tenant, ct);
+            result = await TestDelivery.RunAsync(folder, key, http, ct);
         }
         // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon avviser endringen som setter køen til levering,
         // og start (og upgrade) endte med feil selv om installasjonen kjørte. Frysingen er ikke en feil ved starten.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
         {
-            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set the queue {TestDelivery.QueueName} to deliver. " +
+            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set up the queue {TestDelivery.QueueName} to deliver. " +
                               "What runs keeps running; `queuey server status` says why it is frozen.");
             return;
         }
@@ -331,16 +331,34 @@ internal static class ServerCommand
         }
     }
 
+    // Hva nøkkelen kan, rett ut: en startnøkkel (ProducerAdmin for arbeidsområdet) publiserer og administrerer køene, men leser
+    // ikke eventer. Resten gjør personen selv: med `queuey login` når innloggingstjenesten svarer, ellers i konsollet. Ikke
+    // `queuey login --profile local`: en profil med apiKey bruker nøkkelen, og innloggingen ville aldri blitt brukt der
+    // (Logins.Attach, UserProfiles.WriteLogin).
+    internal static IReadOnlyList<string> KeyLines(LocalPorts ports, AppKeyRecord? key, bool signIn)
+    {
+        if (key is null)
+            return Array.Empty<string>();
+        return new[]
+        {
+            $"  The key publishes to workspace {key.Tenant} and administers its queues; it does not read events.",
+            signIn
+                ? $"  For events and the rest, sign the CLI in as yourself: queuey login --api-base {ports.ApiUrl} " +
+                  $"(without --profile {LocalProfile}, whose key wins over a login)."
+                : $"  Read events in the console ({ports.ConsoleUrl}).",
+        };
+    }
+
     // MCP: med innloggingstjenesten på (/.well-known/oauth-authorization-server svarer) logger klienten inn i nettleseren, og
     // linjen har ingen nøkkel. Uten den tar /mcp bare en API-nøkkel, i X-Api-Key. Nøkkelen selv står aldri i teksten.
-    internal static async Task<IReadOnlyList<string>> McpLinesAsync(HttpClient http, LocalPorts ports, CancellationToken ct)
+    internal static IReadOnlyList<string> McpLines(LocalPorts ports, bool signIn)
     {
         string mcp = $"{ports.ApiUrl}/mcp";
         var lines = new List<string> { $"MCP: {mcp}" };
-        if (await SignInIsOnAsync(http, ports, ct))
+        if (signIn)
         {
             lines.Add($"  Add it to an AI client, such as Claude Code: claude mcp add --transport http queuey {mcp}");
-            lines.Add($"  The client signs you in in the browser. The CLI signs in as you too: queuey login --api-base {ports.ApiUrl}");
+            lines.Add("  The client signs you in in the browser.");
         }
         else
         {

@@ -26,11 +26,13 @@ internal sealed record TestDeliveryResult(string EventId, string Workspace, stri
 /// <summary>
 /// The test delivery <c>queuey server start</c> ends with: one event in through the installation's ingress, the way a
 /// producer sends it, and out to a receiver this CLI runs on this machine, the way a developer's own receiver gets it.
-/// It signs in as the developer (<see cref="LocalDeveloper"/>), and makes what it needs the first time: the account, a
-/// workspace when there is none, and the queue <c>server-test</c>. The queue delivers only during the test: it is set to
-/// deliver before its address is set, and to log only once the event is delivered, because the receiver stops with the
-/// test. A test that fails leaves the queue delivering, as it was when it failed. A frozen installation refuses the
-/// changes the test starts with (<see cref="FrozenCode"/>), so nothing is sent; the caller says the test was skipped.
+/// It uses the installation's key (<see cref="AppKey"/>), a starter key for the workspace that may administer its queues,
+/// and makes the queue <c>server-test</c> the first time. The queue delivers only during the test: it is set to deliver
+/// before its address is set, and to log only once the receiver has the event, because the receiver stops with the test.
+/// That the receiver got the event, with the test's nonce, is the proof: the key may not read events, so the test does not
+/// ask Queuey for the event's status. A test that fails leaves the queue delivering, as it was when it failed. A frozen
+/// installation refuses the changes the test starts with (<see cref="FrozenCode"/>), so nothing is sent; the caller says
+/// the test was skipped.
 /// </summary>
 internal static class TestDelivery
 {
@@ -40,7 +42,6 @@ internal static class TestDelivery
     public const string FrozenCode = "installation_frozen";
     private const int DeliverMode = 3;      // QueueMode.Deliver
     private const int LogOnlyMode = 1;      // QueueMode.LogOnly
-    private const int Delivered = 2;        // EventStatus.Delivered
 
     /// <summary>How long to wait for the event at the receiver. A seam: the tests do not wait a minute.</summary>
     internal static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
@@ -81,18 +82,22 @@ internal static class TestDelivery
         return IPAddress.Loopback;
     }
 
-    /// <param name="preferred">The workspace the app's key is for, when there is one, so the test uses the same.</param>
-    public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, DeveloperRecord developer, HttpClient http, string? preferred, CancellationToken ct)
+    /// <summary>Runs the test in the workspace of <paramref name="key"/>, with that key.</summary>
+    // Bare kall nøkkelen har lov til (ProducerAdmin for arbeidsområdet): køene listes og lages med arbeidsområdet i ruten eller
+    // kroppen, aldri GET /tenants eller POST /queues, som krever hele lisensen. GET /events/{q}/{id} krever event.read, som
+    // nøkkelen ikke har (avgjort 2026-12-05: backend endres ikke), så statusen leses ikke; mottakeren er beviset.
+    public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, AppKeyRecord key, HttpClient http, CancellationToken ct)
     {
         LocalPorts ports = folder.Ports;
-        (LocalApi api, string tenant) = await LocalWorkspace.OpenAsync(ports, developer, http, preferred, ct);
+        LocalApi api = LocalApi.WithKey(http, ports.ApiUrl, key);
+        string tenant = key.Tenant;
         string queue = await QueueAsync(api, tenant, ct);
         // Hver gang, ikke bare når køen lages: den forrige testen satte den til LogOnly, og en kø fra før kan stå hvor som helst.
         (await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}", new { mode = DeliverMode }, ct)).Dispose();
 
         using var receiver = Receiver.Start(await AddressContainersReachAsync(folder, ct));
         string nonce = ServerFolder.RandomHex(12);
-        await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}/delivery", new { url = $"http://host.docker.internal:{receiver.Port}/{nonce}" }, ct);
+        (await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}/delivery", new { url = $"http://host.docker.internal:{receiver.Port}/{nonce}" }, ct)).Dispose();
 
         var clock = Stopwatch.StartNew();
         using var sent = await http.PostAsync($"{ports.IngressUrl}/events/{tenant}/{QueueName}",
@@ -110,19 +115,14 @@ internal static class TestDelivery
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            string status = await EventStatusAsync(api, queue, eventId, ct);
             throw new QueueyException(
-                $"The test event {eventId} was taken in, but did not reach the receiver on this machine within {Timeout.TotalSeconds:0} s ({status}).")
+                $"The test event {eventId} was taken in, but did not reach the receiver on this machine within {Timeout.TotalSeconds:0} s.")
             {
                 SuggestedAction = $"See why with `queuey server logs server`, or open the queue {QueueName} in the console." +
                                   (IsLinux() ? " On Linux, a firewall that keeps containers from reaching this machine stops the delivery too." : ""),
             };
         }
         TimeSpan took = clock.Elapsed;
-
-        // Mottakeren har svart 200; statusen settes like etter. Testen venter litt på den, så «levert» betyr det Queuey sier.
-        for (int i = 0; i < 20 && await EventStatusAsync(api, queue, eventId, ct) != "Delivered"; i++)
-            await Task.Delay(250, ct);
         return new TestDeliveryResult(eventId, tenant, queue, took, await SetLogOnlyAsync(api, queue, ct));
     }
 
@@ -144,30 +144,23 @@ internal static class TestDelivery
         }
     }
 
-    // Køen server-test i arbeidsområdet, laget første gang. Modusen settes av testen selv, hver gang.
+    // Køen server-test i arbeidsområdet, laget første gang. Modusen settes av testen selv, hver gang. Lages med PUT /queues
+    // (apply), som autoriseres mot arbeidsområdet i kroppen: POST /queues krever hele lisensen, og nøkkelen gjelder ett
+    // arbeidsområde. Apply lager køen bare når den mangler, og rører ikke modus eller levering.
     private static async Task<string> QueueAsync(LocalApi api, string tenant, CancellationToken ct)
     {
-        if (await LocalWorkspace.QueueAsync(api, tenant, QueueName, ct) is { } existing)
-            return existing;
+        using var queues = await api.GetJsonAsync($"/tenants/{tenant}/queues", ct);
+        if (queues.RootElement.ValueKind == JsonValueKind.Array
+            && queues.RootElement.EnumerateArray().FirstOrDefault(q => LocalWorkspace.Str(q, "displayName") == QueueName && !Archived(q)) is
+                { ValueKind: JsonValueKind.Object } found)
+            return LocalWorkspace.Str(found, "publicId");
 
-        using var queue = await api.SendAsync(HttpMethod.Post, "/queues", new { tenantPublicId = tenant, displayName = QueueName }, ct);
+        using var queue = await api.SendAsync(HttpMethod.Put, "/queues", new { tenantPublicId = tenant, displayName = QueueName }, ct);
         return queue.RootElement.GetProperty("publicId").GetString()!;
     }
 
-    private static async Task<string> EventStatusAsync(LocalApi api, string queue, string eventId, CancellationToken ct)
-    {
-        try
-        {
-            using var found = await api.GetJsonAsync($"/events/{queue}/{eventId}", ct);
-            return found.RootElement.TryGetProperty("status", out JsonElement status) && status.ValueKind == JsonValueKind.Number
-                ? status.GetInt32() switch { Delivered => "Delivered", int other => $"status {other}" }
-                : "status unknown";
-        }
-        catch (QueueyException)
-        {
-            return "status unknown";
-        }
-    }
+    private static bool Archived(JsonElement queue)
+        => queue.TryGetProperty("archived", out JsonElement archived) && archived.ValueKind == JsonValueKind.True;
 
     /// <summary>
     /// The receiver: a minimal HTTP/1.1 server on this machine, on a free port, that answers 200 to a request to its one

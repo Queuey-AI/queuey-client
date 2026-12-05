@@ -11,8 +11,8 @@ using Queuey.Client;
 namespace Queuey.Server.Hosting;
 
 /// <summary>
-/// The API of a local installation, as the developer (a token from Keycloak) or with the app's key, with the account's
-/// license header once it is known.
+/// The API of a local installation, as the developer (a token from Keycloak, with the account's license header once it is
+/// known) or with the app's key (the key alone: it names its own license).
 /// </summary>
 internal sealed class LocalApi
 {
@@ -32,9 +32,12 @@ internal sealed class LocalApi
         _apiKey = apiKey;
     }
 
-    /// <summary>The API with the app's key, in <c>X-Api-Key</c>, and its account.</summary>
-    public static LocalApi WithKey(HttpClient http, string baseUrl, AppKeyRecord key) => new(http, baseUrl, null, key.ApiKey) { License = key.License };
+    /// <summary>The API with the app's key, in <c>X-Api-Key</c>, and nothing else.</summary>
+    // Ingen X-License-PublicId: en nøkkel uten headeren får sin egen lisens (SelectedLicenseMiddleware i backend), og et token
+    // sendes aldri sammen med den, siden API-et da hopper over nøkkelen.
+    public static LocalApi WithKey(HttpClient http, string baseUrl, AppKeyRecord key) => new(http, baseUrl, null, key.ApiKey);
 
+    /// <summary>The account the developer's token acts for, sent as <c>X-License-PublicId</c>. Never set with a key.</summary>
     public string? License { get; set; }
 
     public async Task<JsonDocument> GetJsonAsync(string path, CancellationToken ct) => await SendAsync(HttpMethod.Get, path, null, ct);
@@ -45,9 +48,11 @@ internal sealed class LocalApi
         if (_apiKey is not null)
             request.Headers.Add("X-Api-Key", _apiKey);
         else
+        {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
-        if (License is not null)
-            request.Headers.Add("X-License-PublicId", License);
+            if (License is not null)
+                request.Headers.Add("X-License-PublicId", License);
+        }
         if (body is not null)
             request.Content = Json(body);
         using var response = await _http.SendAsync(request, ct);
@@ -80,8 +85,8 @@ internal sealed class LocalApi
 }
 
 /// <summary>
-/// The developer's account and workspace in a local installation, made the first time something needs them: the test
-/// delivery, or the key <see cref="QueueyServer.EnsureRunningAsync"/> gives an app.
+/// The developer's account and workspace in a local installation, made the first time something needs them: the key
+/// <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and <c>queuey server start</c> keeps for the CLI.
 /// </summary>
 internal static class LocalWorkspace
 {
@@ -96,20 +101,6 @@ internal static class LocalWorkspace
         var api = new LocalApi(http, ports.ApiUrl, token);
         api.License = await AccountAsync(api, developer, ct);
         return (api, await WorkspaceAsync(api, preferred, ct));
-    }
-
-    /// <summary>The queue named <paramref name="name"/> in the workspace, unless archived, or null.</summary>
-    public static async Task<string?> QueueAsync(LocalApi api, string tenant, string name, CancellationToken ct)
-    {
-        using var tenants = await api.GetJsonAsync("/tenants", ct);
-        if (tenants.RootElement.ValueKind != JsonValueKind.Array)
-            return null;
-        JsonElement workspace = tenants.RootElement.EnumerateArray().FirstOrDefault(t => Str(t, "publicId") == tenant);
-        return workspace.ValueKind == JsonValueKind.Object && workspace.TryGetProperty("queues", out JsonElement queues)
-               && queues.ValueKind == JsonValueKind.Array
-               && queues.EnumerateArray().FirstOrDefault(q => Str(q, "name") == name && !Archived(q)) is { ValueKind: JsonValueKind.Object } found
-            ? Str(found, "publicId")
-            : null;
     }
 
     // Kontoen: den første personen har ingen før testleveringen eller konsollet lager den. bootstrap-admin gir plattformens
@@ -147,9 +138,6 @@ internal static class LocalWorkspace
         using var created = await api.SendAsync(HttpMethod.Post, "/tenants", new { displayName = "Local", createDefaultQueue = false }, ct);
         return Str(created.RootElement, "publicId");
     }
-
-    private static bool Archived(JsonElement queue)
-        => queue.TryGetProperty("archivedAtUtc", out JsonElement at) && at.ValueKind != JsonValueKind.Null;
 
     internal static string Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
 }

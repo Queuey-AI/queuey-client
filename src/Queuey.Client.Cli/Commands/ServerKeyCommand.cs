@@ -24,8 +24,8 @@ internal static class ServerKeyCommand
             return CliErrors.Usage(map, "missing_value", "--write takes where the key goes: .env (or another file), or user-secrets.");
 
         folder.RequirePackage();
-        // Målet sjekkes før noe skrives, som for keys mint.
-        SecretTarget? target = map.Get("write") is { } write ? SecretTarget.Parse(write) : null;
+        // Målet sjekkes før noe skrives, som for keys mint. Her lages ingen nøkkel, så feilen sier at ingenting ble skrevet.
+        SecretTarget? target = map.Get("write") is { } write ? SecretTarget.Parse(write, "Nothing was written.", "the installation's key") : null;
 
         if (AppKeyRecord.Read(folder) is not { } key)
             return CliErrors.Configuration(map, "no_key", $"The installation in {folder.Path} has no key yet.",
@@ -91,7 +91,7 @@ internal static class ServerKeyCommand
         }
 
         Console.WriteLine($"The installation's key is in {file}; it is not shown. It may publish to workspace {key.Tenant} and " +
-                          "administer its queues.");
+                          "administer its queues, but not read events.");
         Console.WriteLine("  To put it where an app reads it, without showing it: queuey server key --write .env");
         Console.WriteLine("  --write takes .env (or another file git ignores) or user-secrets (the .NET project's user secrets).");
         Console.WriteLine("  --show-secret prints it here instead.");

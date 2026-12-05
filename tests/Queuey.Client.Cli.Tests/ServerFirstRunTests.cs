@@ -94,7 +94,7 @@ public sealed partial class ServerCommandTests
         Assert.DoesNotContain(Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains("Chosen-pass-1"));
         Assert.DoesNotContain("Chosen-pass-1", run.Stdout + run.Stderr);
         Assert.Contains("with the password you chose; it is not kept anywhere", run.Stdout);
-        // Testleveringen kjørte med passordet i minnet, i starten som spurte om det.
+        // Passordet i minnet lagde nøkkelen, og testleveringen kjørte med den.
         Assert.Contains("went in through the ingress", run.Stdout);
         Assert.All(api.SignIns, password => Assert.Equal("Chosen-pass-1", password));
     }
@@ -176,33 +176,44 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Success, again.Exit);
         Assert.Equal(0, later.Minted);
         Assert.Empty(later.SignIns);
-        RecordedRequest check = Assert.Single(later.Handler.Requests, r => r.Key == "GET /tenants");
+        // Nøkkelen prøves i sitt eget arbeidsområde: GET /tenants spør om hele lisensen, og der får den 403.
+        RecordedRequest check = Assert.Single(later.Handler.Requests, r => r.Key == "GET /tenants/ten_1/queues");
         Assert.Equal("qak_minted.s3cret", later.HeaderOf(check, "X-Api-Key"));
-        Assert.Equal("lic_mine", later.LicenseOf(check));
+        Assert.Null(later.LicenseOf(check));
+        Assert.Null(later.HeaderOf(check, "Authorization"));
+        Assert.DoesNotContain(later.Handler.Requests, r => r.Key == "GET /tenants");
         Assert.DoesNotContain("qak_minted", made.Stdout + made.Stderr + again.Stdout + again.Stderr);
     }
 
+    // Avgjort 2026-12-05: testleveringen bruker nøkkelen, og backend gir ikke startnøkkelen event.read. Mottakeren som fikk
+    // eventet med noncen, er beviset, så statusen leses ikke.
     [Fact]
-    public async Task The_test_delivery_signs_in_and_never_sends_the_key()
+    public async Task The_test_delivery_runs_with_the_key_alone_and_never_reads_the_event_back()
     {
         await Init();
         WriteDeveloper();
+        WriteKey();
         var api = new FakeQueuey(Owner, WithTestQueue);
 
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        var delivery = api.Handler.Requests.Where(r => r.Method == HttpMethod.Patch || r.Key.StartsWith("GET /events/", StringComparison.Ordinal)).ToList();
+        Assert.Empty(api.SignIns);
+        Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
+        var delivery = api.Handler.Requests.Where(r => r.Path.StartsWith("/queues", StringComparison.Ordinal) || r.Path.EndsWith("/queues", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(delivery);
         Assert.All(delivery, r =>
         {
-            Assert.Null(api.HeaderOf(r, "X-Api-Key"));
-            Assert.Equal("Bearer token", api.HeaderOf(r, "Authorization"));
+            Assert.Equal("qak_kept.s3cret", api.HeaderOf(r, "X-Api-Key"));
+            Assert.Null(api.HeaderOf(r, "Authorization"));
+            Assert.Null(api.LicenseOf(r));
         });
+        Assert.Contains("evt_test went in through the ingress and reached a receiver on this machine", run.Stdout);
+        Assert.DoesNotContain("status", run.Stdout);
     }
 
     [Fact]
-    public async Task With_a_chosen_password_a_later_start_skips_the_test_delivery_and_says_why()
+    public async Task With_a_chosen_password_a_later_start_runs_the_test_delivery_with_the_kept_key()
     {
         await Init();
         File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"sub-1"}""");
@@ -212,10 +223,10 @@ public sealed partial class ServerCommandTests
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.Contains("Test delivery … skipped: the test signs in as developer@queuey.localhost to set up its queue and read the event back, " +
-                        "and the password you chose is not kept.", run.Stdout);
         Assert.Empty(api.SignIns);
-        Assert.Empty(api.Steps);
+        Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
+        Assert.Contains("went in through the ingress", run.Stdout);
+        Assert.DoesNotContain("skipped", run.Stdout);
         Assert.Contains("with the password you chose", run.Stdout);
     }
 
@@ -286,7 +297,9 @@ public sealed partial class ServerCommandTests
         Assert.False(File.Exists(Path.Combine(_dir, "app-key.json")));
         Assert.False(File.Exists(config));
         Assert.Contains("CLI: no profile local: the installation is frozen, so it makes no new key.", run.Stdout);
-        Assert.Contains("skipped: the installation is frozen", run.Stdout);
+        Assert.Contains("Test delivery … skipped: the test runs with the installation's key, and the installation is frozen, so it makes no new key.", run.Stdout);
+        Assert.Empty(api.Steps);
+        Assert.DoesNotContain("does not read events", run.Stdout);
     }
 
     // ── server key ──────────────────────────────────────────────────────
@@ -351,6 +364,19 @@ public sealed partial class ServerCommandTests
     }
 
     [Fact]
+    public async Task Server_key_write_to_a_place_that_cannot_take_it_says_nothing_was_written()
+    {
+        await Init();
+        WriteKey();
+
+        var run = await Run("server", "key", "--dir", _dir, "--write", _root);
+
+        Assert.Equal(ExitCodes.Usage, run.Exit);
+        Assert.Contains("which is a folder. Nothing was written.", run.Stderr);
+        Assert.DoesNotContain("minted", run.Stderr);
+    }
+
+    [Fact]
     public async Task Server_key_before_the_first_start_says_start_makes_it()
     {
         await Init();
@@ -391,6 +417,7 @@ public sealed partial class ServerCommandTests
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(config));
         Assert.Contains("`queuey --profile local …` works with this installation", run.Stdout);
+        Assert.Contains("The key publishes to workspace ten_1 and administers its queues; it does not read events.", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
 
         // Profilen er klar: whoami leser den uten å koble til.
@@ -450,7 +477,9 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("MCP: http://127.0.0.1:8080/mcp", run.Stdout);
         Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp\n", run.Stdout.Replace("\r", ""));
-        Assert.Contains("queuey login --api-base http://127.0.0.1:8080", run.Stdout);
+        // Nøkkelen leser ikke eventer, så resten går gjennom en innlogging, uten profilen local, der nøkkelen vinner.
+        Assert.Contains("For events and the rest, sign the CLI in as yourself: queuey login --api-base http://127.0.0.1:8080 " +
+                        "(without --profile local, whose key wins over a login).", run.Stdout);
         Assert.DoesNotContain("X-Api-Key", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
     }
@@ -468,6 +497,7 @@ public sealed partial class ServerCommandTests
         Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp --header 'X-Api-Key: ${QUEUEY_API_KEY}'", run.Stdout);
         Assert.Contains("`queuey server key --show-secret` prints it", run.Stdout);
         Assert.DoesNotContain("queuey login", run.Stdout);
+        Assert.Contains("Read events in the console (http://127.0.0.1:3000).", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
         Assert.Contains("GET /.well-known/oauth-authorization-server", api.Handler.Requests.Select(r => r.Key));
     }

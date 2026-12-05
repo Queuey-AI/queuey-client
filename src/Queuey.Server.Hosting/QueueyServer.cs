@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -201,8 +200,8 @@ internal sealed record AppKeyRecord(string ApiKey, string Tenant, string License
 
 /// <summary>
 /// The key <see cref="QueueyServer.EnsureRunningAsync"/> gives an app, and <c>queuey server start</c> keeps for the CLI: a
-/// starter key for the developer's workspace, which may publish there and administer its queues and streams, made once and
-/// reused while it works. A key that is refused, or whose workspace is gone, is replaced: making one signs in as the
+/// starter key for the developer's workspace, which may publish there and administer its queues and streams but not read
+/// events, made once and reused while it works. A key that is refused, or whose workspace is gone, is replaced: making one signs in as the
 /// developer.
 /// </summary>
 internal static class AppKey
@@ -238,19 +237,20 @@ internal static class AppKey
     }
 
     /// <summary>
-    /// Whether <paramref name="key"/> still works: the API lists the workspaces it may see (<c>GET /tenants</c>, which needs
-    /// <c>tenant.read</c>, part of the starter key's profile), and its own is among them. A refused key (401, 403) does not.
-    /// Anything else, such as an API that does not answer, throws.
+    /// Whether <paramref name="key"/> still works: the API lists its workspace's queues (<c>GET /tenants/{tenant}/queues</c>,
+    /// with <c>tenant.read</c> on that workspace, part of the starter key's profile). A refused key (401, 403), or a workspace
+    /// that is gone (404), does not. Anything else, such as an API that does not answer, throws.
     /// </summary>
+    // Ruten har arbeidsområdet i seg: nøkkelen gjelder bare det, og GET /tenants spør om hele lisensen, som den alltid får 403 på
+    // (funnet 2026-12-05 i backend-koden, ResourceGrant.AppliesTo; fakene svarte 200, så testene så det ikke).
     internal static async Task<bool> WorksAsync(LocalPorts ports, AppKeyRecord key, HttpClient http, CancellationToken ct)
     {
         try
         {
-            using JsonDocument tenants = await LocalApi.WithKey(http, ports.ApiUrl, key).GetJsonAsync("/tenants", ct);
-            return tenants.RootElement.ValueKind == JsonValueKind.Array
-                   && tenants.RootElement.EnumerateArray().Any(t => LocalWorkspace.Str(t, "publicId") == key.Tenant);
+            using JsonDocument queues = await LocalApi.WithKey(http, ports.ApiUrl, key).GetJsonAsync($"/tenants/{key.Tenant}/queues", ct);
+            return queues.RootElement.ValueKind == JsonValueKind.Array;
         }
-        catch (QueueyException ex) when (ex.StatusCode is 401 or 403)
+        catch (QueueyException ex) when (ex.StatusCode is 401 or 403 or 404)
         {
             return false;
         }

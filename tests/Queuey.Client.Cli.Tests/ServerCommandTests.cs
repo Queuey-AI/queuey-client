@@ -618,7 +618,7 @@ public sealed partial class ServerCommandTests : IDisposable
     // ── start og testleveringen ─────────────────────────────────────────
 
     [Fact]
-    public async Task The_test_delivery_makes_an_account_of_its_own_when_the_person_only_sees_the_platforms()
+    public async Task The_first_start_makes_an_account_of_its_own_when_the_person_only_sees_the_platforms()
     {
         await Init();
         WriteDeveloper();
@@ -629,14 +629,20 @@ public sealed partial class ServerCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("evt_test reached a receiver on this machine", run.Stdout.Replace("went in through the ingress and ", ""));
-        Assert.Contains("POST /onboarding", api.Handler.Requests.Select(r => r.Key));
-        Assert.Contains("POST /tenants", api.Handler.Requests.Select(r => r.Key));
-        Assert.Contains("POST /queues", api.Handler.Requests.Select(r => r.Key));
-        Assert.All(api.Handler.Requests.Where(r => r.Path is "/tenants" or "/queues"), r => Assert.Equal("lic_own", api.LicenseOf(r)));
+        var keys = api.Handler.Requests.Select(r => r.Key).ToList();
+        Assert.Contains("POST /onboarding", keys);
+        Assert.Contains("POST /tenants", keys);
+        Assert.Contains("POST /licenses/lic_own/apikeys/starter", keys);
+        // Som utvikleren, med kontoens lisens; testleveringen etterpå med nøkkelen alene, som lager køen med PUT /queues.
+        Assert.All(api.Handler.Requests.Where(r => r.Path == "/tenants"), r => Assert.Equal("lic_own", api.LicenseOf(r)));
+        RecordedRequest made = api.Handler.Requests.Single(r => r.Key == "PUT /queues");
+        Assert.Equal("qak_minted.s3cret", api.HeaderOf(made, "X-Api-Key"));
+        Assert.Null(api.LicenseOf(made));
+        Assert.DoesNotContain("POST /queues", keys);
     }
 
     [Fact]
-    public async Task The_test_delivery_uses_the_persons_own_account_and_the_queue_it_made_before()
+    public async Task The_test_delivery_uses_the_keys_workspace_and_the_queue_it_made_before()
     {
         await Init();
         WriteDeveloper();
@@ -649,9 +655,10 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, run.Exit);
         var keys = api.Handler.Requests.Select(r => r.Key).ToList();
         Assert.DoesNotContain("POST /onboarding", keys);
-        Assert.DoesNotContain("POST /queues", keys);
+        Assert.DoesNotContain("PUT /queues", keys);
+        Assert.Contains("GET /tenants/ten_1/queues", keys);
         Assert.Contains("PATCH /queues/que_1/delivery", keys);
-        Assert.Equal("lic_mine", api.LicenseOf(api.Handler.Requests.Single(r => r.Key == "PATCH /queues/que_1/delivery")));
+        Assert.Equal("qak_minted.s3cret", api.HeaderOf(api.Handler.Requests.Single(r => r.Key == "PATCH /queues/que_1/delivery"), "X-Api-Key"));
     }
 
     [Fact]
@@ -668,7 +675,8 @@ public sealed partial class ServerCommandTests : IDisposable
             var run = await Start(api);
 
             Assert.Equal(ExitCodes.RuntimeError, run.Exit);
-            Assert.Contains("did not reach the receiver", run.Stderr);
+            Assert.Contains("did not reach the receiver on this machine within 0 s.", run.Stderr);
+            Assert.DoesNotContain("status", run.Stderr);
             Assert.Contains("queuey server logs server", run.Stderr);
         }
         finally
@@ -690,7 +698,7 @@ public sealed partial class ServerCommandTests : IDisposable
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+        Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
         Assert.All(api.Handler.Requests.Where(r => r.Method == HttpMethod.Patch), r => Assert.StartsWith("/queues/que_1", r.Path));
         Assert.Contains("(queue server-test, now set to log only).", run.Stdout);
         Assert.DoesNotContain("still set to deliver", run.Stdout + run.Stderr);
@@ -707,8 +715,8 @@ public sealed partial class ServerCommandTests : IDisposable
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.Contains("POST /queues", api.Handler.Requests.Select(r => r.Key));
-        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+        Assert.Contains("PUT /queues", api.Handler.Requests.Select(r => r.Key));
+        Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
     }
 
     [Fact]
@@ -725,7 +733,7 @@ public sealed partial class ServerCommandTests : IDisposable
             var run = await Start(api);
 
             Assert.Equal(ExitCodes.RuntimeError, run.Exit);
-            Assert.Equal(new[] { "mode 3", "address", "event", "status" }, api.Steps);
+            Assert.Equal(new[] { "mode 3", "address", "event" }, api.Steps);
             Assert.DoesNotContain("log only", run.Stdout + run.Stderr);
         }
         finally
@@ -745,7 +753,7 @@ public sealed partial class ServerCommandTests : IDisposable
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.Equal(new[] { "mode 3", "address", "event", "status", "mode 1" }, api.Steps);
+        Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
         Assert.Contains("evt_test went in through the ingress and reached a receiver on this machine", run.Stdout);
         Assert.Contains("(queue server-test).", run.Stdout);
         string warning = Assert.Single(run.Stderr.Split('\n'), line => line.Contains("server-test", StringComparison.Ordinal));
@@ -763,6 +771,7 @@ public sealed partial class ServerCommandTests : IDisposable
         var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
             tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""")
         { RefusesChangesWith = "installation_frozen", KeyRefusedWith = "installation_frozen" };
+        WriteKey(); // Nøkkelen fra før virker i en fryst installasjon: den leser, og testen kjører til den første endringen.
 
         var run = await Start(api);
 
@@ -782,11 +791,13 @@ public sealed partial class ServerCommandTests : IDisposable
         var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
             tenants: """[{"publicId":"ten_1","queues":[]}]""")
         { RefusesChangesWith = "installation_frozen", KeyRefusedWith = "installation_frozen" };
+        WriteKey();
 
         var run = await Start(api);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Empty(api.Steps);
+        Assert.Contains("PUT /queues", api.Handler.Requests.Select(r => r.Key));
         Assert.Contains("skipped: the installation is frozen", run.Stdout);
     }
 
@@ -908,7 +919,7 @@ public sealed partial class ServerCommandTests : IDisposable
         public bool RefusesLogOnly { get; init; }
 
         /// <summary>
-        /// The error code every change (<c>POST /queues</c> and each <c>PATCH</c>) is refused with, as 403 in the API's
+        /// The error code every change (<c>PUT /queues</c> and each <c>PATCH</c>) is refused with, as 403 in the API's
         /// error envelope; null when changes go through. <c>installation_frozen</c> is a frozen installation.
         /// </summary>
         public string? RefusesChangesWith { get; init; }
@@ -948,7 +959,8 @@ public sealed partial class ServerCommandTests : IDisposable
 
         /// <summary>
         /// What the test delivery did to the queue and its event, in order: <c>mode 3</c> and <c>mode 1</c> for a mode set
-        /// on the queue, <c>address</c>, <c>event</c> when the ingress took it, <c>status</c> when its status was read.
+        /// on the queue, <c>address</c>, <c>event</c> when the ingress took it, <c>status</c> when its status was read (which
+        /// the key may not, so it should never be there).
         /// </summary>
         public IReadOnlyList<string> Steps => Handler.Requests.Select(Step).OfType<string>().ToList();
 
@@ -994,10 +1006,21 @@ public sealed partial class ServerCommandTests : IDisposable
             if (key == "POST /admin/realms/queuey/clients") return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
             if (key == "GET /.well-known/oauth-authorization-server")
                 return SignIn ? Json("""{"issuer":"http://127.0.0.1:8080"}""") : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
-            if (RejectsKey && HeaderOf(request, "X-Api-Key") is not null)
+            bool withKey = HeaderOf(request, "X-Api-Key") is not null;
+            // En nøkkel går alene: med et token hopper API-et over den, og lisensen er nøkkelens egen.
+            if (withKey && (HeaderOf(request, "Authorization") is not null || LicenseOf(request) is not null))
+                throw new InvalidOperationException($"{key} sent the key with a token or a license header");
+            if (RejectsKey && withKey)
                 return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
                 {
                     Content = new StringContent("{\"error\":{\"code\":\"api_key_invalid\",\"message\":\"The key is not valid.\"}}"),
+                };
+            // Som backend: startnøkkelen gjelder ett arbeidsområde (ProducerAdmin). Det som spør om hele lisensen (GET /tenants,
+            // POST /queues), og eventene (event.read), får 403.
+            if (withKey && (key is "GET /tenants" or "POST /queues" || key.StartsWith("GET /events/", StringComparison.Ordinal)))
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+                {
+                    Content = new StringContent("{\"error\":{\"code\":\"forbidden\",\"message\":\"Forbidden.\"}}"),
                 };
             if (key.StartsWith("POST /licenses/", StringComparison.Ordinal) && key.EndsWith("/apikeys/starter", StringComparison.Ordinal))
             {
@@ -1013,14 +1036,19 @@ public sealed partial class ServerCommandTests : IDisposable
             if (key == "GET /auth/me") return Json(me);
             if (key == "POST /onboarding") return Json("""{"licenseId":"lic_own"}""");
             if (key == "GET /tenants") return Json(tenants);
+            if (key.StartsWith("GET /tenants/", StringComparison.Ordinal) && key.EndsWith("/queues", StringComparison.Ordinal))
+                return QueuesOf(tenants, key.Split('/')[2]) is { } queues
+                    ? Json(queues)
+                    : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
             if (key == "POST /tenants") return Json("""{"publicId":"ten_new"}""");
-            if (RefusesChangesWith is { } code && (key == "POST /queues" || request.Method == HttpMethod.Patch))
+            if (RefusesChangesWith is { } code && (key is "POST /queues" or "PUT /queues" || request.Method == HttpMethod.Patch))
                 return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
                 {
                     Content = new StringContent("{\"error\":{\"code\":\"" + code + "\",\"message\":\"Nothing new can be made or changed.\"}}",
                         System.Text.Encoding.UTF8, "application/json"),
                 };
             if (key == "POST /queues") return Json("""{"publicId":"que_new"}""");
+            if (key == "PUT /queues") return Json("""{"publicId":"que_new","displayName":"server-test","created":true,"hasDeliveryTarget":false}""");
             if (key.EndsWith("/delivery", StringComparison.Ordinal) && request.Method == HttpMethod.Patch)
             {
                 _deliveryUrl = request.Json.GetProperty("url").GetString();
@@ -1047,6 +1075,27 @@ public sealed partial class ServerCommandTests : IDisposable
 
         private static HttpResponseMessage Json(string body)
             => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+
+        // GET /tenants/{t}/queues i formen backend svarer (QueueListItemDto), laget av køene i tenants-lista; null når
+        // arbeidsområdet ikke finnes.
+        private static string? QueuesOf(string tenants, string tenant)
+        {
+            using JsonDocument all = JsonDocument.Parse(tenants);
+            JsonElement found = all.RootElement.EnumerateArray()
+                .FirstOrDefault(t => t.TryGetProperty("publicId", out JsonElement id) && id.GetString() == tenant);
+            if (found.ValueKind != JsonValueKind.Object)
+                return tenant == "ten_new" ? "[]" : null; // ten_new er det POST /tenants lager, uten køer.
+            var queues = found.TryGetProperty("queues", out JsonElement listed) && listed.ValueKind == JsonValueKind.Array
+                ? listed.EnumerateArray().Select(q => new
+                {
+                    publicId = q.GetProperty("publicId").GetString(),
+                    displayName = q.GetProperty("name").GetString(),
+                    mode = "LogOnly",
+                    archived = q.TryGetProperty("archivedAtUtc", out JsonElement at) && at.ValueKind != JsonValueKind.Null,
+                }).ToList<object>()
+                : new List<object>();
+            return JsonSerializer.Serialize(queues);
+        }
     }
 
     // ── støtte ──────────────────────────────────────────────────────────

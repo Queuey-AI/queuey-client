@@ -18,7 +18,8 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   password, kept in `developer.json` as before. A password Keycloak's policy refuses is shown with Keycloak's reason, and
   asked for again.
 - `queuey server start` makes the installation's key at the first start, as `Queuey.Server.Hosting` does, and reuses it
-  while it works, so later starts need no password. A key that stops working is replaced by signing in: with the
+  while it works, so later starts need no password. The key publishes and administers the workspace's queues; it does
+  not read events. A key that stops working is replaced by signing in: with the
   generated password, or by asking for the chosen one at a terminal; without a terminal, start fails and says what to do
   (`queuey login --api-base <api>`, or a key from the console). A frozen installation makes no new key, and start says so
   and exits 0.
@@ -28,14 +29,19 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 - `queuey server start` writes the CLI profile `local` for the installation in `~/.queuey/server` (its API and ingress,
   workspace, account and key, in `~/.queuey/config.json`), so `queuey --profile local …` works right after it. A profile
   `local` that names another API host is left as it is, and start says so.
-- `queuey server start` ends with the console's address and who signs in, the profile, and the installation's MCP
-  address with a line that adds it to an AI client: without a key when the installation's sign-in service answers
-  `/.well-known/oauth-authorization-server` (with `queuey login --api-base <api>` for the CLI), else with `X-Api-Key`
-  from `queuey server key`. The key itself is never in the text. `queuey server status` shows the MCP address and who
+- `queuey server start` ends with the console's address and who signs in, the profile and what its key may do, and the
+  installation's MCP address with a line that adds it to an AI client. When the installation's sign-in service answers
+  `/.well-known/oauth-authorization-server`, the line has no key, and `queuey login --api-base <api>` signs the CLI in
+  for events and the rest (not under `--profile local`, whose key wins over a login). Otherwise the line sends
+  `X-Api-Key` from `queuey server key`, and events are read in the console. The key itself is never in the text. `queuey server status` shows the MCP address and who
   signs in.
 
 ### Changed
 
+- The test delivery in `queuey server start` runs with the installation's key instead of signing in as you, so it runs
+  on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
+  no longer reads the event's status back, which the key may not: the receiver getting the event with the test's nonce
+  is the proof.
 - `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
   `QueueyServerOptions` and `AddQueuey` name 1.0.1 too.
 - The CLI README's license section names the activation link in the installation's console, describes Free,
@@ -49,11 +55,11 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 ### Fixed
 
 - `Queuey.Server.Hosting` reused the key in `app-key.json` without checking it, so a key that had been revoked in the
-  console was handed to the app. The key is now checked against the API with itself, and replaced
-  when it is refused.
+  console was handed to the app. The key is now checked against the API with itself, in its own workspace, and replaced
+  when it is refused or its workspace is gone.
 - `queuey server start` left the queue `server-test` delivering to the test's receiver, which stops with the test, so
   events sent to the queue later were held for a receiver that never answers. The queue is now set to deliver at each
-  test and to log only once the test event is delivered. A test that fails leaves it delivering.
+  test and to log only once the receiver has the test event. A test that fails leaves it delivering.
 - `queuey server start` and `queuey server upgrade` ended with an error on a frozen installation, although the
   installation ran: a frozen installation refuses the change that sets the queue to deliver. The test delivery is now
   skipped there, says so, and the command exits 0.
@@ -102,6 +108,10 @@ The first stable release. Every package is 1.0.0 and is released together with t
 
 ### Changed
 
+- The test delivery in `queuey server start` runs with the installation's key instead of signing in as you, so it runs
+  on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
+  no longer reads the event's status back, which the key may not: the receiver getting the event with the test's nonce
+  is the proof.
 - The packages are stable versions on NuGet. `--prerelease` is no longer needed in `dotnet add package` or
   `dotnet tool install`.
 - Queuey.Client.Waas: `CredentialResult`'s properties are `init`, as every other result type's are.

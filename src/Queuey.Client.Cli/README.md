@@ -96,16 +96,20 @@ asks for your email (Enter takes `developer@queuey.localhost`), and the first
 nowhere; Enter, or no terminal, gives a generated one, kept in `developer.json`
 in the folder. The first `start` creates you in Keycloak, makes you the
 installation's owner, and makes the installation's key for your workspace, kept
-in `app-key.json`; later starts reuse it without your password. For the
-installation in `~/.queuey/server` it writes the CLI profile `local`, so
-`queuey --profile local …` works right away; a `local` that names another host is
-left alone. It ends with the console's address and who signs in, and the
-installation's MCP address (`http://127.0.0.1:8080/mcp`) with a line that adds it
-to an AI client: without a key when the installation's sign-in service is on, else
-with `X-Api-Key` from `queuey server key`. The key is never printed unless you ask
-with `--show-secret`. Then it sends one event in
-through the ingress and checks that a receiver on this machine gets it. The test
-signs in as you, so with a password you chose, later starts skip it and say why.
+in `app-key.json`; later starts reuse it without your password. The key publishes
+and administers the workspace's queues; it does not read events. With it, `start`
+sends one event in through the ingress and checks that a receiver on this machine
+gets it, on every start, whichever password you have. For the installation in
+`~/.queuey/server` it writes the CLI profile `local`, so `queuey --profile local …`
+works right away; a `local` that names another host is left alone. It ends with
+the console's address and who signs in, what the key may do, and the installation's
+MCP address (`http://127.0.0.1:8080/mcp`) with a line that adds it to an AI client.
+When the installation's sign-in service is on, that line has no key, and
+`queuey login --api-base http://127.0.0.1:8080` signs the CLI in as you for events
+and the rest. Leave out `--profile local` there: a profile's key wins over a login.
+Without the sign-in service, the line sends `X-Api-Key` from `queuey server key`,
+and you read events in the console. The key is never printed unless you ask with
+`--show-secret`.
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often
 `172.17.0.1`), so a receiver must listen on that address or on all interfaces, not on
