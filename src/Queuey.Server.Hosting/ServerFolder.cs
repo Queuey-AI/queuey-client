@@ -275,19 +275,34 @@ internal sealed class ServerFolder
         """;
 
     /// <summary>
-    /// Writes a file only the user may read, as the client secret and the developer's password are. It is created with that
-    /// mode, so it is never readable by others, not even for the moment between writing and a chmod.
+    /// Writes a file only the user may read, as the client secret, the developer's password and the installation's key are.
+    /// A new file next to it is created with that mode, so it is never readable by others, not even for the moment between
+    /// writing and a chmod, and then moved over the old one, so a crash never leaves the file half written or gone.
     /// </summary>
+    // 2026-12-05: fila ble slettet og laget på nytt, så en avbrutt skriving kunne miste nøkkelen.
     public static void WritePrivate(string path, string content)
     {
-        if (System.IO.File.Exists(path))
-            System.IO.File.Delete(path);
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows())
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using var stream = new FileStream(path, options);
-        using var writer = new StreamWriter(stream);
-        writer.Write(content);
+        string temp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,
+            $".{System.IO.Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(content);
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            System.IO.File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            try { System.IO.File.Delete(temp); } catch (IOException) { }
+            throw;
+        }
     }
 
     /// <summary>

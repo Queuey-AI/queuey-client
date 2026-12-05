@@ -226,6 +226,108 @@ internal static class UserProfiles
         }
     }
 
+    /// <summary>What <see cref="WriteInstallation"/> did with the profile.</summary>
+    internal enum InstallationProfile
+    {
+        /// <summary>The profile was written: it was not there, or it named the installation and something in it changed.</summary>
+        Written,
+
+        /// <summary>The profile named the installation with these values already; the file was not touched.</summary>
+        Unchanged,
+
+        /// <summary>The profile names another API host, so it was left as it was.</summary>
+        PointsElsewhere,
+
+        /// <summary>
+        /// The profile names the installation and has an <c>apiKey</c>, which was to be left out so a login is used: the key
+        /// is not removed without the person, and the profile was left as it was.
+        /// </summary>
+        KeyWins,
+
+        /// <summary>
+        /// The profile names the installation and has an <c>apiKey</c> that is neither the installation's key nor the one it
+        /// had before this start: the person put it there, so it was left as it was.
+        /// </summary>
+        OtherKey,
+
+        /// <summary>
+        /// The profile names the installation and has no <c>apiKey</c>, and this machine has a login for its API host: a key
+        /// would win over that login, so the profile was left as it was.
+        /// </summary>
+        LoggedIn,
+    }
+
+    /// <summary>
+    /// Writes profile <paramref name="profile"/> for a Queuey on this machine that <c>queuey server start</c> runs: its API and
+    /// ingress hosts, its workspace and account, and its key, or no key when <paramref name="apiKey"/> is null, so the
+    /// person's login is used (<c>queuey login --profile</c>). A profile that names another API host (or none, which is
+    /// Queuey's own) is someone else's and stays as it was; <c>Elsewhere</c> is that host. A profile for the installation that
+    /// has a key when none is wanted stays as it was too (<see cref="InstallationProfile.KeyWins"/>), and so does one with a key
+    /// that is neither <paramref name="apiKey"/> nor <paramref name="previousKey"/>, the installation's key before this start
+    /// (<see cref="InstallationProfile.OtherKey"/>). A profile for the installation without a key does not get one when
+    /// <paramref name="loggedIn"/> says the person has a login for its API host (<see cref="InstallationProfile.LoggedIn"/>).
+    /// Every other profile, and every other field of this one, stays. The file is checked, and written, as
+    /// <see cref="WriteLogin"/> does.
+    /// </summary>
+    // 2026-12-05: `queuey --profile local …` skal virke rett etter første start. Nøkkelen står der profiler har den (apiKey i
+    // config.json, 0600); credentials.json har bare tokenene fra queuey login. Med innloggingstjenesten på skrives profilen uten
+    // nøkkel, for en nøkkel vinner over innloggingen og henter ikke lagrede eventer. En nøkkel personen selv har lagt i
+    // profilen, byttes aldri ut (samme dag). En profil uten nøkkel som brukes med en innlogging, får heller ingen: nøkkelen ville
+    // vunnet over innloggingen, og personen ville handlet som nøkkelen uten å ha valgt det.
+    internal static (InstallationProfile Outcome, string Path, string? Elsewhere) WriteInstallation(
+        string profile, Func<string, string?> env, string? apiKey, string license, string tenant, string apiBase, string ingressBase,
+        string? previousKey = null, bool loggedIn = false)
+    {
+        string path = PathOf(env);
+        string target = Path.GetFullPath(path);
+        JsonObject root = new();
+        if (File.Exists(path))
+        {
+            target = EnsureOnlyTheUserCanReachIt(path);
+            _ = Read(path);
+            root = JsonNode.Parse(File.ReadAllText(target), documentOptions: new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            }) as JsonObject ?? new JsonObject();
+        }
+
+        if (root["profiles"] is not JsonObject profiles)
+            root["profiles"] = profiles = new JsonObject();
+
+        var wanted = new List<(string Name, string Value)> { ("license", license), ("tenant", tenant), ("apiBase", apiBase), ("ingressBase", ingressBase) };
+        if (apiKey is not null)
+            wanted.Insert(0, ("apiKey", apiKey));
+        if (profiles[profile] is JsonObject entry)
+        {
+            string? had = Text(entry, "apiBase");
+            if (!string.Equals(had?.Trim().TrimEnd('/'), apiBase.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                return (InstallationProfile.PointsElsewhere, path, had ?? "Queuey's own API host");
+            // En nøkkel fra en tidligere start fjernes ikke i det stille: den som kaller, sier at den vinner og hvordan den fjernes.
+            string? hadKey = Text(entry, "apiKey");
+            if (apiKey is null && hadKey is not null)
+                return (InstallationProfile.KeyWins, path, null);
+            if (apiKey is not null && hadKey is not null && hadKey != apiKey && hadKey != previousKey)
+                return (InstallationProfile.OtherKey, path, null);
+            if (apiKey is not null && hadKey is null && loggedIn)
+                return (InstallationProfile.LoggedIn, path, null);
+            if (wanted.All(w => string.Equals(Text(entry, w.Name), w.Value, StringComparison.Ordinal)))
+                return (InstallationProfile.Unchanged, path, null);
+        }
+        else
+        {
+            profiles[profile] = entry = new JsonObject();
+        }
+
+        foreach (var (name, value) in wanted)
+            entry[name] = value;
+        PrivateFiles.WriteAllText(target, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return (InstallationProfile.Written, path, null);
+
+        static string? Text(JsonObject entry, string name)
+            => entry[name] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text) ? text : null;
+    }
+
     /// <summary>
     /// The file to read for <paramref name="path"/>: the file a link finally points to, or the path itself. Throws when
     /// anyone but the user running the CLI can reach that file: another user owns it, others may read or write it, or a

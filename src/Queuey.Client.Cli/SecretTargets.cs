@@ -41,12 +41,14 @@ internal abstract class SecretTarget
 
     /// <summary>
     /// The target <paramref name="write"/> names, checked before anything is minted or stored: a value that cannot be written
-    /// is a key that has to be revoked. Throws a usage or configuration error when it cannot take a secret.
+    /// is a key that has to be revoked. Throws a usage or configuration error when it cannot take a secret, which ends with
+    /// <paramref name="nothingDone"/> when it is given (a command that mints nothing, such as <c>server key</c>, says what it
+    /// did not do), and names <paramref name="secret"/> as what a file would get.
     /// </summary>
-    public static SecretTarget Parse(string write)
+    public static SecretTarget Parse(string write, string? nothingDone = null, string? secret = null)
         => string.Equals(write.Trim(), UserSecretsWord, StringComparison.OrdinalIgnoreCase)
-            ? UserSecretsTarget.ForWorkingFolder()
-            : new FileTarget(write, EnvFile.Check(write));
+            ? UserSecretsTarget.ForWorkingFolder(nothingDone ?? UserSecretsTarget.NothingMintedOrStored)
+            : new FileTarget(write, EnvFile.Check(write, nothingDone ?? EnvFile.NothingMinted, secret ?? EnvFile.SigningSecret));
 
     /// <summary>
     /// The target that fits the project in <paramref name="folder"/>: user-secrets for a .NET project with a
@@ -94,6 +96,9 @@ internal sealed class UserSecretsTarget : SecretTarget
     /// <summary>The working folder the project is looked for in. A seam for tests.</summary>
     internal static Func<string> WorkingFolder { get; set; } = Directory.GetCurrentDirectory;
 
+    /// <summary>What a check that fails says when the command would have minted the secret and stored it.</summary>
+    internal const string NothingMintedOrStored = "Nothing was minted or stored.";
+
     private static readonly Regex UserSecretsId = new(@"<UserSecretsId>\s*([^<\s]+)\s*</UserSecretsId>", RegexOptions.CultureInvariant);
 
     private readonly string _project;
@@ -121,22 +126,22 @@ internal sealed class UserSecretsTarget : SecretTarget
     /// </summary>
     // Security-review av #69 (B2): en regex på csproj var hele forsjekken, så en feil i user-secrets ble først oppdaget etter
     // at Queuey var endret.
-    internal static UserSecretsTarget ForWorkingFolder()
+    internal static UserSecretsTarget ForWorkingFolder(string nothingDone = NothingMintedOrStored)
     {
         string folder = WorkingFolder();
         string[] projects = Projects(folder);
         if (projects.Length == 0)
             throw new CliUsageException("no_project",
-                "--write user-secrets sets the secrets of the .NET project in this folder, and there is none (no .csproj). Nothing was minted or stored.",
+                $"--write user-secrets sets the secrets of the .NET project in this folder, and there is none (no .csproj). {nothingDone}",
                 "Run the command in the project's folder, or write to a file instead: --write .env.");
         if (projects.Length > 1)
             throw new CliUsageException("several_projects",
                 $"--write user-secrets needs one .NET project in this folder, and there are {projects.Length}: " +
-                $"{string.Join(", ", projects.Select(p => TerminalText.Line(Path.GetFileName(p))))}. Nothing was minted or stored.",
+                $"{string.Join(", ", projects.Select(p => TerminalText.Line(Path.GetFileName(p))))}. {nothingDone}",
                 "Run the command in the folder of the project that publishes or receives.");
 
         string dotnet = GitSource.FindExecutable("dotnet", PathVariable())
-                        ?? throw new QueueyConfigurationException("--write user-secrets runs `dotnet user-secrets`, and no dotnet was found on PATH. Nothing was minted or stored.")
+                        ?? throw new QueueyConfigurationException($"--write user-secrets runs `dotnet user-secrets`, and no dotnet was found on PATH. {nothingDone}")
                         {
                             SuggestedAction = "Install the .NET SDK, or write to a file: --write .env.",
                         };
@@ -150,7 +155,7 @@ internal sealed class UserSecretsTarget : SecretTarget
         }
         catch (IOException ex)
         {
-            throw new QueueyConfigurationException($"`dotnet user-secrets list` could not run: {ex.Message} Nothing was minted or stored.")
+            throw new QueueyConfigurationException($"`dotnet user-secrets list` could not run: {ex.Message} {nothingDone}")
             {
                 SuggestedAction = "Check the .NET SDK, or write to a file: --write .env.",
             };
@@ -160,8 +165,8 @@ internal sealed class UserSecretsTarget : SecretTarget
             // Utdataene vises ikke: de kan sitere hemmeligheter. Mangler id-en, sier dotnet det med navnet på egenskapen.
             bool noId = output.Contains("UserSecretsId", StringComparison.Ordinal);
             throw new QueueyConfigurationException(noId
-                ? $"{TerminalText.Line(Path.GetFileName(project))} has no UserSecretsId, so it has no user secrets to set. Nothing was minted or stored."
-                : $"`dotnet user-secrets list` failed for {TerminalText.Line(Path.GetFileName(project))} (exit {exit}), so its user secrets cannot be set. Nothing was minted or stored.")
+                ? $"{TerminalText.Line(Path.GetFileName(project))} has no UserSecretsId, so it has no user secrets to set. {nothingDone}"
+                : $"`dotnet user-secrets list` failed for {TerminalText.Line(Path.GetFileName(project))} (exit {exit}), so its user secrets cannot be set. {nothingDone}")
             {
                 SuggestedAction = noId
                     ? "Add one with `dotnet user-secrets init` in the project's folder, then run the command again. Or write to a file: --write .env."
