@@ -257,15 +257,19 @@ internal static class ServerCommand
         {
             noKey = "the installation is frozen, so it makes no new key";
         }
-        string profile = LocalProfileLine(folder, key, noKey);
+        // Innloggingstjenesten avgjør profilen: med den logger personen inn i profilen local og får alt de selv kan; uten den
+        // står nøkkelen der, som er det eneste CLI-en kan bruke.
+        bool signIn = await SignInIsOnAsync(http, ports, ct);
+        string profile = LocalProfileLine(folder, key, noKey, signIn);
 
         if (testDelivery)
             await TestDeliveryAsync(folder, key, noKey, http, ct);
 
-        bool signIn = await SignInIsOnAsync(http, ports, ct);
         Console.WriteLine();
         Console.WriteLine(profile);
-        foreach (string line in KeyLines(ports, key, signIn).Concat(McpLines(ports, signIn)))
+        if (key is not null)
+            Console.WriteLine(AppLine);
+        foreach (string line in McpLines(ports, signIn))
             Console.WriteLine(line);
         return ExitCodes.Success;
     }
@@ -296,6 +300,13 @@ internal static class ServerCommand
                               "What runs keeps running; `queuey server status` says why it is frozen.");
             return;
         }
+        // Bare en arkivert server-test finnes: den tas ikke tilbake uten personen, og ingressen tar ikke imot til den.
+        catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.ArchivedCode)
+        {
+            Console.WriteLine($"skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
+                              "Restore the queue in the console to run the test again.");
+            return;
+        }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
                           (result.StillDelivering is null ? $"(queue {TestDelivery.QueueName}, now set to log only)." : $"(queue {TestDelivery.QueueName})."));
         if (result.StillDelivering is { } why)
@@ -303,27 +314,36 @@ internal static class ServerCommand
                                     $"set it to log only in the console (setting it failed: {why}).");
     }
 
-    // Profilen local: bare for installasjonen i standardmappen, og bare når den ikke peker et annet sted. Linjen sier hva som
-    // skjedde. En profil som ikke kan skrives, feiler ikke starten: installasjonen kjører.
-    private static string LocalProfileLine(ServerFolder folder, AppKeyRecord? key, string? noKey)
+    // Profilen local: bare for installasjonen i standardmappen, og bare når den ikke peker et annet sted. Med
+    // innloggingstjenesten på skrives den uten nøkkel, så `queuey login --profile local` gir personen alt de selv kan: en
+    // nøkkel i profilen vinner over innloggingen (Logins.Attach) og leser ikke eventer. Login finner adressen i profilen
+    // (LoginCommand.Connection, CliConfig.ResolveProfile). Linjen sier hva som skjedde. En profil som ikke kan skrives,
+    // feiler ikke starten: installasjonen kjører.
+    private static string LocalProfileLine(ServerFolder folder, AppKeyRecord? key, string? noKey, bool signIn)
     {
+        LocalPorts ports = folder.Ports;
+        string here = signIn ? $" `queuey login --api-base {ports.ApiUrl}` signs the CLI in to this one." : "";
         string defaultFolder = DefaultFolder();
         if (!string.Equals(folder.Path, defaultFolder, StringComparison.Ordinal))
-            return $"CLI: the profile {LocalProfile} is only written for the installation in {defaultFolder}; " +
-                   "`queuey server key` gives you this one's key.";
+            return $"CLI: the profile {LocalProfile} is only written for the installation in {defaultFolder}.{here}";
         if (key is null)
-            return $"CLI: no profile {LocalProfile}: {noKey}.";
+            return $"CLI: no profile {LocalProfile}: {noKey}.{here}";
 
-        LocalPorts ports = folder.Ports;
         try
         {
-            var (outcome, path, elsewhere) = UserProfiles.WriteInstallation(LocalProfile, CliHost.Env, key.ApiKey, key.License, key.Tenant,
-                ports.ApiUrl, ports.IngressUrl);
-            return outcome == UserProfiles.InstallationProfile.PointsElsewhere
-                ? $"CLI: the profile {LocalProfile} in {path} points to {TerminalText.Line(elsewhere ?? "")}, so it was left as it is. " +
-                  "`queuey server key --write <file>` gives you this installation's key."
-                : $"CLI: `queuey --profile {LocalProfile} …` works with this installation and its key (in {path}), such as " +
-                  $"`queuey --profile {LocalProfile} whoami`.";
+            var (outcome, path, elsewhere) = UserProfiles.WriteInstallation(LocalProfile, CliHost.Env, signIn ? null : key.ApiKey,
+                key.License, key.Tenant, ports.ApiUrl, ports.IngressUrl);
+            return outcome switch
+            {
+                UserProfiles.InstallationProfile.PointsElsewhere =>
+                    $"CLI: the profile {LocalProfile} in {path} points to {TerminalText.Line(elsewhere ?? "")}, so it was left as it is.{here}",
+                UserProfiles.InstallationProfile.KeyWins =>
+                    $"CLI: the profile {LocalProfile} in {path} has an apiKey, which wins over a login. To work as yourself, remove " +
+                    $"\"apiKey\" from it, then run `queuey login --profile {LocalProfile}`.",
+                _ when signIn =>
+                    $"CLI: `queuey login --profile {LocalProfile}`, approved once in the browser, and `queuey --profile {LocalProfile} …` works as you.",
+                _ => $"CLI: `queuey --profile {LocalProfile} …` works now, with the installation's key (in {path}).",
+            };
         }
         catch (Exception ex) when (ex is QueueyConfigurationException or CliFileException)
         {
@@ -331,23 +351,11 @@ internal static class ServerCommand
         }
     }
 
-    // Hva nøkkelen kan, rett ut: en startnøkkel (ProducerAdmin for arbeidsområdet) publiserer og administrerer køene, men leser
-    // ikke eventer. Resten gjør personen selv: med `queuey login` når innloggingstjenesten svarer, ellers i konsollet. Ikke
-    // `queuey login --profile local`: en profil med apiKey bruker nøkkelen, og innloggingen ville aldri blitt brukt der
-    // (Logins.Attach, UserProfiles.WriteLogin).
-    internal static IReadOnlyList<string> KeyLines(LocalPorts ports, AppKeyRecord? key, bool signIn)
-    {
-        if (key is null)
-            return Array.Empty<string>();
-        return new[]
-        {
-            $"  The key publishes to workspace {key.Tenant} and administers its queues; it does not read events.",
-            signIn
-                ? $"  For events and the rest, sign the CLI in as yourself: queuey login --api-base {ports.ApiUrl} " +
-                  $"(without --profile {LocalProfile}, whose key wins over a login)."
-                : $"  Read events in the console ({ports.ConsoleUrl}).",
-        };
-    }
+    // Hva nøkkelen kan, sagt én gang: en startnøkkel (ProducerAdmin for arbeidsområdet) publiserer og administrerer køene,
+    // men leser ikke eventer.
+    private const string AppLine =
+        "App: `queuey server key --write .env` gives an app the installation's key, which publishes and administers the " +
+        "workspace's queues but does not read events.";
 
     // MCP: med innloggingstjenesten på (/.well-known/oauth-authorization-server svarer) logger klienten inn i nettleseren, og
     // linjen har ingen nøkkel. Uten den tar /mcp bare en API-nøkkel, i X-Api-Key. Nøkkelen selv står aldri i teksten.

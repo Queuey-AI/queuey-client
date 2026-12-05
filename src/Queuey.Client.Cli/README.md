@@ -100,16 +100,18 @@ in `app-key.json`; later starts reuse it without your password. The key publishe
 and administers the workspace's queues; it does not read events. With it, `start`
 sends one event in through the ingress and checks that a receiver on this machine
 gets it, on every start, whichever password you have. For the installation in
-`~/.queuey/server` it writes the CLI profile `local`, so `queuey --profile local …`
-works right away; a `local` that names another host is left alone. It ends with
-the console's address and who signs in, what the key may do, and the installation's
-MCP address (`http://127.0.0.1:8080/mcp`) with a line that adds it to an AI client.
-When the installation's sign-in service is on, that line has no key, and
-`queuey login --api-base http://127.0.0.1:8080` signs the CLI in as you for events
-and the rest. Leave out `--profile local` there: a profile's key wins over a login.
-Without the sign-in service, the line sends `X-Api-Key` from `queuey server key`,
-and you read events in the console. The key is never printed unless you ask with
-`--show-secret`.
+`~/.queuey/server` it writes the CLI profile `local` (the addresses, the workspace and
+the account). When the installation's sign-in service is on, the profile has no key:
+run `queuey login --profile local` once, approve it in the browser, and
+`queuey --profile local …` works as you, events included. A key already in the
+profile stays, since a key wins over a login, and `start` says how to remove it.
+Without the sign-in service the profile has the key, and `queuey --profile local …`
+works at once. A `local` that names another host is left alone. It ends with the
+console's address and who signs in, one line for the CLI, one for an app
+(`queuey server key --write .env`), and the installation's MCP address
+(`http://127.0.0.1:8080/mcp`) with a line that adds it to an AI client: without a key
+when the sign-in service is on, else with `X-Api-Key` from `queuey server key`. The
+key is never printed unless you ask with `--show-secret`.
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often
 `172.17.0.1`), so a receiver must listen on that address or on all interfaces, not on

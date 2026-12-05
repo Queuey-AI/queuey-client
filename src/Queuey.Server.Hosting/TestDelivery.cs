@@ -40,6 +40,12 @@ internal static class TestDelivery
 
     /// <summary>The API's error code when the installation is frozen and refuses every change.</summary>
     public const string FrozenCode = "installation_frozen";
+
+    /// <summary>
+    /// The API's error code for a change to an archived queue, and the code the test fails with when the queue
+    /// <c>server-test</c> is there only archived: nothing is sent, and the caller says the test was skipped.
+    /// </summary>
+    public const string ArchivedCode = "queue_archived";
     private const int DeliverMode = 3;      // QueueMode.Deliver
     private const int LogOnlyMode = 1;      // QueueMode.LogOnly
 
@@ -147,13 +153,18 @@ internal static class TestDelivery
     // Køen server-test i arbeidsområdet, laget første gang. Modusen settes av testen selv, hver gang. Lages med PUT /queues
     // (apply), som autoriseres mot arbeidsområdet i kroppen: POST /queues krever hele lisensen, og nøkkelen gjelder ett
     // arbeidsområde. Apply lager køen bare når den mangler, og rører ikke modus eller levering.
+    // En arkivert server-test tas ikke tilbake her: arkiveringen var et valg (eller en mindre plan), og ingressen og
+    // endringene svarer queue_archived for den. Apply ville funnet den arkiverte på navnet, så testen stopper før noe sendes.
     private static async Task<string> QueueAsync(LocalApi api, string tenant, CancellationToken ct)
     {
         using var queues = await api.GetJsonAsync($"/tenants/{tenant}/queues", ct);
-        if (queues.RootElement.ValueKind == JsonValueKind.Array
-            && queues.RootElement.EnumerateArray().FirstOrDefault(q => LocalWorkspace.Str(q, "displayName") == QueueName && !Archived(q)) is
-                { ValueKind: JsonValueKind.Object } found)
+        var named = queues.RootElement.ValueKind == JsonValueKind.Array
+            ? queues.RootElement.EnumerateArray().Where(q => LocalWorkspace.Str(q, "displayName") == QueueName).ToList()
+            : new List<JsonElement>();
+        if (named.FirstOrDefault(q => !Archived(q)) is { ValueKind: JsonValueKind.Object } found)
             return LocalWorkspace.Str(found, "publicId");
+        if (named.Count > 0)
+            throw new QueueyException($"The queue {QueueName} in workspace {tenant} is archived.", 409, ArchivedCode);
 
         using var queue = await api.SendAsync(HttpMethod.Put, "/queues", new { tenantPublicId = tenant, displayName = QueueName }, ct);
         return queue.RootElement.GetProperty("publicId").GetString()!;

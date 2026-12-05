@@ -27,13 +27,16 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   `user-secrets`) writes it with the addresses, the workspace and the account, `--show-secret` prints it, and without
   either no secret is printed. `--json` too.
 - `queuey server start` writes the CLI profile `local` for the installation in `~/.queuey/server` (its API and ingress,
-  workspace, account and key, in `~/.queuey/config.json`), so `queuey --profile local …` works right after it. A profile
-  `local` that names another API host is left as it is, and start says so.
-- `queuey server start` ends with the console's address and who signs in, the profile and what its key may do, and the
-  installation's MCP address with a line that adds it to an AI client. When the installation's sign-in service answers
-  `/.well-known/oauth-authorization-server`, the line has no key, and `queuey login --api-base <api>` signs the CLI in
-  for events and the rest (not under `--profile local`, whose key wins over a login). Otherwise the line sends
-  `X-Api-Key` from `queuey server key`, and events are read in the console. The key itself is never in the text. `queuey server status` shows the MCP address and who
+  workspace and account, in `~/.queuey/config.json`). When the installation's sign-in service is on, the profile has no
+  key: `queuey login --profile local`, approved once in the browser, makes `queuey --profile local …` work as you. A key
+  already in the profile is left there, and start says that it wins over a login and how to remove it. Without the
+  sign-in service the profile gets the installation's key, so `queuey --profile local …` works right after start. A
+  profile `local` that names another API host is left as it is, and start says so.
+- `queuey server start` ends with the console's address and who signs in, one line for the CLI, one for an app (the
+  installation's key from `queuey server key`, and what it may do), and the installation's MCP address with a line that
+  adds it to an AI client: without a key when the installation's sign-in service answers
+  `/.well-known/oauth-authorization-server`, else with `X-Api-Key` from `queuey server key`. The key itself is never in
+  the text. `queuey server status` shows the MCP address and who
   signs in.
 
 ### Changed
@@ -41,7 +44,7 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 - The test delivery in `queuey server start` runs with the installation's key instead of signing in as you, so it runs
   on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
   no longer reads the event's status back, which the key may not: the receiver getting the event with the test's nonce
-  is the proof.
+  is the proof. When `server-test` is there only archived, the test is skipped and says so; the queue stays archived.
 - `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
   `QueueyServerOptions` and `AddQueuey` name 1.0.1 too.
 - The CLI README's license section names the activation link in the installation's console, describes Free,
@@ -111,7 +114,7 @@ The first stable release. Every package is 1.0.0 and is released together with t
 - The test delivery in `queuey server start` runs with the installation's key instead of signing in as you, so it runs
   on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
   no longer reads the event's status back, which the key may not: the receiver getting the event with the test's nonce
-  is the proof.
+  is the proof. When `server-test` is there only archived, the test is skipped and says so; the queue stays archived.
 - The packages are stable versions on NuGet. `--prerelease` is no longer needed in `dotnet add package` or
   `dotnet tool install`.
 - Queuey.Client.Waas: `CredentialResult`'s properties are `init`, as every other result type's are.

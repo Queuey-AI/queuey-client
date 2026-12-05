@@ -237,18 +237,27 @@ internal static class UserProfiles
 
         /// <summary>The profile names another API host, so it was left as it was.</summary>
         PointsElsewhere,
+
+        /// <summary>
+        /// The profile names the installation and has an <c>apiKey</c>, which was to be left out so a login is used: the key
+        /// is not removed without the person, and the profile was left as it was.
+        /// </summary>
+        KeyWins,
     }
 
     /// <summary>
     /// Writes profile <paramref name="profile"/> for a Queuey on this machine that <c>queuey server start</c> runs: its API and
-    /// ingress hosts, its workspace and account, and its key. A profile that names another API host (or none, which is
-    /// Queuey's own) is someone else's and stays as it was; <c>Elsewhere</c> is that host. Every other profile, and every other
-    /// field of this one, stays too. The file is checked, and written, as <see cref="WriteLogin"/> does.
+    /// ingress hosts, its workspace and account, and its key, or no key when <paramref name="apiKey"/> is null, so the
+    /// person's login is used (<c>queuey login --profile</c>). A profile that names another API host (or none, which is
+    /// Queuey's own) is someone else's and stays as it was; <c>Elsewhere</c> is that host. A profile for the installation that
+    /// has a key when none is wanted stays as it was too (<see cref="InstallationProfile.KeyWins"/>). Every other profile,
+    /// and every other field of this one, stays. The file is checked, and written, as <see cref="WriteLogin"/> does.
     /// </summary>
     // Spor A (selfhost første start, 2026-12-05): `queuey --profile local …` skal virke rett etter første start. Nøkkelen står der
-    // profiler har den (apiKey i config.json, 0600); credentials.json har bare tokenene fra queuey login.
+    // profiler har den (apiKey i config.json, 0600); credentials.json har bare tokenene fra queuey login. Oppfølging 2 samme dag:
+    // med innloggingstjenesten på skrives profilen uten nøkkel, for en nøkkel vinner over innloggingen og leser ikke eventer.
     internal static (InstallationProfile Outcome, string Path, string? Elsewhere) WriteInstallation(
-        string profile, Func<string, string?> env, string apiKey, string license, string tenant, string apiBase, string ingressBase)
+        string profile, Func<string, string?> env, string? apiKey, string license, string tenant, string apiBase, string ingressBase)
     {
         string path = PathOf(env);
         string target = Path.GetFullPath(path);
@@ -267,13 +276,18 @@ internal static class UserProfiles
         if (root["profiles"] is not JsonObject profiles)
             root["profiles"] = profiles = new JsonObject();
 
-        var wanted = new[] { ("apiKey", apiKey), ("license", license), ("tenant", tenant), ("apiBase", apiBase), ("ingressBase", ingressBase) };
+        var wanted = new List<(string Name, string Value)> { ("license", license), ("tenant", tenant), ("apiBase", apiBase), ("ingressBase", ingressBase) };
+        if (apiKey is not null)
+            wanted.Insert(0, ("apiKey", apiKey));
         if (profiles[profile] is JsonObject entry)
         {
             string? had = Text(entry, "apiBase");
             if (!string.Equals(had?.Trim().TrimEnd('/'), apiBase.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
                 return (InstallationProfile.PointsElsewhere, path, had ?? "Queuey's own API host");
-            if (wanted.All(w => string.Equals(Text(entry, w.Item1), w.Item2, StringComparison.Ordinal)))
+            // En nøkkel fra en tidligere start fjernes ikke i det stille: den som kaller, sier at den vinner og hvordan den fjernes.
+            if (apiKey is null && Text(entry, "apiKey") is not null)
+                return (InstallationProfile.KeyWins, path, null);
+            if (wanted.All(w => string.Equals(Text(entry, w.Name), w.Value, StringComparison.Ordinal)))
                 return (InstallationProfile.Unchanged, path, null);
         }
         else

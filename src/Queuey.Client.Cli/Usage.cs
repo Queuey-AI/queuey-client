@@ -824,17 +824,20 @@ SERVER
                  events sent to it later are logged. A test that fails leaves it delivering.
                  --no-test skips the test. Exit 0 only when the event arrived or the test was
                  skipped. A frozen installation refuses the changes the test makes, and a new
-                 key, so start skips them and says so. For the installation in ~/.queuey/server,
-                 start writes the CLI profile local in ~/.queuey/config.json (the API and
-                 ingress, the workspace, the account and the key), so `queuey --profile local …`
-                 works; a profile local that names another API host is left as it is, and start
-                 says so. It ends with the console's address and who signs in, the profile and
-                 what its key may do, and the installation's MCP address (<api>/mcp) with a line
-                 that adds it to an AI client. When the installation's sign-in service is on, that
-                 line has no key, and `queuey login --api-base <api>` signs the CLI in as you for
-                 events and the rest (not under --profile local, whose key wins over a login);
-                 otherwise the line sends X-Api-Key from `queuey server key`, and events are read
-                 in the console. The key is never shown.
+                 key, so start skips them and says so; a server-test that is only there archived
+                 is skipped too, and stays archived. For the installation in ~/.queuey/server,
+                 start writes the CLI profile local in ~/.queuey/config.json: the API and
+                 ingress, the workspace and the account. When the installation's sign-in service
+                 is on, the profile has no key: `queuey login --profile local`, approved once in
+                 the browser, makes `queuey --profile local …` work as you. A key already in it
+                 stays, and start says it wins over a login and how to remove it. Without the
+                 sign-in service the profile has the key, so `queuey --profile local …` works at
+                 once. A profile local that names another API host is left as it is, and start
+                 says so. It ends with the console's address and who signs in, one line for the
+                 CLI, one for an app (`queuey server key`), and the installation's MCP address
+                 (<api>/mcp) with a line that adds it to an AI client: without a key when the
+                 sign-in service is on, else with X-Api-Key from `queuey server key`. The key is
+                 never shown.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the

@@ -607,6 +607,31 @@ public sealed class LoginCommandTests : IDisposable
     }
 
 
+    // Spor A, oppfølging 2 (2026-12-05): `queuey server start` skriver profilen local uten nøkkel og sier
+    // `queuey login --profile local`, uten --api-base. Login finner verten i profilen og beholder arbeidsområdet.
+    [Fact]
+    public async Task Login_with_the_profile_a_local_installation_wrote_finds_its_host_there_and_keeps_its_workspace()
+    {
+        Directory.CreateDirectory(_queuey);
+        UserProfilesTests.WriteUserConfig(_queuey, """
+            {"profiles":{"local":{"license":"lic_new","tenant":"ten_local","apiBase":"http://127.0.0.1:8080","ingressBase":"http://127.0.0.1:8081"}}}
+            """);
+        var server = new FakeAuthServer { IngressBase = null };
+        server.Workspaces.Add(FakeAuthServer.Workspace("ten_local", "Local", null));
+        server.PollAnswers.Enqueue("approve");
+
+        CliRun run = await Run(server, "login", "--profile", "local", "--wait", "--json");
+
+        Assert.True(run.Exit == ExitCodes.Success, run.Stdout + run.Stderr);
+        Assert.All(server.Handler.Requests, r => Assert.Equal("127.0.0.1:8080", r.Uri.Authority));
+        JsonNode local = JsonNode.Parse(File.ReadAllText(UserFile))!["profiles"]!["local"]!;
+        Assert.Equal("ten_local", (string?)local["tenant"]);
+        Assert.Equal("lic_new", (string?)local["license"]);
+        Assert.Equal("http://127.0.0.1:8081", (string?)local["ingressBase"]);
+        Assert.Null(local["apiKey"]);
+        Assert.False(Line(run.Stdout, 1).GetProperty("profileApiKeyWins").GetBoolean());
+    }
+
     [Fact]
     public async Task Login_with_a_profile_writes_the_license_hosts_and_its_environments_workspace_and_leaves_other_profiles()
     {

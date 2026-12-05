@@ -662,6 +662,24 @@ public sealed partial class ServerCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task A_test_queue_that_is_only_there_archived_skips_the_test_and_says_what_to_do()
+    {
+        await Init();
+        WriteDeveloper();
+        WriteKey();
+        var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
+            tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_old","name":"server-test","archivedAtUtc":"2026-11-01T00:00:00Z"}]}]""");
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Empty(api.Steps);
+        Assert.DoesNotContain("PUT /queues", api.Handler.Requests.Select(r => r.Key));
+        Assert.Contains("Test delivery … skipped: the queue server-test in workspace ten_1 is archived, so the test does not use it. " +
+                        "Restore the queue in the console to run the test again.", run.Stdout);
+    }
+
+    [Fact]
     public async Task An_event_that_never_reaches_the_receiver_fails_start_and_says_where_to_look()
     {
         await Init();

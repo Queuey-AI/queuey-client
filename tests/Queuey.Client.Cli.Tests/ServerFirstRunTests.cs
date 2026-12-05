@@ -416,14 +416,66 @@ public sealed partial class ServerCommandTests
         Assert.Equal("qak_prod.k", UserProfiles.Load("prod", name => env.GetValueOrDefault(name), out _).ApiKey);
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(config));
-        Assert.Contains("`queuey --profile local …` works with this installation", run.Stdout);
-        Assert.Contains("The key publishes to workspace ten_1 and administers its queues; it does not read events.", run.Stdout);
+        Assert.Contains($"CLI: `queuey --profile local …` works now, with the installation's key (in {config}).", run.Stdout);
+        Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key, which publishes and administers " +
+                        "the workspace's queues but does not read events.", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
 
         // Profilen er klar: whoami leser den uten å koble til.
         var whoami = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "whoami", "--profile", "local", "--json" }), env: env);
         Assert.Equal(ExitCodes.Success, whoami.Exit);
         Assert.Contains("ten_1", whoami.Stdout);
+    }
+
+    // Oppfølging 2 (2026-12-05): med innloggingstjenesten på skal `queuey --profile local …` gi full tilgang som personen
+    // selv etter én godkjenning, og en nøkkel i profilen ville vunnet over innloggingen.
+    [Fact]
+    public async Task With_the_sign_in_service_on_the_profile_local_has_no_key_and_the_text_says_to_log_in_to_it()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string config = Path.Combine(_root, "home", "config.json");
+        var env = new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config };
+        var api = new FakeQueuey(Owner, WithTestQueue) { SignIn = true };
+
+        var run = await Start(api, env, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        ConnectionProfile local = UserProfiles.Load("local", name => env.GetValueOrDefault(name), out _);
+        Assert.Null(local.ApiKey);
+        Assert.Equal("lic_mine", local.License);
+        Assert.Equal("ten_1", local.Tenant);
+        Assert.Equal("http://127.0.0.1:8080", local.ApiBase);
+        Assert.Equal("http://127.0.0.1:8081", local.IngressBase);
+        Assert.DoesNotContain("qak_", File.ReadAllText(config));
+        Assert.Contains("CLI: `queuey login --profile local`, approved once in the browser, and `queuey --profile local …` works as you.", run.Stdout);
+        Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key", run.Stdout);
+        // «does not read events» står én gang.
+        Assert.Single(run.Stdout.Split('\n'), line => line.Contains("does not read events", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task With_the_sign_in_service_on_a_key_already_in_the_profile_local_stays_and_the_text_says_how_to_remove_it()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string home = Path.Combine(_root, "home");
+        Directory.CreateDirectory(home);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        const string before = """{"profiles":{"local":{"apiKey":"qak_old.k","license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""";
+        string config = UserProfilesTests.WriteUserConfig(home, before);
+        var api = new FakeQueuey(Owner, WithTestQueue) { SignIn = true };
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config }, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(before, File.ReadAllText(config));
+        Assert.Contains($"CLI: the profile local in {config} has an apiKey, which wins over a login. To work as yourself, remove " +
+                        "\"apiKey\" from it, then run `queuey login --profile local`.", run.Stdout);
+        Assert.DoesNotContain("qak_old", run.Stdout + run.Stderr);
     }
 
     [Fact]
@@ -477,9 +529,8 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("MCP: http://127.0.0.1:8080/mcp", run.Stdout);
         Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp\n", run.Stdout.Replace("\r", ""));
-        // Nøkkelen leser ikke eventer, så resten går gjennom en innlogging, uten profilen local, der nøkkelen vinner.
-        Assert.Contains("For events and the rest, sign the CLI in as yourself: queuey login --api-base http://127.0.0.1:8080 " +
-                        "(without --profile local, whose key wins over a login).", run.Stdout);
+        // Utenfor standardmappen er det ingen profil local, så CLI-en logges inn på adressen.
+        Assert.Contains("`queuey login --api-base http://127.0.0.1:8080` signs the CLI in to this one.", run.Stdout);
         Assert.DoesNotContain("X-Api-Key", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
     }
@@ -497,7 +548,7 @@ public sealed partial class ServerCommandTests
         Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp --header 'X-Api-Key: ${QUEUEY_API_KEY}'", run.Stdout);
         Assert.Contains("`queuey server key --show-secret` prints it", run.Stdout);
         Assert.DoesNotContain("queuey login", run.Stdout);
-        Assert.Contains("Read events in the console (http://127.0.0.1:3000).", run.Stdout);
+        Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
         Assert.Contains("GET /.well-known/oauth-authorization-server", api.Handler.Requests.Select(r => r.Key));
     }
