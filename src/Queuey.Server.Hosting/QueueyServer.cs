@@ -131,7 +131,7 @@ public static class QueueyServer
     /// a new or empty folder), creates the developer, their account and workspace, and a key; later calls start it if it is
     /// stopped and return the same. Idempotent, and safe to call from two processes at once.
     /// </summary>
-    /// <exception cref="QueueyConfigurationException">Docker is missing, the installation's key was narrowed in the console
+    /// <exception cref="QueueyConfigurationException">Docker is missing, the installation's key was narrowed
     /// (it is kept, and the message says what to do), the folder holds another version or another
     /// installation, or the installation is no longer one for this machine only.</exception>
     /// <exception cref="QueueyException">It did not start, or did not get healthy in time.</exception>
@@ -212,7 +212,7 @@ internal enum KeptKeyState
     WorkspaceGone,
 
     /// <summary>
-    /// The API knows it, and it may no longer list its workspace's queues (403): someone narrowed it in the console. It is
+    /// The API knows it, and it may no longer list its workspace's queues (403): someone narrowed it through the API. It is
     /// kept as it is, and no new one is made.
     /// </summary>
     Narrowed,
@@ -312,8 +312,9 @@ internal static class AppKey
 
     /// <summary>What the person does about a narrowed key.</summary>
     public static string NarrowedAction(ServerFolder folder)
-        => $"Give the key its rights back in the console ({folder.Ports.ConsoleUrl}), or delete {folder.File(ServerFolder.AppKeyFile)} " +
-           "for a new key at the next start; the old one works until it is revoked in the console.";
+        => $"Delete {folder.File(ServerFolder.AppKeyFile)} for a new key at the next start; the old one works until it is revoked in the " +
+           $"console ({folder.Ports.ConsoleUrl}). To keep this key instead, give it its rights back through the API: the console does not " +
+           "change a key's rights.";
 
     // Innlogging som utvikleren. Et valgt passord står ikke i developer.json: det spørres om, tre forsøk, eller så feiler kallet
     // med hva personen gjør. Det som skrives inn, holdes bare i minnet.

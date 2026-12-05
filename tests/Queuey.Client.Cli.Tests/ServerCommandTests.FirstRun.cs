@@ -314,8 +314,9 @@ public sealed partial class ServerCommandTests
         Assert.Equal(profiles, File.ReadAllText(config));
         Assert.Contains("CLI: the profile local was not touched: the installation's key may no longer read the workspace's queues.", run.Stdout);
         Assert.Contains("Test delivery … skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
-                        "and does not run the test. Give the key its rights back in the console (http://127.0.0.1:3000), or delete " +
-                        $"{keyFile} for a new key at the next start; the old one works until it is revoked in the console.", run.Stdout);
+                        $"and does not run the test. Delete {keyFile} for a new key at the next start; the old one works until it is " +
+                        "revoked in the console (http://127.0.0.1:3000). To keep this key instead, give it its rights back through the API: " +
+                        "the console does not change a key's rights.", run.Stdout);
     }
 
     [Fact]
@@ -619,9 +620,9 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.False(File.Exists(config));
         Assert.Contains("CLI: the profile local was not touched: the installation's key may no longer read the workspace's queues. " +
-                        "Give the key its rights back in the console (http://127.0.0.1:3000), or delete " +
-                        $"{Path.Combine(_dir, "app-key.json")} for a new key at the next start; the old one works until it is revoked in the console.",
-                        run.Stdout);
+                        $"Delete {Path.Combine(_dir, "app-key.json")} for a new key at the next start; the old one works until it is revoked " +
+                        "in the console (http://127.0.0.1:3000). To keep this key instead, give it its rights back through the API: the " +
+                        "console does not change a key's rights.", run.Stdout);
         Assert.DoesNotContain("works now, with the installation's key", run.Stdout);
     }
 

@@ -819,8 +819,8 @@ SERVER
                     or search stored events; commands that do, need `queuey login`. A key the
                     API refuses (401), or whose workspace is gone (404), is replaced by signing
                     in as you, and start says so; with a password you chose and no terminal,
-                    start fails and says what to do. A key someone narrowed in the console
-                    (403) is kept, and the test is skipped.
+                    start fails and says what to do. A key someone narrowed (403) is kept,
+                    and the test is skipped.
                  4. The test delivery, with the key: one event in through the ingress, to the
                     queue server-test, delivered to a receiver the CLI runs on this machine. The
                     queue delivers only during the test, and is set to log only once the receiver
@@ -839,8 +839,8 @@ SERVER
                  key already in it stays, and start says how to remove it. Without the sign-in
                  service it has the installation's key; a key you put there stays, and a local
                  without a key gets none while you have a login for the installation. A key
-                 someone narrowed in the console is not written to it. A profile local that
-                 names another API host is left as it is.
+                 someone narrowed is not written to it. A profile local that names another
+                 API host is left as it is.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the

@@ -207,8 +207,9 @@ public sealed class QueueyServerTests : IDisposable
         var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
 
         Assert.Contains("may no longer read the queues of workspace ten_local (the API answered 403), so it is kept as it is", refused.Message);
-        Assert.Contains("Give the key its rights back in the console (http://127.0.0.1:3000)", refused.SuggestedAction);
-        Assert.Contains($"or delete {file} for a new key at the next start", refused.SuggestedAction);
+        Assert.Equal($"Delete {file} for a new key at the next start; the old one works until it is revoked in the console " +
+                     "(http://127.0.0.1:3000). To keep this key instead, give it its rights back through the API: the console does not " +
+                     "change a key's rights.", refused.SuggestedAction);
         Assert.Equal(before, File.ReadAllText(file));
         Assert.DoesNotContain(_queuey.Calls, c => c.Contains("apikeys", StringComparison.Ordinal) || c.Contains("openid-connect", StringComparison.Ordinal));
     }
@@ -324,7 +325,7 @@ public sealed class QueueyServerTests : IDisposable
         /// <summary>Whether a call with <c>X-Api-Key</c> is refused (401), as for a revoked key.</summary>
         public bool RejectsKey { get; set; }
 
-        /// <summary>Whether a call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed in the console.</summary>
+        /// <summary>Whether a call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed.</summary>
         public bool NarrowsKey { get; set; }
 
         /// <summary>The passwords Keycloak's password policy refuses.</summary>

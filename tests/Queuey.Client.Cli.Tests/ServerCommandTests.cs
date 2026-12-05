@@ -960,7 +960,7 @@ public sealed partial class ServerCommandTests : IDisposable
         /// <summary>Whether every call with <c>X-Api-Key</c> is refused (401), as for a key that was revoked.</summary>
         public bool RejectsKey { get; init; }
 
-        /// <summary>Whether every call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed in the console.</summary>
+        /// <summary>Whether every call with <c>X-Api-Key</c> is forbidden (403), as for a key someone narrowed.</summary>
         public bool NarrowsKey { get; init; }
 
         /// <summary>The passwords Keycloak's password policy refuses when the person is created.</summary>

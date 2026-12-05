@@ -23,7 +23,7 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
   that do, need `queuey login`.
 - **Later calls** start it if it is stopped and return the same addresses and key, checked against the API with the key
   itself, in its own workspace. A key the API refuses, or whose workspace is gone, is replaced by signing in as you, and
-  `Log` says so. A key someone narrowed in the console is kept: the call throws and says what to do. They never change the
+  `Log` says so. A key someone narrowed is kept: the call throws and says what to do. They never change the
   version: upgrading is `queuey server upgrade --version <v>`, which takes a backup first.
 - **A password you chose** is not in `developer.json`. The key works without it; should the key need replacing, the call
   fails and says what to do (`queuey server start` in a terminal asks for the password).

@@ -384,7 +384,7 @@ internal static class ServerCommand
     private static readonly string AppLine = $"App: `queuey server key --write .env` gives an app the installation's key. {AppKey.WhatItMay}";
 
     private const string NarrowedAppLine =
-        "App: `queuey server key --write .env` gives an app the installation's key, which someone narrowed in the console.";
+        "App: `queuey server key --write .env` gives an app the installation's key, which someone narrowed.";
 
     // MCP: med innloggingstjenesten på (/.well-known/oauth-authorization-server svarer) logger klienten inn i nettleseren, og
     // linjen har ingen nøkkel. Uten den tar /mcp bare en API-nøkkel, i X-Api-Key, og uten nøkkel (fryst) lover linjen ingen.

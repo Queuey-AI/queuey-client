@@ -107,7 +107,7 @@ asks for your email (Enter takes `developer@queuey.localhost`).
    manages the workspace's streams, packages and integrations. It cannot list or search
    stored events; commands that do, need `queuey login`.
    A key the API refuses, or whose workspace is gone, is replaced, and `start` says so. A
-   key someone narrowed in the console is kept as it is.
+   key someone narrowed is kept as it is.
 4. With that key, sends one event in through the ingress and checks that a receiver on
    this machine gets it (`--no-test` skips it).
 5. Ends with three lines: `CLI:` (how to use the CLI), `App:` (how an app gets the
@@ -124,8 +124,7 @@ since a key wins over a login, and `start` says how to remove it. Without the si
 service the profile has the installation's key, and `queuey --profile local …` works at
 once; a key you put there yourself is left alone. A `local` without a key gets none while
 you have a login for the installation, since the key would win over it, and a key someone
-narrowed in the console is not written to it. A `local` that names another host is left
-alone too.
+narrowed is not written to it. A `local` that names another host is left alone too.
 
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often

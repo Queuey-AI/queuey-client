@@ -23,7 +23,7 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   search stored events; commands that do, need `queuey login`. A key the API refuses (401), or whose workspace is gone (404), is replaced by signing in: with the
   generated password, or by asking for the chosen one at a terminal; without a terminal, start fails and says what to do.
   The replacement is noted, with a reminder to revoke the old key in the console. A key the API knows and forbids (403),
-  as when someone narrowed it in the console, is kept: start skips the test delivery and says what to do, and
+  as when someone narrowed it, is kept: start skips the test delivery and says what to do, and
   `QueueyServer.EnsureRunningAsync` throws with the same. A frozen installation makes no new key, and start says so and
   exits 0.
 - `queuey server key` gives the installation's key by the rule `queuey keys mint` follows: `--write <file>` (or
@@ -37,7 +37,7 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   sign-in service the profile gets the installation's key, so `queuey --profile local …` works right after start; a key
   the person put there is left as it is, and only the installation's previous key is replaced. A profile `local` without
   a key gets none while this machine has a login for the installation, since the key would win over it. A key someone
-  narrowed in the console is not written to the profile. A profile `local` that names another API host is left as it
+  narrowed is not written to the profile. A profile `local` that names another API host is left as it
   is. Start says each time what it did, and what to do.
 - `queuey server start` ends with three lines: `CLI:` (how to use the CLI), `App:` (how an app gets the installation's
   key) and `MCP:` (the address to add to an AI client; MCP is how AI clients connect to Queuey). The console's address
@@ -50,7 +50,7 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 - The test delivery in `queuey server start` runs with the installation's key instead of signing in as you, so it runs
   on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
   no longer reads the event's status back, which the key may not fetch from the API: the receiver getting the event with
-  the test's nonce is the proof. When `server-test` is there only archived, or the key was narrowed in the console, the
+  the test's nonce is the proof. When `server-test` is there only archived, or the key was narrowed, the
   test is skipped and says why.
 - `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
   `QueueyServerOptions` and `AddQueuey` name 1.0.1 too.
