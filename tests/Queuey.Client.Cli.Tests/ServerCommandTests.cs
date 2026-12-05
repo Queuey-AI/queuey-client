@@ -29,6 +29,9 @@ public sealed partial class ServerCommandTests : IDisposable
         // Testmottakeren står på loopback her, også når testene kjører på Linux: der ville den ellers spurt Docker om
         // broens adresse, og kallene testene teller, ville vært ulike fra system til system.
         TestDelivery.IsLinux = () => false;
+        // Profilen local skrives bare for standardmappen; testene som vil ha den, peker den hit.
+        ServerCommand.DefaultFolder = () => Path.Combine(_root, "not-this-installation");
+        ServerCommand.ReadSecret = _ => throw new InvalidOperationException("No password is asked for outside a terminal.");
     }
 
     public void Dispose()
@@ -36,6 +39,8 @@ public sealed partial class ServerCommandTests : IDisposable
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
         ServerCommand.IsTerminal = () => !Console.IsInputRedirected && !Console.IsOutputRedirected;
         ServerCommand.ReadLine = Console.ReadLine;
+        ServerCommand.ReadSecret = _ => throw new InvalidOperationException("No password outside a test.");
+        ServerCommand.DefaultFolder = () => ServerFolder.Resolve(null, _ => null).Path;
         TestDelivery.IsLinux = OperatingSystem.IsLinux;
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
@@ -320,14 +325,17 @@ public sealed partial class ServerCommandTests : IDisposable
     {
         await Init();
         string secret = File.ReadAllText(Path.Combine(_dir, "oidc-client-secret"));
-        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{\"email\":\"d@x\"}");
+        const string developer = """{"email":"d@x","password":"pw","subject":"sub-1"}""";
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), developer);
+        WriteKey();
         File.AppendAllText(Path.Combine(_dir, ".env"), "MY_OWN=kept\n");
         File.WriteAllText(Path.Combine(_dir, "compose.override.yaml"), "services: {} # mine");
         Directory.CreateDirectory(Path.Combine(_dir, "license"));
         File.WriteAllText(Path.Combine(_dir, "license", "queuey.license"), "signed");
         _docker.Calls.Clear();
 
-        var run = await Run("server", "upgrade", "--version", "1.1.0", "--dir", _dir, "--no-test");
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        var run = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "upgrade", "--version", "1.1.0", "--dir", _dir, "--no-test" }), api.Handler);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         int backup = _docker.Calls.IndexOf("compose run --rm backup");
@@ -345,7 +353,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(secret, File.ReadAllText(Path.Combine(_dir, "oidc-client-secret")));
         Assert.Equal("services: {} # mine", File.ReadAllText(Path.Combine(_dir, "compose.override.yaml")));
         Assert.Equal("signed", File.ReadAllText(Path.Combine(_dir, "license", "queuey.license")));
-        Assert.Equal("{\"email\":\"d@x\"}", File.ReadAllText(Path.Combine(_dir, "developer.json")));
+        Assert.Equal(developer, File.ReadAllText(Path.Combine(_dir, "developer.json")));
     }
 
     [Fact]
@@ -754,7 +762,7 @@ public sealed partial class ServerCommandTests : IDisposable
         WriteDeveloper();
         var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
             tenants: """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""")
-        { RefusesChangesWith = "installation_frozen" };
+        { RefusesChangesWith = "installation_frozen", KeyRefusedWith = "installation_frozen" };
 
         var run = await Start(api);
 
@@ -773,7 +781,7 @@ public sealed partial class ServerCommandTests : IDisposable
         WriteDeveloper();
         var api = new FakeQueuey(me: """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""",
             tenants: """[{"publicId":"ten_1","queues":[]}]""")
-        { RefusesChangesWith = "installation_frozen" };
+        { RefusesChangesWith = "installation_frozen", KeyRefusedWith = "installation_frozen" };
 
         var run = await Start(api);
 
@@ -809,6 +817,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, run.Exit);
         string file = Path.Combine(_dir, "developer.json");
         Assert.Contains("\"subject\": \"kc-user-1\"", File.ReadAllText(file));
+        Assert.Contains("\"password\": ", File.ReadAllText(file));
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         Assert.Contains("compose run --rm migrate bootstrap-admin --provider oidc --sub kc-user-1 --email developer@queuey.localhost --role Admin.Owner --yes", _docker.Calls);
@@ -856,6 +865,11 @@ public sealed partial class ServerCommandTests : IDisposable
                 if (key == "GET /admin/realms/queuey/users") return Json(System.Net.HttpStatusCode.OK, found);
                 if (request.Method == HttpMethod.Put) return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
                 if (key == "POST /admin/realms/queuey/clients") return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+                // Nøkkelen første start lager, og spørsmålet om innloggingstjenesten.
+                if (key == "GET /auth/me") return Json(System.Net.HttpStatusCode.OK, """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""");
+                if (key == "GET /tenants") return Json(System.Net.HttpStatusCode.OK, """[{"publicId":"ten_1","queues":[]}]""");
+                if (key == "POST /licenses/lic_mine/apikeys/starter") return Json(System.Net.HttpStatusCode.OK, """{"apiKey":"qak_minted.s3cret"}""");
+                if (key == "GET /.well-known/oauth-authorization-server") return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
                 throw new InvalidOperationException($"Unexpected {key}");
             });
 
@@ -868,10 +882,13 @@ public sealed partial class ServerCommandTests : IDisposable
     private void WriteDeveloper()
         => File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","password":"pw","subject":"sub-1"}""");
 
-    private async Task<CliRun> Start(FakeQueuey api)
+    private void WriteKey(string tenant = "ten_1", string license = "lic_mine")
+        => File.WriteAllText(Path.Combine(_dir, "app-key.json"), $$"""{"apiKey":"qak_kept.s3cret","tenant":"{{tenant}}","license":"{{license}}"}""");
+
+    private async Task<CliRun> Start(FakeQueuey api, IReadOnlyDictionary<string, string>? env = null, params string[] more)
     {
         _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
-        return await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir }), api.Handler);
+        return await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir }.Concat(more).ToArray()), api.Handler, env);
     }
 
     /// <summary>
@@ -896,8 +913,38 @@ public sealed partial class ServerCommandTests : IDisposable
         /// </summary>
         public string? RefusesChangesWith { get; init; }
 
-        public string? LicenseOf(RecordedRequest request)
-            => Handler.Headers[Handler.Requests.IndexOf(request)].TryGetValue("X-License-PublicId", out string? license) ? license : null;
+        /// <summary>Whether the installation's sign-in service is on: <c>/.well-known/oauth-authorization-server</c> answers 200, else 404.</summary>
+        public bool SignIn { get; init; }
+
+        /// <summary>The error code the starter key is refused with (403), as a frozen installation refuses it; null mints it.</summary>
+        public string? KeyRefusedWith { get; init; }
+
+        /// <summary>Whether every call with <c>X-Api-Key</c> is refused (401), as for a key that was revoked.</summary>
+        public bool RejectsKey { get; init; }
+
+        /// <summary>The passwords Keycloak's password policy refuses when the person is created.</summary>
+        public HashSet<string> RefusedPasswords { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The developer's password in Keycloak, once it created them; null signs in with any password.</summary>
+        public string? Password { get; set; }
+
+        /// <summary>The keys the API made.</summary>
+        public int Minted { get; private set; }
+
+        public string? LicenseOf(RecordedRequest request) => HeaderOf(request, "X-License-PublicId");
+
+        // Etter referanse: to like GET /tenants er like som record, og IndexOf ville gitt headerne til den første.
+        public string? HeaderOf(RecordedRequest request, string name)
+            => Handler.Headers[Handler.Requests.FindIndex(r => ReferenceEquals(r, request))].TryGetValue(name, out string? value) ? value : null;
+
+        /// <summary>The password each sign-in as the developer sent, in order.</summary>
+        public IReadOnlyList<string> SignIns => Handler.Requests
+            .Where(r => r.Key == "POST /realms/queuey/protocol/openid-connect/token")
+            .Select(r => Form(r.Body)["password"]).ToList();
+
+        private static Dictionary<string, string> Form(string? body)
+            => (body ?? "").Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=', 2))
+                .ToDictionary(p => Uri.UnescapeDataString(p[0].Replace('+', ' ')), p => p.Length > 1 ? Uri.UnescapeDataString(p[1].Replace('+', ' ')) : "");
 
         /// <summary>
         /// What the test delivery did to the queue and its event, in order: <c>mode 3</c> and <c>mode 1</c> for a mode set
@@ -922,8 +969,47 @@ public sealed partial class ServerCommandTests : IDisposable
         private HttpResponseMessage Answer(RecordedRequest request, string me, string tenants)
         {
             string key = request.Key;
+            if (key == "POST /realms/master/protocol/openid-connect/token")
+                return Json("""{"access_token":"admin-token"}""");
             if (key.EndsWith("/openid-connect/token", StringComparison.Ordinal))
-                return Json("""{"access_token":"token"}""");
+                return Password is null || Form(request.Body)["password"] == Password
+                    ? Json("""{"access_token":"token"}""")
+                    : new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
+                    {
+                        Content = new StringContent("""{"error":"invalid_grant","error_description":"Invalid user credentials"}"""),
+                    };
+            if (key == "POST /admin/realms/queuey/users")
+            {
+                string chosen = request.Json.GetProperty("credentials")[0].GetProperty("value").GetString()!;
+                if (RefusedPasswords.Contains(chosen))
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("""{"errorMessage":"Password policy not met"}""", System.Text.Encoding.UTF8, "application/json"),
+                    };
+                Password = chosen;
+                var created = new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+                created.Headers.Location = new Uri("http://127.0.0.1:8082/admin/realms/queuey/users/kc-user-1");
+                return created;
+            }
+            if (key == "POST /admin/realms/queuey/clients") return new HttpResponseMessage(System.Net.HttpStatusCode.Created);
+            if (key == "GET /.well-known/oauth-authorization-server")
+                return SignIn ? Json("""{"issuer":"http://127.0.0.1:8080"}""") : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+            if (RejectsKey && HeaderOf(request, "X-Api-Key") is not null)
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
+                {
+                    Content = new StringContent("{\"error\":{\"code\":\"api_key_invalid\",\"message\":\"The key is not valid.\"}}"),
+                };
+            if (key.StartsWith("POST /licenses/", StringComparison.Ordinal) && key.EndsWith("/apikeys/starter", StringComparison.Ordinal))
+            {
+                if (KeyRefusedWith is { } refused)
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+                    {
+                        Content = new StringContent("{\"error\":{\"code\":\"" + refused + "\",\"message\":\"Nothing new can be made.\"}}",
+                            System.Text.Encoding.UTF8, "application/json"),
+                    };
+                Minted++;
+                return Json("""{"apiKey":"qak_minted.s3cret"}""");
+            }
             if (key == "GET /auth/me") return Json(me);
             if (key == "POST /onboarding") return Json("""{"licenseId":"lic_own"}""");
             if (key == "GET /tenants") return Json(tenants);

@@ -1,0 +1,492 @@
+using System.Text.Json;
+using Queuey.Client.Cli;
+using Queuey.Server.Hosting;
+
+namespace Queuey.Client.Cli.Tests;
+
+/// <summary>
+/// Første start (spor A, 2026-12-05): e-posten og passordet spørres om i en terminal og aldri ellers, et valgt passord står
+/// aldri på disk, nøkkelen lages ved første start og gjenbrukes uten passord, `server key` gir den bare når det bes om, profilen
+/// local skrives for standardmappen, og sluttteksten sier hvordan konsollet, CLI-en og MCP brukes.
+/// </summary>
+public sealed partial class ServerCommandTests
+{
+    private const string Owner = """{"licenses":[{"licensePublicId":"lic_mine","role":"Owner","accessSource":"direct"}]}""";
+    private const string WithTestQueue = """[{"publicId":"ten_1","queues":[{"publicId":"que_1","name":"server-test","archivedAtUtc":null}]}]""";
+
+    /// <summary>Svarer i rekkefølge, som en person ved tastaturet.</summary>
+    private static Func<CancellationToken, string?> Typed(params string[] answers)
+    {
+        var queue = new Queue<string>(answers);
+        return _ => queue.Count > 0 ? queue.Dequeue() : throw new InvalidOperationException("Asked once more than the test answers.");
+    }
+
+    private void AtATerminal(params string[] passwords)
+    {
+        ServerCommand.IsTerminal = () => true;
+        ServerCommand.ReadSecret = Typed(passwords);
+    }
+
+    private string Developer() => File.ReadAllText(Path.Combine(_dir, "developer.json"));
+
+    // ── init: e-posten ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Init_at_a_terminal_asks_for_the_email_and_asks_again_after_one_that_is_not_an_address()
+    {
+        ServerCommand.IsTerminal = () => true;
+        var answers = new Queue<string>(new[] { "not-an-address", "me@example.test" });
+        ServerCommand.ReadLine = () => answers.Dequeue();
+
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Empty(answers);
+        Assert.Contains("That is not an email address", run.Stdout);
+        Assert.Equal("me@example.test", new ServerFolder(_dir).State!.DeveloperEmail);
+    }
+
+    [Fact]
+    public async Task Init_at_a_terminal_takes_the_default_email_on_enter()
+    {
+        ServerCommand.IsTerminal = () => true;
+        ServerCommand.ReadLine = () => "";
+
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(LocalDeveloper.DefaultEmail, new ServerFolder(_dir).State!.DeveloperEmail);
+    }
+
+    [Fact]
+    public async Task Init_asks_nothing_when_the_email_is_given_or_nobody_is_at_a_terminal()
+    {
+        ServerCommand.ReadLine = () => throw new InvalidOperationException("init asked");
+
+        var unattended = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+        ServerCommand.IsTerminal = () => true;
+        string other = Path.Combine(_root, "other");
+        var given = await Run("server", "init", "--version", "1.0.0", "--dir", other, "--email", "given@example.test");
+
+        Assert.Equal(ExitCodes.Success, unattended.Exit);
+        Assert.Equal(LocalDeveloper.DefaultEmail, new ServerFolder(_dir).State!.DeveloperEmail);
+        Assert.Equal(ExitCodes.Success, given.Exit);
+        Assert.Equal("given@example.test", new ServerFolder(other).State!.DeveloperEmail);
+    }
+
+    // ── første start: passordet ─────────────────────────────────────────
+
+    [Fact]
+    public async Task A_password_chosen_at_the_first_start_signs_in_and_is_never_written_down()
+    {
+        await Init();
+        AtATerminal("Chosen-pass-1", "Chosen-pass-1");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal("Chosen-pass-1", api.Password);
+        string file = Developer();
+        Assert.DoesNotContain("Chosen-pass-1", file);
+        Assert.DoesNotContain("password", file);
+        Assert.Contains("\"subject\": \"kc-user-1\"", file);
+        Assert.DoesNotContain(Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories), f => File.ReadAllText(f).Contains("Chosen-pass-1"));
+        Assert.DoesNotContain("Chosen-pass-1", run.Stdout + run.Stderr);
+        Assert.Contains("with the password you chose; it is not kept anywhere", run.Stdout);
+        // Testleveringen kjørte med passordet i minnet, i starten som spurte om det.
+        Assert.Contains("went in through the ingress", run.Stdout);
+        Assert.All(api.SignIns, password => Assert.Equal("Chosen-pass-1", password));
+    }
+
+    [Fact]
+    public async Task Enter_at_the_password_question_gives_a_generated_password_that_is_kept()
+    {
+        await Init();
+        AtATerminal("");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        using var developer = JsonDocument.Parse(Developer());
+        Assert.Equal(api.Password, developer.RootElement.GetProperty("password").GetString());
+        Assert.Equal(32, api.Password!.Length);
+        Assert.Contains("the password is in", run.Stdout);
+    }
+
+    [Fact]
+    public async Task A_password_keycloak_refuses_shows_why_and_is_asked_for_again()
+    {
+        await Init();
+        AtATerminal("short", "short", "Long-enough-2", "Long-enough-2");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+        api.RefusedPasswords.Add("short");
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("Keycloak refused the password: Password policy not met. Choose another.", run.Stdout);
+        Assert.Equal("Long-enough-2", api.Password);
+        Assert.DoesNotContain("password", Developer());
+    }
+
+    [Fact]
+    public async Task Two_passwords_that_differ_are_asked_for_again()
+    {
+        await Init();
+        AtATerminal("First-pass-1", "Other-pass-1", "First-pass-1", "First-pass-1");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("The two did not match.", run.Stdout);
+        Assert.Equal("First-pass-1", api.Password);
+    }
+
+    [Fact]
+    public async Task Without_a_terminal_the_first_start_asks_nothing_and_keeps_a_generated_password()
+    {
+        await Init();
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        using var developer = JsonDocument.Parse(Developer());
+        Assert.Equal(api.Password, developer.RootElement.GetProperty("password").GetString());
+    }
+
+    // ── nøkkelen ────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_first_start_makes_the_key_and_a_later_start_reuses_it_without_signing_in_to_make_one()
+    {
+        await Init();
+        var first = new FakeQueuey(Owner, WithTestQueue);
+        var made = await Start(first, null, "--no-test");
+        var later = new FakeQueuey(Owner, WithTestQueue);
+
+        var again = await Start(later, null, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, made.Exit);
+        Assert.Equal(1, first.Minted);
+        Assert.Contains("qak_minted.s3cret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+        Assert.Equal(ExitCodes.Success, again.Exit);
+        Assert.Equal(0, later.Minted);
+        Assert.Empty(later.SignIns);
+        RecordedRequest check = Assert.Single(later.Handler.Requests, r => r.Key == "GET /tenants");
+        Assert.Equal("qak_minted.s3cret", later.HeaderOf(check, "X-Api-Key"));
+        Assert.Equal("lic_mine", later.LicenseOf(check));
+        Assert.DoesNotContain("qak_minted", made.Stdout + made.Stderr + again.Stdout + again.Stderr);
+    }
+
+    [Fact]
+    public async Task The_test_delivery_signs_in_and_never_sends_the_key()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        var delivery = api.Handler.Requests.Where(r => r.Method == HttpMethod.Patch || r.Key.StartsWith("GET /events/", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(delivery);
+        Assert.All(delivery, r =>
+        {
+            Assert.Null(api.HeaderOf(r, "X-Api-Key"));
+            Assert.Equal("Bearer token", api.HeaderOf(r, "Authorization"));
+        });
+    }
+
+    [Fact]
+    public async Task With_a_chosen_password_a_later_start_skips_the_test_delivery_and_says_why()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"sub-1"}""");
+        WriteKey();
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("Test delivery … skipped: the test signs in as developer@queuey.localhost to set up its queue and read the event back, " +
+                        "and the password you chose is not kept.", run.Stdout);
+        Assert.Empty(api.SignIns);
+        Assert.Empty(api.Steps);
+        Assert.Contains("with the password you chose", run.Stdout);
+    }
+
+    [Fact]
+    public async Task A_refused_key_is_replaced_by_signing_in_with_the_kept_password()
+    {
+        await Init();
+        WriteDeveloper();
+        WriteKey();
+        var api = new FakeQueuey(Owner, WithTestQueue) { RejectsKey = true };
+
+        var run = await Start(api, null, "--no-test");
+
+        Assert.True(run.Exit == ExitCodes.Success, run.Stderr);
+        Assert.Equal(1, api.Minted);
+        Assert.Equal(new[] { "pw" }, api.SignIns);
+        Assert.Contains("qak_minted.s3cret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+    }
+
+    [Fact]
+    public async Task A_refused_key_and_a_chosen_password_without_a_terminal_fail_and_say_what_to_do()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"sub-1"}""");
+        WriteKey();
+        var api = new FakeQueuey(Owner, WithTestQueue) { RejectsKey = true };
+
+        var run = await Start(api, null, "--no-test");
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Contains("no longer works", run.Stderr);
+        Assert.Contains("queuey login --api-base http://127.0.0.1:8080", run.Stderr);
+        Assert.Contains("make a key in the console (http://127.0.0.1:3000)", run.Stderr);
+        Assert.Empty(api.SignIns);
+        Assert.Equal(0, api.Minted);
+    }
+
+    [Fact]
+    public async Task A_refused_key_and_a_chosen_password_at_a_terminal_ask_for_the_password_again_until_it_signs_in()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"sub-1"}""");
+        WriteKey();
+        AtATerminal("wrong", "Chosen-pass-1");
+        var api = new FakeQueuey(Owner, WithTestQueue) { RejectsKey = true, Password = "Chosen-pass-1" };
+
+        var run = await Start(api, null, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { "wrong", "Chosen-pass-1" }, api.SignIns);
+        Assert.Contains("did not sign developer@queuey.localhost in with that password", run.Stdout);
+        Assert.Equal(1, api.Minted);
+        Assert.DoesNotContain("Chosen-pass-1", Developer() + File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+    }
+
+    [Fact]
+    public async Task A_frozen_installation_makes_no_key_writes_no_profile_and_start_succeeds()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string config = Path.Combine(_root, "home", "config.json");
+        var api = new FakeQueuey(Owner, WithTestQueue) { RefusesChangesWith = "installation_frozen", KeyRefusedWith = "installation_frozen" };
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config });
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.False(File.Exists(Path.Combine(_dir, "app-key.json")));
+        Assert.False(File.Exists(config));
+        Assert.Contains("CLI: no profile local: the installation is frozen, so it makes no new key.", run.Stdout);
+        Assert.Contains("skipped: the installation is frozen", run.Stdout);
+    }
+
+    // ── server key ──────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Server_key_without_write_or_show_secret_prints_no_secret()
+    {
+        await Init();
+        WriteKey();
+
+        var text = await Run("server", "key", "--dir", _dir);
+        var json = await Run("server", "key", "--dir", _dir, "--json");
+
+        Assert.Equal(ExitCodes.Success, text.Exit);
+        Assert.Contains("it is not shown", text.Stdout);
+        Assert.Contains("queuey server key --write .env", text.Stdout);
+        Assert.Equal(ExitCodes.Success, json.Exit);
+        using var answer = JsonDocument.Parse(json.Stdout);
+        Assert.False(answer.RootElement.GetProperty("shown").GetBoolean());
+        Assert.Equal("ten_1", answer.RootElement.GetProperty("tenant").GetString());
+        Assert.False(answer.RootElement.TryGetProperty("apiKey", out _));
+        Assert.DoesNotContain("s3cret", text.Stdout + text.Stderr + json.Stdout + json.Stderr);
+    }
+
+    [Fact]
+    public async Task Server_key_show_secret_prints_the_key_and_warns()
+    {
+        await Init();
+        WriteKey();
+
+        var text = await Run("server", "key", "--dir", _dir, "--show-secret");
+        var json = await Run("server", "key", "--dir", _dir, "--show-secret", "--json");
+
+        Assert.Equal(ExitCodes.Success, text.Exit);
+        Assert.Contains("QUEUEY_API_KEY = qak_kept.s3cret", text.Stdout);
+        Assert.Contains("QUEUEY_API_BASE = http://127.0.0.1:8080", text.Stdout);
+        Assert.Contains("--show-secret prints the key", text.Stderr);
+        using var answer = JsonDocument.Parse(json.Stdout);
+        Assert.Equal("qak_kept.s3cret", answer.RootElement.GetProperty("apiKey").GetString());
+        Assert.Equal("lic_mine", answer.RootElement.GetProperty("license").GetString());
+    }
+
+    [Fact]
+    public async Task Server_key_write_puts_the_key_in_a_private_file_and_not_in_the_output()
+    {
+        await Init();
+        WriteKey();
+        string target = Path.Combine(_root, "app.env");
+
+        var run = await Run("server", "key", "--dir", _dir, "--write", target, "--json");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        var written = ServerFolder.ReadEnv(target);
+        Assert.Equal("qak_kept.s3cret", written["QUEUEY_API_KEY"]);
+        Assert.Equal("ten_1", written["QUEUEY_TENANT"]);
+        Assert.Equal("http://127.0.0.1:8081", written["QUEUEY_INGRESS_BASE"]);
+        if (!OperatingSystem.IsWindows())
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(target));
+        Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
+        using var answer = JsonDocument.Parse(run.Stdout);
+        Assert.Equal("file", answer.RootElement.GetProperty("target").GetString());
+    }
+
+    [Fact]
+    public async Task Server_key_before_the_first_start_says_start_makes_it()
+    {
+        await Init();
+
+        var run = await Run("server", "key", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Contains("has no key yet", run.Stderr);
+        Assert.Contains("queuey server start", run.Stderr);
+    }
+
+    // ── profilen local ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Start_writes_the_profile_local_for_the_installation_in_the_default_folder()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string home = Path.Combine(_root, "home");
+        Directory.CreateDirectory(home);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        string config = UserProfilesTests.WriteUserConfig(home, """{"profiles":{"prod":{"apiKey":"qak_prod.k","license":"lic_p"}}}""");
+        var env = new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config };
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, env, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        ConnectionProfile local = UserProfiles.Load("local", name => env.GetValueOrDefault(name), out _);
+        Assert.Equal("qak_minted.s3cret", local.ApiKey);
+        Assert.Equal("lic_mine", local.License);
+        Assert.Equal("ten_1", local.Tenant);
+        Assert.Equal("http://127.0.0.1:8080", local.ApiBase);
+        Assert.Equal("http://127.0.0.1:8081", local.IngressBase);
+        Assert.Equal("qak_prod.k", UserProfiles.Load("prod", name => env.GetValueOrDefault(name), out _).ApiKey);
+        if (!OperatingSystem.IsWindows())
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(config));
+        Assert.Contains("`queuey --profile local …` works with this installation", run.Stdout);
+        Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
+
+        // Profilen er klar: whoami leser den uten å koble til.
+        var whoami = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "whoami", "--profile", "local", "--json" }), env: env);
+        Assert.Equal(ExitCodes.Success, whoami.Exit);
+        Assert.Contains("ten_1", whoami.Stdout);
+    }
+
+    [Fact]
+    public async Task A_profile_local_that_points_elsewhere_is_left_as_it_is_and_the_text_says_so()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string home = Path.Combine(_root, "home");
+        Directory.CreateDirectory(home);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        const string mine = """{"profiles":{"local":{"apiKey":"qak_mine.k","license":"lic_x","apiBase":"http://127.0.0.1:5084"}}}""";
+        string config = UserProfilesTests.WriteUserConfig(home, mine);
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config }, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(mine, File.ReadAllText(config));
+        Assert.Contains("the profile local in", run.Stdout);
+        Assert.Contains("points to http://127.0.0.1:5084, so it was left as it is", run.Stdout);
+    }
+
+    [Fact]
+    public async Task An_installation_outside_the_default_folder_gets_no_profile()
+    {
+        await Init();
+        WriteDeveloper();
+        string config = Path.Combine(_root, "home", "config.json");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config }, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.False(File.Exists(config));
+        Assert.Contains("the profile local is only written for the installation in", run.Stdout);
+    }
+
+    // ── MCP ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task With_the_sign_in_service_on_the_mcp_line_has_no_key_and_names_queuey_login()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(Owner, WithTestQueue) { SignIn = true };
+
+        var run = await Start(api, null, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("MCP: http://127.0.0.1:8080/mcp", run.Stdout);
+        Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp\n", run.Stdout.Replace("\r", ""));
+        Assert.Contains("queuey login --api-base http://127.0.0.1:8080", run.Stdout);
+        Assert.DoesNotContain("X-Api-Key", run.Stdout);
+        Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
+    }
+
+    [Fact]
+    public async Task Without_the_sign_in_service_the_mcp_line_sends_the_key_from_server_key_and_never_the_key_itself()
+    {
+        await Init();
+        WriteDeveloper();
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, null, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("claude mcp add --transport http queuey http://127.0.0.1:8080/mcp --header 'X-Api-Key: ${QUEUEY_API_KEY}'", run.Stdout);
+        Assert.Contains("`queuey server key --show-secret` prints it", run.Stdout);
+        Assert.DoesNotContain("queuey login", run.Stdout);
+        Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
+        Assert.Contains("GET /.well-known/oauth-authorization-server", api.Handler.Requests.Select(r => r.Key));
+    }
+
+    [Fact]
+    public async Task Status_names_the_mcp_address_and_who_signs_in()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"me@example.test","subject":"sub-1"}""");
+        WriteKey();
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+
+        var text = await Run("server", "status", "--dir", _dir);
+        var json = await Run("server", "status", "--dir", _dir, "--json");
+
+        Assert.Contains("MCP http://127.0.0.1:8080/mcp", text.Stdout);
+        Assert.Contains("sign in as me@example.test, with the password you chose", text.Stdout);
+        using var status = JsonDocument.Parse(json.Stdout);
+        Assert.Equal("http://127.0.0.1:8080/mcp", status.RootElement.GetProperty("addresses").GetProperty("mcp").GetString());
+        Assert.Equal("me@example.test", status.RootElement.GetProperty("developer").GetString());
+    }
+}

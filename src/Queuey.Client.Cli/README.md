@@ -74,6 +74,8 @@ machine only.
 ```bash
 queuey server init                       # Queuey 1.0.1's package, in ~/.queuey/server
 queuey server start                      # waits until it is healthy, then a test delivery (queue server-test, log only after)
+queuey --profile local whoami            # the CLI profile start wrote for this installation
+queuey server key --write .env           # the installation's key, where an app reads it (--show-secret prints it)
 queuey server status                     # services, then the license and the activation code
 queuey server logs server --follow
 queuey server stop                       # keeps the data
@@ -88,10 +90,22 @@ picks a version by itself.
 The package comes out of the server image for the version
 (`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it
 is always the one that version was released with; the folder is the package's own, and
-`docker compose` in it does the same as `queuey server`. The first `start`
-creates you in Keycloak with a generated password (in `developer.json` in the
-folder) and makes you the installation's owner. Then it sends one event in
-through the ingress and checks that a receiver on this machine gets it.
+`docker compose` in it does the same as `queuey server`. At a terminal, `init`
+asks for your email (Enter takes `developer@queuey.localhost`), and the first
+`start` asks for your password, twice and hidden. A password you choose is kept
+nowhere; Enter, or no terminal, gives a generated one, kept in `developer.json`
+in the folder. The first `start` creates you in Keycloak, makes you the
+installation's owner, and makes the installation's key for your workspace, kept
+in `app-key.json`; later starts reuse it without your password. For the
+installation in `~/.queuey/server` it writes the CLI profile `local`, so
+`queuey --profile local …` works right away; a `local` that names another host is
+left alone. It ends with the console's address and who signs in, and the
+installation's MCP address (`http://127.0.0.1:8080/mcp`) with a line that adds it
+to an AI client: without a key when the installation's sign-in service is on, else
+with `X-Api-Key` from `queuey server key`. The key is never printed unless you ask
+with `--show-secret`. Then it sends one event in
+through the ingress and checks that a receiver on this machine gets it. The test
+signs in as you, so with a password you chose, later starts skip it and say why.
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often
 `172.17.0.1`), so a receiver must listen on that address or on all interfaces, not on

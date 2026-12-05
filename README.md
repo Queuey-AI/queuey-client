@@ -1170,7 +1170,8 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 | Command | What it does |
 | --- | --- |
 | `server init` | Set up Queuey 1.0.1, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version |
-| `server start` | Start it, wait until it is healthy, and run a test delivery to a receiver on this machine, through the queue `server-test`, which is set to log only afterwards. The first start makes you the owner |
+| `server start` | Start it, wait until it is healthy, and run a test delivery to a receiver on this machine, through the queue `server-test`, which is set to log only afterwards. The first start makes you the owner (at a terminal it asks for your password, and keeps a chosen one nowhere) and the installation's key, writes the CLI profile `local`, and ends with the console, the profile and the MCP address |
+| `server key` | The installation's key: `--write <file>` or `--show-secret`; without either, no secret is printed |
 | `server status` / `server logs` | Each service's state and health, the license and its activation code; or the logs |
 | `server stop` | Stop it and keep the data; `--delete-data` deletes the data, and asks first |
 | `server upgrade --version <v>` | Back up, swap in the new version's package, show `migrate plan`, and start |

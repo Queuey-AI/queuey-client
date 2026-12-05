@@ -226,6 +226,70 @@ internal static class UserProfiles
         }
     }
 
+    /// <summary>What <see cref="WriteInstallation"/> did with the profile.</summary>
+    internal enum InstallationProfile
+    {
+        /// <summary>The profile was written: it was not there, or it named the installation and something in it changed.</summary>
+        Written,
+
+        /// <summary>The profile named the installation with these values already; the file was not touched.</summary>
+        Unchanged,
+
+        /// <summary>The profile names another API host, so it was left as it was.</summary>
+        PointsElsewhere,
+    }
+
+    /// <summary>
+    /// Writes profile <paramref name="profile"/> for a Queuey on this machine that <c>queuey server start</c> runs: its API and
+    /// ingress hosts, its workspace and account, and its key. A profile that names another API host (or none, which is
+    /// Queuey's own) is someone else's and stays as it was; <c>Elsewhere</c> is that host. Every other profile, and every other
+    /// field of this one, stays too. The file is checked, and written, as <see cref="WriteLogin"/> does.
+    /// </summary>
+    // Spor A (selfhost første start, 2026-12-05): `queuey --profile local …` skal virke rett etter første start. Nøkkelen står der
+    // profiler har den (apiKey i config.json, 0600); credentials.json har bare tokenene fra queuey login.
+    internal static (InstallationProfile Outcome, string Path, string? Elsewhere) WriteInstallation(
+        string profile, Func<string, string?> env, string apiKey, string license, string tenant, string apiBase, string ingressBase)
+    {
+        string path = PathOf(env);
+        string target = Path.GetFullPath(path);
+        JsonObject root = new();
+        if (File.Exists(path))
+        {
+            target = EnsureOnlyTheUserCanReachIt(path);
+            _ = Read(path);
+            root = JsonNode.Parse(File.ReadAllText(target), documentOptions: new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            }) as JsonObject ?? new JsonObject();
+        }
+
+        if (root["profiles"] is not JsonObject profiles)
+            root["profiles"] = profiles = new JsonObject();
+
+        var wanted = new[] { ("apiKey", apiKey), ("license", license), ("tenant", tenant), ("apiBase", apiBase), ("ingressBase", ingressBase) };
+        if (profiles[profile] is JsonObject entry)
+        {
+            string? had = Text(entry, "apiBase");
+            if (!string.Equals(had?.Trim().TrimEnd('/'), apiBase.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                return (InstallationProfile.PointsElsewhere, path, had ?? "Queuey's own API host");
+            if (wanted.All(w => string.Equals(Text(entry, w.Item1), w.Item2, StringComparison.Ordinal)))
+                return (InstallationProfile.Unchanged, path, null);
+        }
+        else
+        {
+            profiles[profile] = entry = new JsonObject();
+        }
+
+        foreach (var (name, value) in wanted)
+            entry[name] = value;
+        PrivateFiles.WriteAllText(target, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return (InstallationProfile.Written, path, null);
+
+        static string? Text(JsonObject entry, string name)
+            => entry[name] is JsonValue value && value.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text) ? text : null;
+    }
+
     /// <summary>
     /// The file to read for <paramref name="path"/>: the file a link finally points to, or the path itself. Throws when
     /// anyone but the user running the CLI can reach that file: another user owns it, others may read or write it, or a

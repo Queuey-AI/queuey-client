@@ -39,7 +39,7 @@ COMMANDS
   unlock         Lift the lock Queuey put on a queue's delivery.
   edge           Operate a Queuey Edge spool: status | retry | discard | recover | reset.
   server         Run a self-hosted Queuey on this machine with Docker Compose: server init | start | status |
-                 logs | stop | upgrade | license install.
+                 logs | stop | upgrade | key | license install.
   whoami         Show the resolved hosts / tenant / license, and the key (masked) or the login.
 
 LOGIN
@@ -798,6 +798,8 @@ SERVER
                  compose.override.yaml, which publishes the ports on 127.0.0.1 only and lets
                  deliveries reach this machine as http://host.docker.internal:<port>. Ports default
                  to 3000 (console), 8080 (API), 8081 (ingress) and 8082 (sign-in). Starts nothing.
+                 At a terminal without --email it asks for your email (Enter takes the default,
+                 developer@queuey.localhost); without a terminal it asks nothing.
                  The folder is the package's own: `docker compose` in it does what queuey server
                  does, and its README.md covers the rest (backups, restore, the license). Do not
                  expose it: it is for this machine only. start, stop and upgrade refuse when its
@@ -805,24 +807,42 @@ SERVER
                  folder.
   queuey server start [--dir <path>] [--no-test]
                  docker compose up -d, and waits until every service is healthy. The first start
-                 creates you in Keycloak (--email at init; default developer@queuey.localhost),
-                 with a generated password in developer.json in the folder, and makes you the
-                 installation's owner. Then the test delivery: one event in through the ingress,
+                 creates you in Keycloak (the email from init) and makes you the installation's
+                 owner. At a terminal it asks for your password, twice and hidden, and keeps it
+                 nowhere; Enter, or no terminal, gives a generated one, kept in developer.json in
+                 the folder. Keycloak may refuse a password by its policy: start says why and
+                 asks again. The first start also makes the installation's key, for your
+                 workspace (publish, and administer its queues), kept in app-key.json; later
+                 starts reuse it while it works. One that stops working is replaced by signing
+                 in as you: with the generated password, or by asking for yours at a terminal;
+                 without one, start fails and says what to do. For the installation in
+                 ~/.queuey/server, start writes the CLI profile local in ~/.queuey/config.json
+                 (the API and ingress, the workspace, the account and the key), so
+                 `queuey --profile local …` works; a profile local that names another API host
+                 is left as it is, and start says so. It ends with the console's address and who
+                 signs in, the profile, and the installation's MCP address (<api>/mcp) with a
+                 line that adds it to an AI client: without a key when the installation's
+                 sign-in service is on (then `queuey login --api-base <api>` signs the CLI in as
+                 you too), else with X-Api-Key from `queuey server key`. The key is never shown.
+                 Then the test delivery: one event in through the ingress,
                  to the queue server-test, delivered to a receiver the CLI runs on this machine.
                  The queue delivers only during the test: once the event is delivered it is set
                  to log only, since the receiver stops with the test, and events sent to it later
                  are logged. A test that fails leaves it delivering. --no-test skips the test.
-                 Exit 0 only when the event arrived, or when the installation is frozen: a frozen
-                 installation refuses the change that sets the queue to deliver, so the test is
-                 skipped and says so.
+                 Exit 0 only when the event arrived or the test was skipped. A frozen
+                 installation refuses the change that sets the queue to deliver, and a new key,
+                 so start skips both and says so. The test signs in as you, so with a password
+                 you chose it runs only on the start that asked for it; later starts skip it and
+                 say why.
   queuey server status [--dir <path>] [--json]
                  Each service's state and health, then the license as the server judges it: the
                  plan and whether it counts, is in grace or has frozen the installation, the
                  events received over 30 days against what the plan covers, and the activation
                  code to register the installation or buy a license with (`license` in the server
                  container; --json has the server's object as license). An older server, or one
-                 that is not running, shows no license and says why. Exit 0 when everything runs
-                 and is healthy; the license never changes it.
+                 that is not running, shows no license and says why. For an installation init
+                 made, also the MCP address and who signs in (""mcp"" and ""developer"" in --json).
+                 Exit 0 when everything runs and is healthy; the license never changes it.
   queuey server logs [<service> ...] [--dir <path>] [--follow] [--tail <n>] [--since <time>] [--timestamps]
                  docker compose logs, the last 200 lines unless --tail. Services: server,
                  console, migrate, postgres, redis, keycloak, setup.
@@ -838,6 +858,12 @@ SERVER
                  license and backups/), sets QUEUEY_VERSION, shows `migrate plan` (what the
                  migrations do and whether the previous version still runs on them), and starts
                  it as start does. Going back is restoring that backup; see README.md.
+  queuey server key [--dir <path>] [--write <file|user-secrets> | --show-secret] [--json]
+                 The installation's key, the one start made, by the rule keys mint follows:
+                 --write puts QUEUEY_API_BASE, QUEUEY_INGRESS_BASE, QUEUEY_API_KEY, QUEUEY_TENANT
+                 and QUEUEY_LICENSE in a file (0600; one git ignores) or the project's
+                 user-secrets, and --show-secret prints them. Without either, no secret is
+                 printed: it says where the key is and how to get it.
   queuey server license install <file> [--dir <path>] [--json]
                  Installs a license file as license/queuey.license in the folder. The file
                  comes through the activation link in the installation's console, or from

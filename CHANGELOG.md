@@ -9,6 +9,31 @@ All notable changes to the Queuey .NET packages and the `queuey` CLI are in this
 Every package is 1.0.1 and is released together with the others. The libraries' code is unchanged from 1.0.0; the
 changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the packages are built with.
 
+### Added
+
+- `queuey server init` asks for your email at a terminal when `--email` is not given; Enter takes
+  `developer@queuey.localhost`. Without a terminal it asks nothing, as before.
+- The first `queuey server start` asks for your password at a terminal, twice and hidden. A password you choose is kept
+  nowhere: `developer.json` then has your email and Keycloak subject only. Enter, or no terminal, gives a generated
+  password, kept in `developer.json` as before. A password Keycloak's policy refuses is shown with Keycloak's reason, and
+  asked for again.
+- `queuey server start` makes the installation's key at the first start, as `Queuey.Server.Hosting` does, and reuses it
+  while it works, so later starts need no password. A key that stops working is replaced by signing in: with the
+  generated password, or by asking for the chosen one at a terminal; without a terminal, start fails and says what to do
+  (`queuey login --api-base <api>`, or a key from the console). A frozen installation makes no new key, and start says so
+  and exits 0.
+- `queuey server key` gives the installation's key by the rule `queuey keys mint` follows: `--write <file>` (or
+  `user-secrets`) writes it with the addresses, the workspace and the account, `--show-secret` prints it, and without
+  either no secret is printed. `--json` too.
+- `queuey server start` writes the CLI profile `local` for the installation in `~/.queuey/server` (its API and ingress,
+  workspace, account and key, in `~/.queuey/config.json`), so `queuey --profile local …` works right after it. A profile
+  `local` that names another API host is left as it is, and start says so.
+- `queuey server start` ends with the console's address and who signs in, the profile, and the installation's MCP
+  address with a line that adds it to an AI client: without a key when the installation's sign-in service answers
+  `/.well-known/oauth-authorization-server` (with `queuey login --api-base <api>` for the CLI), else with `X-Api-Key`
+  from `queuey server key`. The key itself is never in the text. `queuey server status` shows the MCP address and who
+  signs in.
+
 ### Changed
 
 - `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
@@ -23,6 +48,9 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 
 ### Fixed
 
+- `Queuey.Server.Hosting` reused the key in `app-key.json` without checking it, so a key that had been revoked in the
+  console was handed to the app. The key is now checked against the API with itself, and replaced
+  when it is refused.
 - `queuey server start` left the queue `server-test` delivering to the test's receiver, which stops with the test, so
   events sent to the queue later were held for a receiver that never answers. The queue is now set to deliver at each
   test and to log only once the test event is delivered. A test that fails leaves it delivering.
