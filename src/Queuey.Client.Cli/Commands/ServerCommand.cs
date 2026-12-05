@@ -263,7 +263,7 @@ internal static class ServerCommand
         // Innloggingstjenesten avgjør profilen: med den logger personen inn i profilen local og får alt de selv kan; uten den
         // står nøkkelen der, som er det eneste CLI-en kan bruke.
         bool signIn = await SignInIsOnAsync(http, ports, ct);
-        string profile = LocalProfileLine(folder, key, previous?.ApiKey, signIn);
+        string profile = LocalProfileLine(folder, key, narrowed, previous?.ApiKey, signIn);
 
         if (testDelivery)
             await TestDeliveryAsync(folder, key, narrowed, http, ct);
@@ -328,7 +328,10 @@ internal static class ServerCommand
     // nøkkel i profilen vinner over innloggingen og henter ikke lagrede eventer. Login finner adressen i profilen. En nøkkel
     // som ikke er installasjonens (nå eller før denne starten), byttes aldri ut. Linjen sier hva som skjedde, og hva personen
     // gjør. En profil som ikke kan skrives, feiler ikke starten: installasjonen kjører.
-    private static string LocalProfileLine(ServerFolder folder, AppKeyRecord? key, string? previousKey, bool signIn)
+    // 2026-12-05: en nøkkel noen har innskrenket i konsollet, skrives ikke til profilen, og en profil uten nøkkel får ingen
+    // mens personen har en innlogging for installasjonen: nøkkelen ville vunnet over den uten at personen valgte det. Det
+    // gjelder også når innloggingstjenesten ikke svarte nå (et tidsavbrudd, en tjeneste som starter).
+    private static string LocalProfileLine(ServerFolder folder, AppKeyRecord? key, bool narrowed, string? previousKey, bool signIn)
     {
         LocalPorts ports = folder.Ports;
         string here = signIn ? $" `queuey login --api-base {ports.ApiUrl}` signs the CLI in to this one." : "";
@@ -338,11 +341,15 @@ internal static class ServerCommand
                    (signIn ? here : " For this one, give the CLI the QUEUEY_ variables `queuey server key --show-secret` prints.");
         if (key is null)
             return $"CLI: the profile {LocalProfile} was not written: the installation is frozen, so it has no key to put in it.{here}";
+        if (narrowed)
+            return $"CLI: the profile {LocalProfile} was not touched: the installation's key may no longer read the workspace's queues." +
+                   (signIn ? here : $" {AppKey.NarrowedAction(folder)}");
 
         try
         {
+            bool loggedIn = !signIn && HasLogin(ports.ApiUrl);
             var (outcome, path, elsewhere) = UserProfiles.WriteInstallation(LocalProfile, CliHost.Env, signIn ? null : key.ApiKey,
-                key.License, key.Tenant, ports.ApiUrl, ports.IngressUrl, previousKey);
+                key.License, key.Tenant, ports.ApiUrl, ports.IngressUrl, previousKey, loggedIn);
             return outcome switch
             {
                 UserProfiles.InstallationProfile.PointsElsewhere =>
@@ -354,6 +361,10 @@ internal static class ServerCommand
                 UserProfiles.InstallationProfile.OtherKey =>
                     $"CLI: the profile {LocalProfile} in {path} has another API key than the installation's, so it was left as it is. " +
                     $"To use the installation's key there, remove \"apiKey\" from it, and the next start writes it.",
+                UserProfiles.InstallationProfile.LoggedIn =>
+                    $"CLI: the profile {LocalProfile} in {path} has no API key, and this machine has a login for {ports.ApiUrl}, so the " +
+                    "installation's key was not put in it: a key there would win over the login. To use the key there anyway, add it as " +
+                    "\"apiKey\"; `queuey server key --show-secret` shows it.",
                 _ when signIn =>
                     $"CLI: run `queuey login --profile {LocalProfile}` and approve it once in the browser. Then `queuey --profile {LocalProfile} …` works as you.",
                 _ => $"CLI: `queuey --profile {LocalProfile} …` works now, with the installation's key (in {path}).",
@@ -364,6 +375,10 @@ internal static class ServerCommand
             return $"CLI: the profile {LocalProfile} was not written: {ex.Message}";
         }
     }
+
+    // En lagret innlogging for API-verten, slik login lagrer den (LoginStore.HostKey), uansett lisens.
+    private static bool HasLogin(string apiUrl)
+        => LoginStore.Read(LoginStore.PathOf(CliHost.Env)).For(LoginStore.HostKey(new Uri(apiUrl, UriKind.Absolute))).Any();
 
     // Hva nøkkelen kan, sagt én gang, med den samme setningen som README-ene (AppKey.WhatItMay).
     private static readonly string AppLine = $"App: `queuey server key --write .env` gives an app the installation's key. {AppKey.WhatItMay}";

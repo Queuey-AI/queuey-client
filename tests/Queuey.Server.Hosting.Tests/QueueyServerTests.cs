@@ -177,7 +177,7 @@ public sealed class QueueyServerTests : IDisposable
     {
         await QueueyServer.EnsureRunningAsync(Options());
         _queuey.RejectsKey = true;
-        _queuey.Minted = "qak_second.secret";
+        _queuey.Minted = SecondKey;
         _queuey.Calls.Clear();
 
         var lines = new List<string>();
@@ -185,15 +185,15 @@ public sealed class QueueyServerTests : IDisposable
         options.Log = lines.Add;
         QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(options);
 
-        Assert.Equal("qak_second.secret", again.ApiKey);
+        Assert.Equal(SecondKey, again.ApiKey);
         Assert.Contains("The API refused the installation's key, so a new one was made. If the old key is still listed in the console " +
                         "(http://127.0.0.1:3000), revoke it there.", lines);
         Assert.Contains("POST /realms/queuey/protocol/openid-connect/token", _queuey.Calls);
         Assert.Contains("POST /licenses/lic_own/apikeys/starter", _queuey.Calls);
-        Assert.Contains("qak_second.secret", File.ReadAllText(Path.Combine(_dir, "app-key.json")));
+        Assert.Contains(SecondKey, File.ReadAllText(Path.Combine(_dir, "app-key.json")));
     }
 
-    // Security-review 2026-12-05: 403 betyr at nøkkelen er kjent og innskrenket i konsollet. En ny, bred nøkkel ville gått
+    // 2026-12-05: 403 betyr at nøkkelen er kjent og innskrenket i konsollet. En ny, bred nøkkel ville gått
     // rundt det valget, så den beholdes, og kallet sier hva personen gjør.
     [Fact]
     public async Task A_key_someone_narrowed_is_kept_and_the_call_says_what_to_do()
@@ -218,13 +218,13 @@ public sealed class QueueyServerTests : IDisposable
     {
         await QueueyServer.EnsureRunningAsync(Options());
         _queuey.Tenants = """[{"publicId":"ten_new","displayName":"Local"}]""";
-        _queuey.Minted = "qak_second.secret";
+        _queuey.Minted = SecondKey;
         _queuey.Calls.Clear();
 
         QueueyServerConnection again = await QueueyServer.EnsureRunningAsync(Options());
 
         Assert.Contains("GET /tenants/ten_local/queues", _queuey.Calls);
-        Assert.Equal("qak_second.secret", again.ApiKey);
+        Assert.Equal(SecondKey, again.ApiKey);
         Assert.Equal("ten_new", again.TenantPublicId);
     }
 
@@ -307,6 +307,9 @@ public sealed class QueueyServerTests : IDisposable
         Assert.Equal("ten_1", container[QueueyEnvironmentVariables.Tenant]);
         Assert.Equal("lic_1", container[QueueyEnvironmentVariables.License]);
     }
+
+    // Liksomnøkkelen settes sammen av to deler, så en hemmelighetsskanner ikke tar den for ekte.
+    private static readonly string SecondKey = "qak_second." + "secret";
 
     /// <summary>Keycloak and the API of a local installation, the way the first call meets them.</summary>
     private sealed class FakeQueuey : HttpMessageHandler

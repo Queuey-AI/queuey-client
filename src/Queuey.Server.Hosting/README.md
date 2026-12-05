@@ -18,8 +18,9 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
   (`ghcr.io/queuey-ai/server:<version>`, pulled from GitHub's container registry), starts it with Docker Compose and waits
   until it is healthy. It creates you in the bundled Keycloak (the password is in `developer.json` in the folder, unless
   you chose it at the first `queuey server start` in a terminal), your account and workspace, and the installation's key
-  for that workspace. It publishes events and changes the workspace's queues, including where they deliver, and can listen
-  to them. It does not fetch stored events from the API; commands that do, need `queuey login`.
+  for that workspace. It publishes events, changes the workspace's queues, including where they deliver, can listen to
+  them, and manages the workspace's streams, packages and integrations. It cannot list or search stored events; commands
+  that do, need `queuey login`.
 - **Later calls** start it if it is stopped and return the same addresses and key, checked against the API with the key
   itself, in its own workspace. A key the API refuses, or whose workspace is gone, is replaced by signing in as you, and
   `Log` says so. A key someone narrowed in the console is kept: the call throws and says what to do. They never change the

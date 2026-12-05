@@ -279,7 +279,7 @@ internal sealed class ServerFolder
     /// A new file next to it is created with that mode, so it is never readable by others, not even for the moment between
     /// writing and a chmod, and then moved over the old one, so a crash never leaves the file half written or gone.
     /// </summary>
-    // Security-review 2026-12-05: fila ble slettet og laget på nytt, så en avbrutt skriving kunne miste nøkkelen.
+    // 2026-12-05: fila ble slettet og laget på nytt, så en avbrutt skriving kunne miste nøkkelen.
     public static void WritePrivate(string path, string content)
     {
         string temp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,

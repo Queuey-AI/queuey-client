@@ -286,7 +286,7 @@ public sealed partial class ServerCommandTests
         Assert.DoesNotContain("Chosen-pass-1", Developer() + File.ReadAllText(Path.Combine(_dir, "app-key.json")));
     }
 
-    // Security-review 2026-12-05: 403 betyr at nøkkelen er kjent og innskrenket i konsollet. Den beholdes, og ingen ny lages.
+    // 2026-12-05: 403 betyr at nøkkelen er kjent og innskrenket i konsollet. Den beholdes, og ingen ny lages.
     [Fact]
     public async Task A_key_someone_narrowed_is_kept_the_test_is_skipped_and_start_succeeds()
     {
@@ -312,6 +312,7 @@ public sealed partial class ServerCommandTests
         Assert.Empty(api.Steps);
         Assert.Equal(before, File.ReadAllText(keyFile));
         Assert.Equal(profiles, File.ReadAllText(config));
+        Assert.Contains("CLI: the profile local was not touched: the installation's key may no longer read the workspace's queues.", run.Stdout);
         Assert.Contains("Test delivery … skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
                         "and does not run the test. Give the key its rights back in the console (http://127.0.0.1:3000), or delete " +
                         $"{keyFile} for a new key at the next start; the old one works until it is revoked in the console.", run.Stdout);
@@ -421,14 +422,14 @@ public sealed partial class ServerCommandTests
         await Init();
         WriteKey();
         string target = Path.Combine(_root, "app.env");
-        File.WriteAllText(target, "QUEUEY_API_KEY=qak_other.k\n");
+        File.WriteAllText(target, $"QUEUEY_API_KEY={OtherKey}\n");
 
         var run = await Run("server", "key", "--dir", _dir, "--write", target);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("held another QUEUEY_API_KEY (", run.Stderr);
         Assert.Contains("revoke it in the Queuey console if nothing needs it", run.Stderr);
-        Assert.DoesNotContain("qak_other.k", run.Stdout + run.Stderr);
+        Assert.DoesNotContain(OtherKey, run.Stdout + run.Stderr);
         Assert.Equal(KeptKey, ServerFolder.ReadEnv(target)["QUEUEY_API_KEY"]);
     }
 
@@ -456,7 +457,7 @@ public sealed partial class ServerCommandTests
         Directory.CreateDirectory(home);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        string config = UserProfilesTests.WriteUserConfig(home, """{"profiles":{"prod":{"apiKey":"qak_prod.k","license":"lic_p"}}}""");
+        string config = UserProfilesTests.WriteUserConfig(home, """{"profiles":{"prod":{"apiKey":"PROD","license":"lic_p"}}}""".Replace("PROD", ProdKey));
         var env = new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config };
         var api = new FakeQueuey(Owner, WithTestQueue);
 
@@ -469,11 +470,14 @@ public sealed partial class ServerCommandTests
         Assert.Equal("ten_1", local.Tenant);
         Assert.Equal("http://127.0.0.1:8080", local.ApiBase);
         Assert.Equal("http://127.0.0.1:8081", local.IngressBase);
-        Assert.Equal("qak_prod.k", UserProfiles.Load("prod", name => env.GetValueOrDefault(name), out _).ApiKey);
+        Assert.Equal(ProdKey, UserProfiles.Load("prod", name => env.GetValueOrDefault(name), out _).ApiKey);
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(config));
         Assert.Contains($"CLI: `queuey --profile local …` works now, with the installation's key (in {config}).", run.Stdout);
-        Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key. " + AppKey.WhatItMay, run.Stdout);
+        // Ordlyden festes her; Usage, README-ene og CHANGELOG sier det samme.
+        Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key. It publishes events, changes the " +
+                        "workspace's queues, including where they deliver, can listen to them, and manages the workspace's streams, " +
+                        "packages and integrations. It cannot list or search stored events; commands that do, need `queuey login`.", run.Stdout);
         Assert.DoesNotContain("s3cret", run.Stdout + run.Stderr);
 
         // Profilen er klar: whoami leser den uten å koble til.
@@ -507,7 +511,7 @@ public sealed partial class ServerCommandTests
         Assert.Contains("CLI: run `queuey login --profile local` and approve it once in the browser. Then `queuey --profile local …` works as you.", run.Stdout);
         Assert.Contains("App: `queuey server key --write .env` gives an app the installation's key. " + AppKey.WhatItMay, run.Stdout);
         // Hva nøkkelen kan, står én gang.
-        Assert.Single(run.Stdout.Split('\n'), line => line.Contains("does not fetch stored events", StringComparison.Ordinal));
+        Assert.Single(run.Stdout.Split('\n'), line => line.Contains("cannot list or search stored events", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -520,7 +524,7 @@ public sealed partial class ServerCommandTests
         Directory.CreateDirectory(home);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        const string before = """{"profiles":{"local":{"apiKey":"qak_old.k","license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""";
+        string before = """{"profiles":{"local":{"apiKey":"OLD","license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""".Replace("OLD", OldKey);
         string config = UserProfilesTests.WriteUserConfig(home, before);
         var api = new FakeQueuey(Owner, WithTestQueue) { SignIn = true };
 
@@ -530,10 +534,10 @@ public sealed partial class ServerCommandTests
         Assert.Equal(before, File.ReadAllText(config));
         Assert.Contains($"CLI: the profile local in {config} has an apiKey, which wins over a login. To work as yourself, remove " +
                         "\"apiKey\" from it, then run `queuey login --profile local`.", run.Stdout);
-        Assert.DoesNotContain("qak_old", run.Stdout + run.Stderr);
+        Assert.DoesNotContain(OldKey, run.Stdout + run.Stderr);
     }
 
-    // Security-review 2026-12-05: en nøkkel personen selv har lagt i profilen local, byttes ikke ut. Installasjonens forrige
+    // 2026-12-05: en nøkkel personen selv har lagt i profilen local, byttes ikke ut. Installasjonens forrige
     // nøkkel gjør det.
     [Fact]
     public async Task A_key_of_the_persons_own_in_the_profile_local_stays_and_the_text_says_so()
@@ -545,7 +549,7 @@ public sealed partial class ServerCommandTests
         Directory.CreateDirectory(home);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        const string mine = """{"profiles":{"local":{"apiKey":"qak_mine.k","license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""";
+        string mine = """{"profiles":{"local":{"apiKey":"MINE","license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""".Replace("MINE", MineKey);
         string config = UserProfilesTests.WriteUserConfig(home, mine);
         var api = new FakeQueuey(Owner, WithTestQueue);
 
@@ -556,6 +560,86 @@ public sealed partial class ServerCommandTests
         Assert.Contains($"CLI: the profile local in {config} has another API key than the installation's, so it was left as it is. " +
                         "To use the installation's key there, remove \"apiKey\" from it, and the next start writes it.", run.Stdout);
     }
+
+    // 2026-12-05: en profil local uten nøkkel som brukes med en innlogging, får ikke nøkkelen stille. Nøkkelen ville vunnet
+    // over innloggingen, også når innloggingstjenesten bare ikke svarte ved denne starten.
+    [Fact]
+    public async Task A_profile_local_without_a_key_gets_none_while_this_machine_has_a_login_for_the_installation()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string home = PrivateHome();
+        const string before = """{"profiles":{"local":{"license":"lic_mine","tenant":"ten_1","apiBase":"http://127.0.0.1:8080"}}}""";
+        string config = UserProfilesTests.WriteUserConfig(home, before);
+        StoreLogin(config, "http://127.0.0.1:8080");
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config }, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(before, File.ReadAllText(config));
+        Assert.Contains($"CLI: the profile local in {config} has no API key, and this machine has a login for http://127.0.0.1:8080, so the " +
+                        "installation's key was not put in it: a key there would win over the login. To use the key there anyway, add it as " +
+                        "\"apiKey\"; `queuey server key --show-secret` shows it.", run.Stdout);
+    }
+
+    [Fact]
+    public async Task A_new_profile_local_gets_the_key_even_with_a_login_for_the_installation()
+    {
+        await Init();
+        WriteDeveloper();
+        ServerCommand.DefaultFolder = () => _dir;
+        string home = PrivateHome();
+        string config = UserProfilesTests.WriteUserConfig(home, """{"profiles":{}}""");
+        StoreLogin(config, "http://127.0.0.1:8080");
+        var env = new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config };
+        var api = new FakeQueuey(Owner, WithTestQueue);
+
+        var run = await Start(api, env, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(MintedKey, UserProfiles.Load("local", name => env.GetValueOrDefault(name), out _).ApiKey);
+        Assert.Contains($"CLI: `queuey --profile local …` works now, with the installation's key (in {config}).", run.Stdout);
+    }
+
+    // 2026-12-05: en nøkkel noen har innskrenket i konsollet, skrives ikke til profilen local; linjen sier hva personen gjør.
+    [Fact]
+    public async Task A_key_someone_narrowed_is_not_written_to_the_profile_local()
+    {
+        await Init();
+        WriteDeveloper();
+        WriteKey();
+        ServerCommand.DefaultFolder = () => _dir;
+        string config = Path.Combine(_root, "home", "config.json");
+        var api = new FakeQueuey(Owner, WithTestQueue) { NarrowsKey = true };
+
+        var run = await Start(api, new Dictionary<string, string> { ["QUEUEY_USER_CONFIG"] = config }, "--no-test");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.False(File.Exists(config));
+        Assert.Contains("CLI: the profile local was not touched: the installation's key may no longer read the workspace's queues. " +
+                        "Give the key its rights back in the console (http://127.0.0.1:3000), or delete " +
+                        $"{Path.Combine(_dir, "app-key.json")} for a new key at the next start; the old one works until it is revoked in the console.",
+                        run.Stdout);
+        Assert.DoesNotContain("works now, with the installation's key", run.Stdout);
+    }
+
+    private string PrivateHome()
+    {
+        string home = Path.Combine(_root, "home");
+        Directory.CreateDirectory(home);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return home;
+    }
+
+    // En innlogging slik `queuey login` lagrer den, i credentials.json ved siden av config.json.
+    private static void StoreLogin(string config, string apiBase)
+        => LoginStore.Write(Path.Combine(Path.GetDirectoryName(config)!, LoginStore.FileName), new CredentialsFile
+        {
+            Logins = { new StoredLogin { ApiBase = apiBase, License = "lic_mine", Scope = "operate", AccessToken = "token" } },
+        });
 
     [Fact]
     public async Task The_installations_previous_key_in_the_profile_local_is_replaced_with_the_new_one()
@@ -591,7 +675,7 @@ public sealed partial class ServerCommandTests
         Directory.CreateDirectory(home);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        const string mine = """{"profiles":{"local":{"apiKey":"qak_mine.k","license":"lic_x","apiBase":"http://127.0.0.1:5084"}}}""";
+        string mine = """{"profiles":{"local":{"apiKey":"MINE","license":"lic_x","apiBase":"http://127.0.0.1:5084"}}}""".Replace("MINE", MineKey);
         string config = UserProfilesTests.WriteUserConfig(home, mine);
         var api = new FakeQueuey(Owner, WithTestQueue);
 

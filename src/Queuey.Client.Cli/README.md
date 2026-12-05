@@ -102,9 +102,10 @@ asks for your email (Enter takes `developer@queuey.localhost`).
    nowhere. Enter, or no terminal, gives a generated one, kept in `developer.json` in the
    folder. It prints who signs in to the console.
 3. The first time, makes the installation's key for your workspace, kept in
-   `app-key.json`; later starts reuse it without your password. It publishes events and
-   changes the workspace's queues, including where they deliver, and can listen to them.
-   It does not fetch stored events from the API; commands that do, need `queuey login`.
+   `app-key.json`; later starts reuse it without your password. It publishes events,
+   changes the workspace's queues, including where they deliver, can listen to them, and
+   manages the workspace's streams, packages and integrations. It cannot list or search
+   stored events; commands that do, need `queuey login`.
    A key the API refuses, or whose workspace is gone, is replaced, and `start` says so. A
    key someone narrowed in the console is kept as it is.
 4. With that key, sends one event in through the ingress and checks that a receiver on
@@ -121,8 +122,10 @@ the profile has no key: run `queuey login --profile local` once, approve it in t
 browser, and `queuey --profile local …` works as you. A key already in the profile stays,
 since a key wins over a login, and `start` says how to remove it. Without the sign-in
 service the profile has the installation's key, and `queuey --profile local …` works at
-once; a key you put there yourself is left alone. A `local` that names another host is
-left alone too.
+once; a key you put there yourself is left alone. A `local` without a key gets none while
+you have a login for the installation, since the key would win over it, and a key someone
+narrowed in the console is not written to it. A `local` that names another host is left
+alone too.
 
 Deliveries reach your own receivers as `http://host.docker.internal:<port>`. On Linux
 with Docker Engine that name is the Docker bridge's address on this machine (often

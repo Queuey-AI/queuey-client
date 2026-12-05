@@ -29,7 +29,7 @@ internal sealed record TestDeliveryResult(string EventId, string Workspace, stri
 /// It uses the installation's key (<see cref="AppKey"/>), which may change the workspace's queues, and makes the queue
 /// <c>server-test</c> the first time. The queue delivers only during the test: it is set to deliver
 /// before its address is set, and to log only once the receiver has the event, because the receiver stops with the test.
-/// That the receiver got the event, with the test's nonce, is the proof: the key may not fetch stored events from the API,
+/// That the receiver got the event, with the test's nonce, is the proof: the key may not read stored events from the API,
 /// so the test does not ask Queuey for the event's status. A test that fails leaves the queue delivering, as it was when it failed. A frozen
 /// installation refuses the changes the test starts with (<see cref="FrozenCode"/>), so nothing is sent; the caller says
 /// the test was skipped.

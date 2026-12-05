@@ -228,8 +228,9 @@ internal static class AppKey
 {
     /// <summary>What the installation's key may do, as the CLI and the READMEs say it. One sentence pair, the same everywhere.</summary>
     public const string WhatItMay =
-        "It publishes events and changes the workspace's queues, including where they deliver, and can listen to them. " +
-        "It does not fetch stored events from the API; commands that do, need `queuey login`.";
+        "It publishes events, changes the workspace's queues, including where they deliver, can listen to them, and manages " +
+        "the workspace's streams, packages and integrations. It cannot list or search stored events; commands that do, need " +
+        "`queuey login`.";
 
     /// <summary>
     /// The kept key while it works, else a new one; a narrowed key throws (<see cref="Narrowed"/>). <c>askPassword</c> asks
@@ -286,7 +287,7 @@ internal static class AppKey
     /// </summary>
     // Ruten har arbeidsområdet i seg: nøkkelen gjelder bare det, og API-et svarer 403 til en nøkkel for ett arbeidsområde på
     // ruter som spør om hele lisensen, som GET /tenants (funnet 2026-12-05; fakene svarte 200, så testene så det ikke).
-    // 403 her betyr at nøkkelen er kjent og innskrenket (security-review 2026-12-05): en ny, bred nøkkel ville gått rundt
+    // 403 her betyr at nøkkelen er kjent og innskrenket (2026-12-05): en ny, bred nøkkel ville gått rundt
     // det personen valgte i konsollet, så den beholdes.
     internal static async Task<KeptKeyState> TryAsync(LocalPorts ports, AppKeyRecord key, HttpClient http, CancellationToken ct)
     {

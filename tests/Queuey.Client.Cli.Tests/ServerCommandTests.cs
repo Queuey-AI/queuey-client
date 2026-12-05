@@ -917,6 +917,10 @@ public sealed partial class ServerCommandTests : IDisposable
     // Liksomnøklene settes sammen av to deler, så en hemmelighetsskanner ikke tar dem for ekte.
     private static readonly string KeptKey = "qak_kept." + "s3cret";
     private static readonly string MintedKey = "qak_minted." + "s3cret";
+    private static readonly string OtherKey = "qak_other." + "k";
+    private static readonly string ProdKey = "qak_prod." + "k";
+    private static readonly string OldKey = "qak_old." + "k";
+    private static readonly string MineKey = "qak_mine." + "k";
     private static readonly string MintedAnswer = JsonSerializer.Serialize(new Dictionary<string, string> { ["api" + "Key"] = MintedKey });
 
     private async Task<CliRun> Start(FakeQueuey api, IReadOnlyDictionary<string, string>? env = null, params string[] more)

@@ -249,6 +249,12 @@ internal static class UserProfiles
         /// had before this start: the person put it there, so it was left as it was.
         /// </summary>
         OtherKey,
+
+        /// <summary>
+        /// The profile names the installation and has no <c>apiKey</c>, and this machine has a login for its API host: a key
+        /// would win over that login, so the profile was left as it was.
+        /// </summary>
+        LoggedIn,
     }
 
     /// <summary>
@@ -258,16 +264,19 @@ internal static class UserProfiles
     /// Queuey's own) is someone else's and stays as it was; <c>Elsewhere</c> is that host. A profile for the installation that
     /// has a key when none is wanted stays as it was too (<see cref="InstallationProfile.KeyWins"/>), and so does one with a key
     /// that is neither <paramref name="apiKey"/> nor <paramref name="previousKey"/>, the installation's key before this start
-    /// (<see cref="InstallationProfile.OtherKey"/>). Every other profile, and every other field of this one, stays. The file is
-    /// checked, and written, as <see cref="WriteLogin"/> does.
+    /// (<see cref="InstallationProfile.OtherKey"/>). A profile for the installation without a key does not get one when
+    /// <paramref name="loggedIn"/> says the person has a login for its API host (<see cref="InstallationProfile.LoggedIn"/>).
+    /// Every other profile, and every other field of this one, stays. The file is checked, and written, as
+    /// <see cref="WriteLogin"/> does.
     /// </summary>
     // 2026-12-05: `queuey --profile local …` skal virke rett etter første start. Nøkkelen står der profiler har den (apiKey i
     // config.json, 0600); credentials.json har bare tokenene fra queuey login. Med innloggingstjenesten på skrives profilen uten
     // nøkkel, for en nøkkel vinner over innloggingen og henter ikke lagrede eventer. En nøkkel personen selv har lagt i
-    // profilen, byttes aldri ut (security-review samme dag).
+    // profilen, byttes aldri ut (samme dag). En profil uten nøkkel som brukes med en innlogging, får heller ingen: nøkkelen ville
+    // vunnet over innloggingen, og personen ville handlet som nøkkelen uten å ha valgt det.
     internal static (InstallationProfile Outcome, string Path, string? Elsewhere) WriteInstallation(
         string profile, Func<string, string?> env, string? apiKey, string license, string tenant, string apiBase, string ingressBase,
-        string? previousKey = null)
+        string? previousKey = null, bool loggedIn = false)
     {
         string path = PathOf(env);
         string target = Path.GetFullPath(path);
@@ -300,6 +309,8 @@ internal static class UserProfiles
                 return (InstallationProfile.KeyWins, path, null);
             if (apiKey is not null && hadKey is not null && hadKey != apiKey && hadKey != previousKey)
                 return (InstallationProfile.OtherKey, path, null);
+            if (apiKey is not null && hadKey is null && loggedIn)
+                return (InstallationProfile.LoggedIn, path, null);
             if (wanted.All(w => string.Equals(Text(entry, w.Name), w.Value, StringComparison.Ordinal)))
                 return (InstallationProfile.Unchanged, path, null);
         }
