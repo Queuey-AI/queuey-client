@@ -675,8 +675,9 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Empty(api.Steps);
         Assert.DoesNotContain("PUT /queues", api.Handler.Requests.Select(r => r.Key));
-        Assert.Contains("Test delivery … skipped: the queue server-test in workspace ten_1 is archived, so the test does not use it. " +
+        Assert.Contains("Test delivery skipped: the queue server-test in workspace ten_1 is archived, so the test does not use it. " +
                         "Restore the queue in the console to run the test again.", run.Stdout);
+        Assert.DoesNotContain("Test delivery …", run.Stdout);
     }
 
     [Fact]
@@ -719,7 +720,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(new[] { "mode 3", "address", "event", "mode 1" }, api.Steps);
         Assert.All(api.Handler.Requests.Where(r => r.Method == HttpMethod.Patch), r => Assert.StartsWith("/queues/que_1", r.Path));
         Assert.Contains("(queue server-test, now set to log only).", run.Stdout);
-        Assert.DoesNotContain("still set to deliver", run.Stdout + run.Stderr);
+        Assert.DoesNotContain("still sends events", run.Stdout + run.Stderr);
     }
 
     [Fact]
@@ -775,8 +776,10 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Contains("evt_test went in through the ingress and reached a receiver on this machine", run.Stdout);
         Assert.Contains("(queue server-test).", run.Stdout);
         string warning = Assert.Single(run.Stderr.Split('\n'), line => line.Contains("server-test", StringComparison.Ordinal));
-        Assert.Contains("is still set to deliver", warning);
-        Assert.Contains("answered 500", warning);
+        // API-ets svar slutter med punktum; setningen får likevel bare ett.
+        Assert.Equal("Queue `server-test` still sends events to a stopped receiver, so those events are being held. " +
+                     "Set the queue to log-only in the console. The change failed: PATCH /queues/que_1 answered 500: mode not saved.",
+                     warning.TrimEnd('\r'));
     }
 
     // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon ble startet på nytt, og start endte med exit 1 fordi
@@ -795,8 +798,10 @@ public sealed partial class ServerCommandTests : IDisposable
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal(new[] { "mode 3" }, api.Steps);
-        Assert.Contains("Test delivery … skipped: the installation is frozen", run.Stdout);
-        Assert.Contains("`queuey server status` says why it is frozen", run.Stdout);
+        Assert.Contains(Environment.NewLine +
+                        "Test delivery skipped: this installation is frozen, so Queuey could not switch queue `server-test` to delivery mode. " +
+                        "Existing delivery continues. Run `queuey server status` for details." + Environment.NewLine, run.Stdout);
+        Assert.DoesNotContain("Test delivery …", run.Stdout);
         Assert.DoesNotContain("went in through the ingress", run.Stdout);
         Assert.DoesNotContain("Queuey error", run.Stderr);
     }
@@ -816,7 +821,8 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Empty(api.Steps);
         Assert.Contains("PUT /queues", api.Handler.Requests.Select(r => r.Key));
-        Assert.Contains("skipped: the installation is frozen", run.Stdout);
+        Assert.Contains("Test delivery skipped: this installation is frozen, so Queuey could not switch queue `server-test` to delivery mode. " +
+                        "Existing delivery continues. Run `queuey server status` for details.", run.Stdout);
     }
 
     [Fact]
@@ -1090,7 +1096,7 @@ public sealed partial class ServerCommandTests : IDisposable
                 return Json("{}");
             }
             if (RefusesLogOnly && request.Method == HttpMethod.Patch && request.Json.TryGetProperty("mode", out JsonElement mode) && mode.GetInt32() == 1)
-                return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("mode not saved") };
+                return new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError) { Content = new StringContent("mode not saved.") };
             if (request.Method == HttpMethod.Patch) return Json("{}");
             if (key.StartsWith("POST /events/", StringComparison.Ordinal))
             {

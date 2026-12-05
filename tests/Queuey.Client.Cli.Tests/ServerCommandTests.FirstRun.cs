@@ -313,7 +313,7 @@ public sealed partial class ServerCommandTests
         Assert.Equal(before, File.ReadAllText(keyFile));
         Assert.Equal(profiles, File.ReadAllText(config));
         Assert.Contains("CLI: the profile local was not touched: the installation's key may no longer read the workspace's queues.", run.Stdout);
-        Assert.Contains("Test delivery … skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
+        Assert.Contains("Test delivery skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
                         $"and does not run the test. Delete {keyFile} for a new key at the next start; the old one works until it is " +
                         "revoked in the console (http://127.0.0.1:3000). To keep this key instead, give it its rights back through the API: " +
                         "the console does not change a key's rights.", run.Stdout);
@@ -334,8 +334,9 @@ public sealed partial class ServerCommandTests
         Assert.False(File.Exists(Path.Combine(_dir, "app-key.json")));
         Assert.False(File.Exists(config));
         Assert.Contains("CLI: the profile local was not written: the installation is frozen, so it has no key to put in it.", run.Stdout);
-        Assert.Contains("Test delivery … skipped: the installation is frozen, so it cannot make the key the test runs with. " +
+        Assert.Contains("Test delivery skipped: the installation is frozen, so it cannot make the key the test runs with. " +
                         "What runs keeps running; `queuey server status` says why it is frozen.", run.Stdout);
+        Assert.DoesNotContain("Test delivery …", run.Stdout);
         Assert.Empty(api.Steps);
         Assert.DoesNotContain("App:", run.Stdout);
         // Uten nøkkel lover MCP-linjen ingen.

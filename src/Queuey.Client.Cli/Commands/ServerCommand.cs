@@ -279,48 +279,63 @@ internal static class ServerCommand
 
     // Testleveringen kjører med nøkkelen, også når passordet er valgt og ikke lagret. Uten nøkkel (en fryst installasjon lager
     // ingen), eller med en nøkkel noen har innskrenket, hoppes den over.
+    // En test som hoppes over, er én linje som begynner «Test delivery skipped:». Framdriftslinjen «Test delivery … » skrives
+    // først når køen er satt til levering, så den ikke står foran en slik linje.
     private static async Task TestDeliveryAsync(ServerFolder folder, AppKeyRecord? key, bool narrowed, HttpClient http, CancellationToken ct)
     {
         Console.WriteLine();
-        Console.Write("Test delivery … ");
         if (key is null)
         {
-            Console.WriteLine("skipped: the installation is frozen, so it cannot make the key the test runs with. " +
+            Console.WriteLine("Test delivery skipped: the installation is frozen, so it cannot make the key the test runs with. " +
                               "What runs keeps running; `queuey server status` says why it is frozen.");
             return;
         }
         if (narrowed)
         {
-            Console.WriteLine("skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
+            Console.WriteLine("Test delivery skipped: the installation's key may no longer read the workspace's queues, so start keeps it as it is " +
                               $"and does not run the test. {AppKey.NarrowedAction(folder)}");
             return;
+        }
+
+        bool started = false;
+        // Avvises en endring etter at framdriftslinjen er skrevet (frysingen kom midt i testen), avsluttes den først.
+        void Skipped(string line)
+        {
+            if (started)
+                Console.WriteLine();
+            Console.WriteLine(line);
         }
 
         TestDeliveryResult result;
         try
         {
-            result = await TestDelivery.RunAsync(folder, key, http, ct);
+            result = await TestDelivery.RunAsync(folder, key, http, ct, () =>
+            {
+                Console.Write("Test delivery … ");
+                started = true;
+            });
         }
         // Funnet 2026-12-04 i en ende-til-ende-kjøring: en fryst installasjon avviser endringen som setter køen til levering,
         // og start (og upgrade) endte med feil selv om installasjonen kjørte. Frysingen er ikke en feil ved starten.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
         {
-            Console.WriteLine($"skipped: the installation is frozen, so the test cannot set up the queue {TestDelivery.QueueName} to deliver. " +
-                              "What runs keeps running; `queuey server status` says why it is frozen.");
+            Skipped($"Test delivery skipped: this installation is frozen, so Queuey could not switch queue `{TestDelivery.QueueName}` to delivery mode. " +
+                    "Existing delivery continues. Run `queuey server status` for details.");
             return;
         }
         // Bare en arkivert server-test finnes: den tas ikke tilbake uten personen, og ingressen tar ikke imot til den.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.ArchivedCode)
         {
-            Console.WriteLine($"skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
-                              "Restore the queue in the console to run the test again.");
+            Skipped($"Test delivery skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
+                    "Restore the queue in the console to run the test again.");
             return;
         }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
                           (result.StillDelivering is null ? $"(queue {TestDelivery.QueueName}, now set to log only)." : $"(queue {TestDelivery.QueueName})."));
+        // Feilen settes inn uten sitt eget punktum, så setningen slutter med ett.
         if (result.StillDelivering is { } why)
-            Console.Error.WriteLine($"The queue {TestDelivery.QueueName} is still set to deliver to a receiver that has stopped, so events sent to it are held; " +
-                                    $"set it to log only in the console (setting it failed: {why}).");
+            Console.Error.WriteLine($"Queue `{TestDelivery.QueueName}` still sends events to a stopped receiver, so those events are being held. " +
+                                    $"Set the queue to log-only in the console. The change failed: {why.TrimEnd().TrimEnd('.')}.");
     }
 
     // Profilen local: bare for installasjonen i standardmappen, og bare når den ikke peker et annet sted. Med
