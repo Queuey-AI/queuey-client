@@ -89,11 +89,17 @@ internal static class TestDelivery
     }
 
     /// <summary>Runs the test in the workspace of <paramref name="key"/>, with that key.</summary>
+    /// <param name="delivering">
+    /// Called once the queue is set to deliver, before the event is sent: the changes a frozen installation or an archived
+    /// queue refuses are behind it, and the wait for the receiver is ahead.
+    /// </param>
+    // CLI-en skriver framdriftslinjen her, ikke før testen: en test som hoppes over, får da én linje som sier det.
     // Bare kall nøkkelen har lov til: køene listes og lages med arbeidsområdet i ruten eller kroppen, aldri GET /tenants
     // eller POST /queues, der API-et svarer 403 til en nøkkel for ett arbeidsområde fordi de spør om hele lisensen.
     // GET /events/{q}/{id} krever retten til å lese eventer, som nøkkelen ikke har. Avgjort 2026-12-05 å ikke gi den den
     // retten: statusen trengs bare til ett ord i rapportlinjen, og mottakeren som fikk noncen, beviser leveringen bedre.
-    public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, AppKeyRecord key, HttpClient http, CancellationToken ct)
+    public static async Task<TestDeliveryResult> RunAsync(ServerFolder folder, AppKeyRecord key, HttpClient http, CancellationToken ct,
+        Action? delivering = null)
     {
         LocalPorts ports = folder.Ports;
         LocalApi api = LocalApi.WithKey(http, ports.ApiUrl, key);
@@ -101,6 +107,7 @@ internal static class TestDelivery
         string queue = await QueueAsync(api, tenant, ct);
         // Hver gang, ikke bare når køen lages: den forrige testen satte den til LogOnly, og en kø fra før kan stå hvor som helst.
         (await api.SendAsync(HttpMethod.Patch, $"/queues/{queue}", new { mode = DeliverMode }, ct)).Dispose();
+        delivering?.Invoke();
 
         using var receiver = Receiver.Start(await AddressContainersReachAsync(folder, ct));
         string nonce = ServerFolder.RandomHex(12);
