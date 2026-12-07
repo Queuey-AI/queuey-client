@@ -1172,6 +1172,9 @@ public sealed partial class ServerCommandTests : IDisposable
         public Dictionary<string, Dictionary<string, string>> Images { get; } = new(StringComparer.Ordinal);
         public List<string> Calls { get; } = new();
         public HashSet<string> Fail { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Calls that end with the given exit code and nothing on stdout, as a server command that refuses.</summary>
+        public Dictionary<string, int> ExitWith { get; } = new(StringComparer.Ordinal);
         public bool Missing { get; set; }
         public string Ps { get; set; } = "";
         public string Config { get; set; } = LoopbackConfig;
@@ -1203,6 +1206,11 @@ public sealed partial class ServerCommandTests : IDisposable
             Calls.Add(line);
             if (Fail.Contains(line))
                 return Done(1, "", "it failed");
+            if (ExitWith.TryGetValue(line, out int exit))
+                return Done(exit, "", "it refused");
+            // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env.
+            if (call.WorkingDirectory is { } folder && line != "compose version --short" && MissesAcceptedTerms(folder))
+                return Done(1, "", "error while interpolating services.setup.environment.[]: required variable QUEUEY_ACCEPT_TERMS is missing a value");
 
             string[] a = call.Args.ToArray();
             switch (a[0])
@@ -1242,5 +1250,12 @@ public sealed partial class ServerCommandTests : IDisposable
         }
 
         private static DockerResult Done(int exit, string stdout, string stderr) => new(exit, stdout, stderr);
+
+        private static bool MissesAcceptedTerms(string folder)
+        {
+            string compose = Path.Combine(folder, "compose.yaml"), env = Path.Combine(folder, ".env");
+            return File.Exists(compose) && File.ReadAllText(compose).Contains("${QUEUEY_ACCEPT_TERMS:?", StringComparison.Ordinal)
+                   && !(File.Exists(env) && ServerFolder.ReadEnv(env).TryGetValue("QUEUEY_ACCEPT_TERMS", out string? accepted) && accepted.Length > 0);
+        }
     }
 }

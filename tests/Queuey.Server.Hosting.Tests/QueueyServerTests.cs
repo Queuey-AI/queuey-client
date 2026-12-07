@@ -97,6 +97,37 @@ public sealed class QueueyServerTests : IDisposable
         Assert.DoesNotContain("compose up -d", _docker.Calls);
     }
 
+    // Vilkårene (2026-12-07) godtas av en person, og her spør ingen: en versjon som krever dem, settes opp med queuey server
+    // init, og mappen blir ikke laget halvveis.
+    [Fact]
+    public async Task A_version_that_requires_the_terms_is_not_set_up_here_and_nothing_is_written()
+    {
+        _docker.Terms = "selfhost-1.0";
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options("1.2.0")));
+
+        Assert.Contains("Queuey 1.2.0 requires accepting the Queuey Self-Hosted License Terms, version selfhost-1.0", refused.Message);
+        Assert.Contains("https://queuey.ai/legal/self-hosted", refused.SuggestedAction);
+        Assert.Contains("queuey server init --version 1.2.0", refused.SuggestedAction);
+        Assert.False(Directory.Exists(_dir));
+        Assert.DoesNotContain("compose up -d", _docker.Calls);
+    }
+
+    [Fact]
+    public async Task An_installation_set_up_with_the_terms_accepted_is_started_here()
+    {
+        _docker.Terms = "selfhost-1.0";
+        var folder = new ServerFolder(_dir);
+        Assert.True(await Installation.InitAsync(folder, "1.2.0", new LocalPorts(Api: 18080, Ingress: 18081), () => "developer@queuey.localhost",
+            terms => terms == "selfhost-1.0", log: null, CancellationToken.None));
+
+        QueueyServerConnection connection = await QueueyServer.EnsureRunningAsync(Options("1.2.0"));
+
+        Assert.Equal("selfhost-1.0", folder.AcceptedTerms);
+        Assert.Equal("selfhost-1.0", folder.TermsVersion);
+        Assert.Equal("qak_minted.secret", connection.ApiKey);
+    }
+
     [Theory]
     [InlineData("latest")]
     [InlineData("1")]
@@ -394,6 +425,9 @@ internal sealed class FakeDocker
 {
     public List<string> Calls { get; } = new();
 
+    /// <summary>The version of the terms the package requires (its terms-version file); null for a package without the file.</summary>
+    public string? Terms { get; set; }
+
     public Task<DockerResult> RunAsync(DockerCall call, CancellationToken ct)
     {
         string line = string.Join(" ", call.Args);
@@ -411,10 +445,12 @@ internal sealed class FakeDocker
             _ => Done(),
         });
 
-        static DockerResult Write(string target)
+        DockerResult Write(string target)
         {
             File.WriteAllText(Path.Combine(target, "compose.yaml"), "name: queuey");
             File.WriteAllText(Path.Combine(target, ".env.example"), "QUEUEY_VERSION=");
+            if (Terms is not null)
+                File.WriteAllText(Path.Combine(target, "terms-version"), Terms + "\n");
             return new DockerResult(0, "", "");
         }
     }

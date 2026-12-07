@@ -34,11 +34,25 @@ internal static class Installation
     /// <summary>How long to wait between looks while services start. A seam: the tests do not wait.</summary>
     internal static TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(3);
 
+    /// <summary>The exit code of <c>setup</c>, <c>migrate</c> and <c>serve</c> when the terms are not accepted.</summary>
+    public const int TermsRefusedExitCode = 5;
+
+    // Tjenestene som kjører serverimaget, og som nekter å starte uten aksepten.
+    private static readonly string[] TermsGated = { "setup", "migrate", "server" };
+
     /// <summary>
     /// Makes an installation for this machine only in a new or empty folder: the package of <paramref name="version"/> from
     /// its image, the local <c>.env</c> and override, the console's client secret, and the state. Starts nothing.
     /// </summary>
-    public static async Task InitAsync(ServerFolder folder, string version, LocalPorts ports, string email, Action<string>? log, CancellationToken ct)
+    /// <param name="email">The first person's email, asked for once the terms are accepted.</param>
+    /// <param name="acceptTerms">
+    /// Asked with the version of the terms when the package requires one, before anything is written: true accepts them for
+    /// the installation, false writes nothing. It may throw to say why it cannot answer. Null when nobody can be asked: a
+    /// package that requires the terms is then refused, and nothing is written.
+    /// </param>
+    /// <returns>False when the terms were not accepted and nothing was written.</returns>
+    public static async Task<bool> InitAsync(ServerFolder folder, string version, LocalPorts ports, Func<string> email,
+        Func<string, bool>? acceptTerms, Action<string>? log, CancellationToken ct)
     {
         if (folder.HasPackage)
             throw new QueueyConfigurationException($"{folder.Path} already holds an installation ({ServerFolder.ComposeFile} is there).");
@@ -59,18 +73,61 @@ internal static class Installation
         string extracted = await ServerFolder.ExtractPackageAsync(version, log, ct);
         try
         {
+            // Vilkårene godtas før noe skrives (2026-12-07): versjonen står i pakken, så den hentes først, og et nei etterlater
+            // ingen mappe.
+            string? terms = ServerFolder.TermsVersionIn(extracted);
+            if (terms is not null)
+            {
+                if (acceptTerms is null)
+                    throw new QueueyConfigurationException(
+                        $"Queuey {version} requires accepting the {ServerFolder.TermsName}, version {terms}, and nobody is asked here. Nothing was set up.")
+                    {
+                        SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then set the installation up with " +
+                                          $"`queuey server init --version {version}`, which asks.",
+                    };
+                if (!acceptTerms(terms))
+                    return false;
+            }
+            string developer = email();
+
             folder.CreatePrivate();
             IReadOnlyList<string> files = folder.WritePackage(extracted);
-            File.WriteAllText(folder.File(ServerFolder.EnvFileName), ServerFolder.LocalEnv(version, ports, project));
+            File.WriteAllText(folder.File(ServerFolder.EnvFileName), ServerFolder.LocalEnv(version, ports, project, terms));
             File.WriteAllText(folder.File(ServerFolder.OverrideFile), ServerFolder.LocalOverride + "\n");
             ServerFolder.WriteForContainers(folder.File(ServerFolder.ClientSecretFile), ServerFolder.RandomHex(32) + "\n");
-            folder.WriteState(new ServerState(version, ports, files, email));
+            folder.WriteState(new ServerState(version, ports, files, developer));
+            return true;
         }
         finally
         {
             ServerFolder.TryDelete(extracted);
         }
     }
+
+    /// <summary>
+    /// Throws when the installation's package requires a version of the terms that <c>.env</c> does not accept, with which
+    /// version and where to read it. For a compose call that failed: without the line, Compose cannot read the package at all.
+    /// </summary>
+    public static void RequireTermsAccepted(ServerFolder folder, string what)
+    {
+        if (folder.TermsVersion is { } required && folder.AcceptedTerms != required)
+            throw TermsNotAccepted(folder, required,
+                $"The installation in {folder.Path} has not accepted the {ServerFolder.TermsName}, version {required}, which its package requires, " +
+                $"so docker compose cannot read it. {what}");
+    }
+
+    /// <summary>The error for a service that exited because the terms are not accepted (exit code 5).</summary>
+    public static QueueyConfigurationException TermsRefused(ServerFolder folder, string service)
+        => TermsNotAccepted(folder, folder.TermsVersion,
+            $"{service} did not start: the installation has not accepted the {ServerFolder.TermsName}" +
+            (folder.TermsVersion is { } required ? $", version {required}" : "") + ", which this server version requires. The data is untouched.");
+
+    private static QueueyConfigurationException TermsNotAccepted(ServerFolder folder, string? required, string message) => new(message)
+    {
+        SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then set {ServerFolder.AcceptTermsVariable}=" +
+                          (required ?? $"<the version in {ServerFolder.TermsVersionFile}>") +
+                          $" in {folder.File(ServerFolder.EnvFileName)} and run `queuey server start` again.",
+    };
 
     /// <summary>
     /// Before anything that starts, stops or deletes: the folder's Compose project must be this folder's alone, and a folder
@@ -84,10 +141,13 @@ internal static class Installation
         folder.RequirePrivate();
         DockerResult config = await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json");
         if (config.ExitCode != 0)
+        {
+            RequireTermsAccepted(folder, "Nothing was started, stopped or deleted.");
             throw new QueueyConfigurationException($"docker compose cannot read the installation in {folder.Path}: {ServerDocker.Detail(config)}")
             {
                 SuggestedAction = "Run `docker compose config` in the folder to see what is wrong.",
             };
+        }
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
         string project = effective.RootElement.GetProperty("name").GetString()!;
 
@@ -136,6 +196,9 @@ internal static class Installation
             foreach (string line in migrate.Stdout.TrimEnd().Split('\n'))
                 log("  " + Text.Line(line));
         }
+        // setup, migrate og serveren avslutter med 5 når vilkårene ikke er godtatt (2026-12-07); da sies det, ikke bare at up feilet.
+        if (await TermsRefusedByAsync(folder, ct) is { } refused)
+            throw TermsRefused(folder, refused);
         throw new QueueyException("docker compose up did not start the installation.")
         {
             SuggestedAction = "See `queuey server status` and `queuey server logs`. The data is untouched.",
@@ -158,6 +221,9 @@ internal static class Installation
             ServiceState? waiting = services.FirstOrDefault(s => !OneShot.Contains(s.Service) && !s.Healthy);
             if (waiting is null)
                 return;
+            // En server som nekter uten vilkårene, blir aldri frisk; det ventes ikke i fire minutter på den.
+            if (services.FirstOrDefault(IsTermsRefusal) is { } refused)
+                throw TermsRefused(folder, refused.Service);
             if (DateTimeOffset.UtcNow >= until)
                 throw new QueueyException(
                     $"{waiting.Service} is {(waiting.Running && waiting.Health.Length > 0 ? waiting.Health : waiting.State)} after {timeout.TotalMinutes:0.#} minutes.")
@@ -168,12 +234,35 @@ internal static class Installation
         }
     }
 
+    // En tjeneste fra serverimaget som sist endte med 5; den kan stå som exited eller restarting.
+    private static bool IsTermsRefusal(ServiceState service)
+        => TermsGated.Contains(service.Service) && !service.Running && service.ExitCode == TermsRefusedExitCode;
+
+    // Den første tjenesten som nektet uten vilkårene, eller null. Kan ikke ps svare, er det ingen å nevne.
+    private static async Task<string?> TermsRefusedByAsync(ServerFolder folder, CancellationToken ct)
+    {
+        DockerResult ps = await ServerDocker.ComposeAsync(folder.Path, ct, "ps", "--all", "--format", "json");
+        if (ps.ExitCode != 0)
+            return null;
+        try
+        {
+            return ParseServices(ps.Stdout).FirstOrDefault(IsTermsRefusal)?.Service;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The installation's services, from <c>docker compose ps --all --format json</c>.</summary>
     public static async Task<IReadOnlyList<ServiceState>> ServicesAsync(ServerFolder folder, CancellationToken ct)
     {
         DockerResult ps = await ServerDocker.ComposeAsync(folder.Path, ct, "ps", "--all", "--format", "json");
         if (ps.ExitCode != 0)
+        {
+            RequireTermsAccepted(folder, "Nothing was read.");
             throw new QueueyException($"docker compose ps failed: {ServerDocker.Detail(ps)}");
+        }
         return ParseServices(ps.Stdout);
     }
 
