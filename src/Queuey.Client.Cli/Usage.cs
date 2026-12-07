@@ -786,8 +786,8 @@ EDGE
                  the node id, so Queuey Cloud still sees the same node.
 
 SERVER
-  queuey server init [--version <v>] [--dir <path>] [--email <e>] [--console-port <p>] [--api-port <p>]
-                     [--ingress-port <p>] [--idp-port <p>]
+  queuey server init [--version <v>] [--dir <path>] [--email <e>] [--accept-terms <terms>]
+                     [--console-port <p>] [--api-port <p>] [--ingress-port <p>] [--idp-port <p>]
                  Sets up a self-hosted Queuey for this machine only, in ~/.queuey/server (or --dir,
                  QUEUEY_SERVER_DIR; a new or empty folder). The version is 1.0.1, the one this CLI
                  was released with, unless --version names another pinned version (such as 1.1.0
@@ -798,15 +798,26 @@ SERVER
                  compose.override.yaml, which publishes the ports on 127.0.0.1 only and lets
                  deliveries reach this machine as http://host.docker.internal:<port>. Ports default
                  to 3000 (console), 8080 (API), 8081 (ingress) and 8082 (sign-in). Starts nothing.
-                 At a terminal without --email it asks for your email (Enter takes the default,
-                 developer@queuey.localhost); without a terminal it asks nothing.
+                 When the package requires the Queuey Self-Hosted License Terms (its terms-version
+                 file names the version, such as selfhost-1.0), init asks first, before it writes
+                 anything: it names the version and https://queuey.ai/legal/self-hosted, and only
+                 typing accept accepts them; anything else sets nothing up. Accepted, .env gets
+                 QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
+                 the version the package requires, or init fails. The acceptance stays in the
+                 installation and is not sent to Queuey. A package without terms-version (1.0.0)
+                 asks nothing.
+                 At a terminal without --email it then asks for your email (Enter takes the
+                 default, developer@queuey.localhost); without a terminal it asks nothing.
                  The folder is the package's own: `docker compose` in it does what queuey server
                  does, and its README.md covers the rest (backups, restore, the license). Do not
                  expose it: it is for this machine only. start, stop and upgrade refuse when its
                  ports publish beyond 127.0.0.1, or when its Compose project belongs to another
                  folder.
   queuey server start [--dir <path>] [--no-test]
-                 1. docker compose up -d, and waits until every service is healthy.
+                 1. docker compose up -d, and waits until every service is healthy. When setup,
+                    migrate or the server refuses to start because the installation has not
+                    accepted the terms (their exit code 5), start says so, exits 3 and names the
+                    line .env needs.
                  2. The first time, creates you in Keycloak (the email from init) and makes you
                     the installation's owner. At a terminal it asks for your password, twice and
                     hidden, and keeps it nowhere; Enter, or no terminal, gives a generated one,
@@ -846,7 +857,8 @@ SERVER
                  plan and whether it counts, is in grace or has frozen the installation, the
                  events received over 30 days against what the plan covers, and the activation
                  code to register the installation or buy a license with (`license` in the server
-                 container; --json has the server's object as license). An older server, or one
+                 container; --json has the server's object as license). A server that recorded the
+                 installation's acceptance of the terms adds the version and when, in UTC. An older server, or one
                  that is not running, shows no license and says why. For an installation init
                  made, also the MCP address and who signs in (""mcp"" and ""developer"" in --json).
                  Exit 0 when everything runs and is healthy; the license never changes it.
@@ -858,13 +870,17 @@ SERVER
   queuey server stop --delete-data [--yes] [--dir <path>]
                  Deletes the installation's data: docker compose down --volumes. Asks you to type
                  delete; without a terminal it needs --yes. The folder and its configuration stay.
-  queuey server upgrade --version <v> [--dir <path>] [--no-test]
+  queuey server upgrade --version <v> [--dir <path>] [--accept-terms <terms>] [--no-test]
                  A step of its own, and --version is required: an upgrade never picks a version
                  by itself. It takes a backup into backups/ first, replaces the package
                  files with the new version's (keeping .env, the secrets, the override, the
                  license and backups/), sets QUEUEY_VERSION, shows `migrate plan` (what the
                  migrations do and whether the previous version still runs on them), and starts
                  it as start does. Going back is restoring that backup; see README.md.
+                 When the new package requires a version of the terms .env does not accept yet,
+                 upgrade asks as init does (or needs --accept-terms <terms>) before the backup; a
+                 no changes nothing. Accepted, QUEUEY_ACCEPT_TERMS is written to .env before the
+                 package files are replaced, so docker compose can read the new compose.yaml.
   queuey server key [--dir <path>] [--write <file|user-secrets> | --show-secret] [--json]
                  The installation's key, the one start made, by the rule keys mint follows:
                  --write puts QUEUEY_API_BASE, QUEUEY_INGRESS_BASE, QUEUEY_API_KEY, QUEUEY_TENANT

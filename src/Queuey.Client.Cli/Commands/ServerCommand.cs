@@ -19,12 +19,12 @@ namespace Queuey.Client.Cli;
 /// <c>docker compose</c> as the package's README describes.
 ///
 /// <code>
-/// queuey server init     [--version &lt;v&gt;] [--dir &lt;path&gt;] [--email &lt;e&gt;] [--console-port …]
+/// queuey server init     [--version &lt;v&gt;] [--dir &lt;path&gt;] [--email &lt;e&gt;] [--accept-terms &lt;terms&gt;] [--console-port …]
 /// queuey server start    [--dir] [--no-test]
 /// queuey server status   [--dir] [--json]
 /// queuey server logs     [service …] [--dir] [--follow] [--tail n] [--since t]
 /// queuey server stop     [--dir] [--delete-data [--yes]]
-/// queuey server upgrade  --version &lt;v&gt; [--dir] [--no-test]
+/// queuey server upgrade  --version &lt;v&gt; [--dir] [--accept-terms &lt;terms&gt;] [--no-test]
 /// queuey server key      [--dir] [--write &lt;file&gt; | --show-secret] [--json]
 /// queuey server license  [install &lt;file&gt;] [--dir] [--json]
 /// </code>
@@ -38,7 +38,7 @@ internal static class ServerCommand
 
     internal static readonly Dictionary<string, CommandOptions> Verbs = new(StringComparer.Ordinal)
     {
-        ["init"] = new("server init", values: new[] { "dir", "version", "email" }.Concat(Ports)),
+        ["init"] = new("server init", values: new[] { "dir", "version", "email", "accept-terms" }.Concat(Ports)),
         ["start"] = new("server start", flags: new[] { "no-test" }, values: new[] { "dir" }),
         ["status"] = new("server status", flags: new[] { "json" }, values: new[] { "dir" }),
         ["logs"] = new("server logs", flags: new[] { "follow", "timestamps" }, values: new[] { "dir", "tail", "since" }, positionals: 16),
@@ -48,7 +48,7 @@ internal static class ServerCommand
                 ["volumes"] = "Deleting the data is --delete-data, which asks first.",
                 ["force"] = "Deleting the data is --delete-data, which asks first.",
             }),
-        ["upgrade"] = new("server upgrade", flags: new[] { "no-test" }, values: new[] { "dir", "version" }),
+        ["upgrade"] = new("server upgrade", flags: new[] { "no-test" }, values: new[] { "dir", "version", "accept-terms" }),
         ["key"] = ServerKeyCommand.Options,
         ["license"] = ServerLicenseCommand.Options,
     };
@@ -139,6 +139,7 @@ internal static class ServerCommand
         string? email = map.Get("email")?.Trim();
         if (email is not null && !IsEmail(email))
             return CliErrors.Usage(map, "invalid_value", $"--email takes an email address; got '{CliErrors.Shown(email)}'.");
+        RequireTermsValue(map);
 
         if (folder.HasPackage)
             return CliErrors.Usage(map, "already_initialized", $"{folder.Path} already holds an installation ({ServerFolder.ComposeFile} is there).",
@@ -148,10 +149,16 @@ internal static class ServerCommand
             return CliErrors.Usage(map, "folder_not_empty", $"{folder.Path} is not empty, and init writes only into a new or empty folder.",
                 "Choose another --dir, such as a new folder for the installation.");
 
-        // Uten --email spør init i en terminal; uten en terminal (CI, et skript) gjelder standarden, som før.
-        email ??= IsTerminal() ? AskEmail() : LocalDeveloper.DefaultEmail;
-
-        await Installation.InitAsync(folder, version, ports, email, Console.Error.WriteLine, ct);
+        // Vilkårene først, så e-posten. Uten --email spør init i en terminal; uten en terminal (CI, et skript) gjelder
+        // standarden, som før.
+        bool made = await Installation.InitAsync(folder, version, ports,
+            () => email ?? (IsTerminal() ? AskEmail() : LocalDeveloper.DefaultEmail),
+            terms => AcceptTerms(map, terms, version, "Nothing was set up."), Console.Error.WriteLine, ct);
+        if (!made)
+        {
+            Console.WriteLine("The terms were not accepted, so nothing was set up.");
+            return ExitCodes.Usage;
+        }
 
         Console.WriteLine($"Queuey {version} is set up in {folder.Path}, for this machine only.");
         Console.WriteLine($"  console  {ports.ConsoleUrl}");
@@ -161,6 +168,44 @@ internal static class ServerCommand
         Console.WriteLine();
         Console.WriteLine("Next: queuey server start");
         return ExitCodes.Success;
+    }
+
+    // ── vilkårene ───────────────────────────────────────────────────────
+    // Vedtatt 2026-12-07: aksepten er linjen QUEUEY_ACCEPT_TERMS=<versjon> i .env og ligger bare i installasjonen. Serveren
+    // starter ikke uten den. Verdien er versjonen pakken krever (terms-version), sammenlignet eksakt; bare ordet accept godtar.
+
+    // Et --accept-terms uten verdi er en feil før noe hentes, ikke et ja.
+    private static void RequireTermsValue(ArgMap map)
+    {
+        if (map.Has("accept-terms") && string.IsNullOrWhiteSpace(map.Get("accept-terms")))
+            throw new CliUsageException("missing_argument",
+                $"--accept-terms takes the version of the {ServerFolder.TermsName} you accept, such as selfhost-1.0.",
+                $"Read the terms at {ServerFolder.TermsUrl}, and give the version you accept.");
+    }
+
+    /// <summary>
+    /// Whether the terms of version <paramref name="required"/> are accepted: by <c>--accept-terms</c> naming that version, or
+    /// at a terminal by typing accept. Throws when the flag names another version, or when there is neither.
+    /// </summary>
+    private static bool AcceptTerms(ArgMap map, string required, string version, string nothing)
+    {
+        if (map.Get("accept-terms")?.Trim() is { Length: > 0 } given)
+        {
+            if (string.Equals(given, required, StringComparison.Ordinal))
+                return true;
+            throw new CliUsageException("terms_version_mismatch",
+                $"--accept-terms names another version of the {ServerFolder.TermsName} than Queuey {version} requires, which is {required}. {nothing}",
+                $"Read version {required} at {ServerFolder.TermsUrl}, then give --accept-terms {required}.");
+        }
+        if (!IsTerminal())
+            throw new CliUsageException("terms_not_accepted",
+                $"Queuey {version} requires accepting the {ServerFolder.TermsName}, version {required}, and nothing asks without a terminal. {nothing}",
+                $"Read them at {ServerFolder.TermsUrl}, then add --accept-terms {required}.");
+
+        Console.WriteLine($"Queuey Self-Hosted is licensed under the {ServerFolder.TermsName}, version {required}:");
+        Console.WriteLine($"  {ServerFolder.TermsUrl}");
+        Console.Write("Type accept to accept them for this installation: ");
+        return ReadLine()?.Trim() == "accept";
     }
 
     private static bool IsEmail(string email) => email.Count(c => c == '@') == 1 && !email.StartsWith('@') && !email.EndsWith('@');
@@ -603,6 +648,10 @@ internal static class ServerCommand
         // Samme vilkår som serveren: bare når et volum er telt og en grense gjelder.
         if (entitlementOnly && license is { ReceivedLastDays: not null, ReceivedLimit: not null })
             yield return ServerLicenseCommand.CountedJustNow;
+        // Som serverens linje, rett over aktiveringskoden; bare når serveren har registrert en aksept.
+        if (license is { TermsVersion: { } terms, TermsAcceptedAt: { } accepted })
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"  {ServerFolder.TermsName} {Clean(terms)}, accepted {accepted.UtcDateTime:yyyy-MM-dd HH:mm} UTC");
         yield return license.ActivationCode is { } code
             ? $"  Activation code: {Clean(code)}"
             : "  No activation code yet: the installation gets its id when migrate has run.";
@@ -670,6 +719,7 @@ internal static class ServerCommand
     {
         folder.RequirePackage();
         string version = RequireVersion(map);
+        RequireTermsValue(map);
         string? current = folder.Version;
         if (current == version)
             return CliErrors.Usage(map, "same_version", $"The installation already runs {version}.", "Start it with `queuey server start`.");
@@ -680,6 +730,16 @@ internal static class ServerCommand
         string extracted = await ServerFolder.ExtractPackageAsync(version, Console.Error.WriteLine, ct);
         try
         {
+            // Krever den nye pakken en vilkårsversjon .env ikke godtar, spørres det før noe endres: et nei endrer ingenting,
+            // heller ikke en backup.
+            string? terms = ServerFolder.TermsVersionIn(extracted);
+            bool newTerms = terms is not null && folder.AcceptedTerms != terms;
+            if ((newTerms || (terms is not null && map.Has("accept-terms"))) && !AcceptTerms(map, terms!, version, "Nothing was upgraded."))
+            {
+                Console.WriteLine("The terms were not accepted, so nothing was upgraded.");
+                return ExitCodes.Usage;
+            }
+
             // 1. Backup, som README-en sier: det er veien tilbake. Backup-tjenesten trenger Postgres, og compose run starter den.
             Console.Error.WriteLine($"Backing up {current ?? "the installation"} first …");
             DockerResult backup = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "run", "--rm", "backup");
@@ -687,7 +747,12 @@ internal static class ServerCommand
                 return CliErrors.Write(false, "backup_failed", "The backup failed, so nothing was upgraded.",
                     "See the output above. The installation is as it was.", status: null, ExitCodes.RuntimeError, "Error");
 
-            // 2. Pakkefilene byttes; installasjonens egne (.env, hemmeligheter, override, lisens, backups) står.
+            // 2. Aksepten skrives i .env før compose.yaml byttes: den nye compose.yaml krever linjen, og uten den kan Compose
+            //    ikke lese mappen, så status og stop ville feilet.
+            if (newTerms)
+                folder.AcceptTerms(terms!);
+
+            // 3. Pakkefilene byttes; installasjonens egne (.env, hemmeligheter, override, lisens, backups) står.
             IReadOnlyList<string> previous = folder.State?.PackageFiles ?? Array.Empty<string>();
             IReadOnlyList<string> files = folder.WritePackage(extracted);
             foreach (string gone in previous.Except(files, StringComparer.Ordinal))
@@ -702,16 +767,23 @@ internal static class ServerCommand
             ServerFolder.TryDelete(extracted);
         }
 
-        // 3. Hva den nye versjonen gjør med databasene, og hva tilbake betyr etterpå. Endrer ingenting.
+        // 4. Hva den nye versjonen gjør med databasene, og hva tilbake betyr etterpå. Endrer ingenting.
         Console.WriteLine();
         Console.WriteLine($"What {version} will do to the databases:");
         DockerResult plan = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "run", "--rm", "migrate", "migrate", "plan");
+        if (plan.ExitCode == Installation.TermsRefusedExitCode)
+            return CliErrors.Write(false, "terms_not_accepted",
+                $"migrate plan did not run with {version}: the installation has not accepted the {ServerFolder.TermsName}" +
+                (folder.TermsVersion is { } required ? $", version {required}" : "") + $", which {version} requires. It was not started.",
+                $"The package files and QUEUEY_VERSION are {version}'s now. Read the terms at {ServerFolder.TermsUrl}, set " +
+                $"{ServerFolder.AcceptTermsVariable} in .env to the version in {ServerFolder.TermsVersionFile}, and run `queuey server start`.",
+                status: null, ExitCodes.Configuration, "Config error");
         if (plan.ExitCode != 0)
             return CliErrors.Write(false, "plan_failed", $"migrate plan failed with {version}, so it was not started.",
                 $"The package files and QUEUEY_VERSION are {version}'s now. Go back by restoring the backup in backups/ (see README.md), " +
                 "or fix what the plan says and run `queuey server start`.", status: null, ExitCodes.RuntimeError, "Error");
 
-        // 4. Start, som `start`: migreringene kjøres før serveren.
+        // 5. Start, som `start`: migreringene kjøres før serveren.
         Console.WriteLine();
         await Installation.UpAsync(folder, Console.Error.WriteLine, ct);
         return await AfterStartAsync(folder, testDelivery: !map.Has("no-test"), ct);

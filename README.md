@@ -1169,12 +1169,12 @@ still goes to the inbox. Every command without an API key uses it for the API ho
 
 | Command | What it does |
 | --- | --- |
-| `server init` | Set up Queuey 1.0.1, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version |
+| `server init` | Set up Queuey 1.0.1, the version this CLI was released with, for this machine only: its Compose package (copied out of its image), every address on 127.0.0.1, a bundled Keycloak, into a new or empty folder. `--version <v>` sets up another pinned version. When the package requires the Queuey Self-Hosted License Terms, it asks you to type accept first; without a terminal, `--accept-terms <version>` |
 | `server start` | Start it, wait until it is healthy, make the installation's key and run a test delivery with it; it ends with how to use the CLI, an app and MCP. See the [CLI README](src/Queuey.Client.Cli/README.md#run-queuey-on-your-own-machine) |
 | `server key` | The installation's key: `--write <file>` or `--write user-secrets`, or `--show-secret`; without either, no secret is printed |
 | `server status` / `server logs` | Each service's state and health, the license and its activation code; or the logs |
 | `server stop` | Stop it and keep the data; `--delete-data` deletes the data, and asks first |
-| `server upgrade --version <v>` | Back up, swap in the new version's package, show `migrate plan`, and start |
+| `server upgrade --version <v>` | Back up, swap in the new version's package, show `migrate plan`, and start. New terms are asked for, or taken from `--accept-terms <version>`, before anything changes |
 | `server license` | Show what the installation's license entitles it to: the plan, the volume over 30 days and the activation code. The volume is counted when you ask; the running server may still be frozen until its next daily count |
 | `server license install <file>` | Install a license file from the console, after the running server has accepted it for this installation; anything else leaves the current license as it was |
 

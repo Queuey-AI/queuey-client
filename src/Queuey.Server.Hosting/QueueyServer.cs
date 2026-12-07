@@ -152,7 +152,8 @@ public static class QueueyServer
         if (!folder.HasPackage)
         {
             var ports = new LocalPorts(options.ConsolePort, options.ApiPort, options.IngressPort, options.IdpPort);
-            await Installation.InitAsync(folder, options.Version, ports, options.DeveloperEmail, options.Log, cancellationToken);
+            // Ingen spør om vilkårene her: en versjon som krever dem, settes opp med `queuey server init`, og InitAsync sier det.
+            await Installation.InitAsync(folder, options.Version, ports, () => options.DeveloperEmail, acceptTerms: null, options.Log, cancellationToken);
         }
         else if (folder.Version != options.Version)
         {
