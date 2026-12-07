@@ -873,6 +873,14 @@ SERVER
                  printed: it says where the key is, what it may do, and how to get it. A --write
                  that cannot take the key fails before anything is written; a QUEUEY_API_KEY that
                  was there is named, masked.
+  queuey server license [--dir <path>] [--json]
+                 The license as the running server judges it, in the lines status shows it
+                 with: the plan and whether it is in grace or has frozen the installation,
+                 the events received over 30 days against what the plan covers, and the
+                 activation code. With a limit, it adds that usage was counted just now and
+                 that the running server applies a freeze or unfreeze at its daily count.
+                 --json prints { ""license"": {…} }, the server's object. Needs a running
+                 server; exit 0 when the license was read.
   queuey server license install <file> [--dir <path>] [--json]
                  Installs a license file as license/queuey.license in the folder. The file
                  comes through the activation link in the installation's console, or from

@@ -2,7 +2,8 @@
 # Compares the test vectors the CLI shares with Queuey: the addresses Queuey's egress guard blocks and lets through
 # (SsrfEgressPolicy, mirrored by DeploymentDestinations), the rules for a credential name (CredentialNameRules, the
 # same class on both sides), and the golden vectors of the signature on a delivery (v1 and v2). Each side tests its own code against its own vectors; this script fails when the two sets
-# differ, so a range or a rule added on one side fails here until the other side has it too.
+# differ, so a range or a rule added on one side fails here until the other side has it too. It also compares the line
+# about the daily usage count that `queuey server license` writes with the one the server's own `license` command writes.
 #
 # Run it before a v* tag (CLAUDE.md, Release). It reads Queuey's files from a git ref, without touching that checkout:
 #   scripts/check-queuey-vectors.sh [--ref <git ref>] [<path to the Queuey repository>]
@@ -142,6 +143,23 @@ elif ! cmp -s <(git -C "$repo" show "$ref:$signature_path") "$client/$signature_
   failed=1
 else
   echo "✓ Delivery signature vectors (v1 and v2): the same file on both sides."
+fi
+
+# The line after the volume in `queuey server license` is the server's own: its `license` command writes the same, and a
+# reader of either should not see two wordings of one fact. The string literal on both sides, byte for byte.
+counted_line() { grep -o '"  Usage was counted just now[^"]*"' || true; }
+counted_queuey="$(queuey_file src/Queuey.Server/Setup/LicenseCommand.cs | counted_line)"
+counted_client="$(client_file src/Queuey.Client.Cli/Commands/ServerLicenseCommand.cs | counted_line)"
+if [[ -z "$counted_queuey" || -z "$counted_client" ]]; then
+  echo "✗ The usage count line: not found on $([[ -z "$counted_queuey" ]] && echo "Queuey's side (src/Queuey.Server/Setup/LicenseCommand.cs)" || echo "the CLI's side (ServerLicenseCommand.CountedJustNow)"). An older ref, or a line that was reworded or moved, which this script must follow."
+  failed=1
+elif [[ "$counted_queuey" != "$counted_client" ]]; then
+  echo "✗ The usage count line differs:"
+  echo "    Queuey:  $counted_queuey"
+  echo "    the CLI: $counted_client"
+  failed=1
+else
+  echo "✓ The usage count line: the same on both sides."
 fi
 
 if [[ $failed -ne 0 ]]; then

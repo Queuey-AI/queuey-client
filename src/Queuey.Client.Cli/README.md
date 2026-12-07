@@ -81,6 +81,7 @@ queuey server status                     # services, then the license and the ac
 queuey server logs server --follow
 queuey server stop                       # keeps the data
 queuey server upgrade --version <newer>  # backup, new package, migrate plan, start
+queuey server license                    # the license, the volume over 30 days and the activation code
 queuey server license install <file>     # the server checks it, then it is the installation's license
 ```
 
@@ -141,6 +142,13 @@ the installation or buy a license with. `--json` carries the server's own
 license object as `license`. A server from before the license command, or one
 that is not running, shows the services as before and says why there is no
 license; the license never changes the exit code.
+
+`queuey server license` alone shows the license, the volume over 30 days and
+the activation code, in the same lines as `status`, without the services. The
+server counts the volume when you ask; the running server counts once a day and
+freezes or unfreezes the installation then, so the two can differ until its
+next count, and the output says so. A server that is not running, or a license
+that cannot be read, is an error here.
 
 ### The license
 

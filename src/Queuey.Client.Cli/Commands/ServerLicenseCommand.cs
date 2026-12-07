@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +11,7 @@ using Queuey.Server.Hosting;
 namespace Queuey.Client.Cli;
 
 /// <summary>
+/// <c>queuey server license</c>: shows the installation's license as the running server judges it.
 /// <c>queuey server license install &lt;file&gt;</c>: installs a license file from the Queuey console in the installation, after
 /// the running server has judged it. The CLI holds no license keys and never checks a signature itself; a file the server
 /// does not accept for this installation is not installed, and the license the installation has stays as it was.
@@ -18,7 +20,7 @@ namespace Queuey.Client.Cli;
 // først vite at den var feil når status viste Free.
 internal static class ServerLicenseCommand
 {
-    /// <summary>The options of <c>server license</c>: the verb and the file are its two arguments.</summary>
+    /// <summary>The options of <c>server license</c>: the verb and the file are its two arguments, and both can be left out.</summary>
     public static readonly CommandOptions Options = new("server license", flags: new[] { "json" }, values: new[] { "dir" }, positionals: 2);
 
     private const string ConsoleTab = "the Self-hosted tab in the Queuey console";
@@ -27,21 +29,31 @@ internal static class ServerLicenseCommand
     // konsoll), og Self-hosted-fanen. Fornyelse skjer bare i fanen, så ConsoleTab står alene der det gjelder fornyelse.
     private const string LicenseSource = "through the activation link in this installation's console, or from " + ConsoleTab;
 
+    /// <summary>
+    /// What <c>server license</c> says after the volume it shows, in the server's own words: the server's <c>license</c>
+    /// command writes the same line. <c>scripts/check-queuey-vectors.sh</c> fails when the two differ.
+    /// </summary>
+    // Kommandoen i containeren teller volumet selv, nå. Den kjørende serveren fryser og tiner ved sin egen telling én gang i
+    // døgnet, så de to kan være uenige til da (2026-12-07: `status` viste «License: Free.» for en installasjon som fortsatt
+    // var fryst). Samme vilkår som serveren: bare når et volum er telt og en grense gjelder.
+    internal const string CountedJustNow =
+        "  Usage was counted just now. The running server checks usage once a day and applies a freeze or unfreeze at its next count, so its state may differ until then.";
+
     /// <summary>What <c>server license install</c> was given: the file as typed, and the license in it.</summary>
     internal sealed record Request(string File, string License);
 
     /// <summary>
     /// The verb and the file, read and checked before anything else runs: a wrong verb or a file that is not a license is a
     /// usage error, and nothing is changed. Throws <see cref="CliUsageException"/>. The file's content is never in an error.
+    /// Null without a verb: the command shows the license.
     /// </summary>
-    public static Request Parse(ArgMap map)
+    public static Request? Parse(ArgMap map)
     {
         string verb = map.Positionals.Count > 0 ? map.Positionals[0] : "";
         switch (verb)
         {
             case "":
-                throw new CliUsageException("missing_subcommand", "Missing the license subcommand. Expected: install.",
-                    "Install a license file with `queuey server license install <file>`.");
+                return null;
             case "renew":
                 throw new CliUsageException("renew_in_console",
                     $"A license is renewed on {ConsoleTab}, not with queuey.",
@@ -50,7 +62,7 @@ internal static class ServerLicenseCommand
                 break;
             default:
                 throw new CliUsageException("unknown_subcommand",
-                    $"Unknown license subcommand '{CliErrors.Shown(verb)}'. Expected: install.",
+                    $"Unknown license subcommand '{CliErrors.Shown(verb)}'. Expected: install, or none to show the license.",
                     "Install a license file with `queuey server license install <file>`.");
         }
 
@@ -93,6 +105,45 @@ internal static class ServerLicenseCommand
                    $"{full} is not a license file. A license file is the signed license Queuey issues for an installation: " +
                    "one line of three base64url parts separated by dots.",
                    $"Download the installation's license {LicenseSource}, and install that file.");
+    }
+
+    /// <summary>
+    /// Shows the license of the installation in <paramref name="folder"/> as the running server judges it, in the lines
+    /// <c>server status</c> shows it with, and then <see cref="CountedJustNow"/> when a volume was counted against a limit.
+    /// Exit 0 when the license was read.
+    /// </summary>
+    // 2026-12-07: «Test delivery skipped»-linjene for en fryst installasjon viser hit. Status leser lisensen bare fra en server
+    // som kjører, og her også; men her er en lisens som ikke kan leses, en feil, for den er alt kommandoen skal vise.
+    public static async Task<int> ShowAsync(ServerFolder folder, bool json, CancellationToken ct)
+    {
+        folder.RequirePackage();
+        LicenseAnswer answer = (await Installation.ServicesAsync(folder, ct)).Any(s => s.Service == "server" && s.Running)
+            ? await ServerLicense.ReadAsync(folder, ct)
+            : LicenseAnswer.Missing("not read, because the server is not running.");
+
+        if (answer.License is not { } license)
+        {
+            string message = $"The installation's license was {answer.Unavailable}";
+            return answer.Problem switch
+            {
+                LicenseAnswerProblem.NotAsked => Fail(json, "server_not_running", message, "Start it with `queuey server start`."),
+                LicenseAnswerProblem.OlderServer => Fail(json, "license_unavailable", message,
+                    "A newer server version has it: `queuey server upgrade --version <v>`."),
+                _ => Fail(json, "license_unavailable", message, "See `queuey server logs server`, and try again."),
+            };
+        }
+
+        if (json)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new { license = answer.Json }, CliHost.JsonOut));
+            return ExitCodes.Success;
+        }
+
+        foreach (string line in ServerCommand.LicenseLines(answer))
+            Console.WriteLine(line);
+        if (license is { ReceivedLastDays: not null, ReceivedLimit: not null })
+            Console.WriteLine(CountedJustNow);
+        return ExitCodes.Success;
     }
 
     /// <summary>Installs the license in <paramref name="request"/> in the installation in <paramref name="folder"/>.</summary>

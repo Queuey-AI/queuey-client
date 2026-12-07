@@ -26,7 +26,7 @@ namespace Queuey.Client.Cli;
 /// queuey server stop     [--dir] [--delete-data [--yes]]
 /// queuey server upgrade  --version &lt;v&gt; [--dir] [--no-test]
 /// queuey server key      [--dir] [--write &lt;file&gt; | --show-secret] [--json]
-/// queuey server license install &lt;file&gt; [--dir] [--json]
+/// queuey server license  [install &lt;file&gt;] [--dir] [--json]
 /// </code>
 /// </summary>
 // Selfhost 4.8 (2026-11-12). Pakken hentes ut av serverimaget for samme versjon, så CLI-en og Compose-pakken kan ikke gå i
@@ -87,7 +87,8 @@ internal static class ServerCommand
 
         if (!options.TryParse(rest, out ArgMap map, out int failure)) return failure;
         if (map.Has("help") || map.Has("h")) { Console.WriteLine(Usage.Text); return ExitCodes.Success; }
-        // Verbet og filen sjekkes før Docker spørres: en fil som ikke er en lisens, endrer ingenting.
+        // Verbet og filen sjekkes før Docker spørres: en fil som ikke er en lisens, endrer ingenting. Uten verb er den null, og
+        // kommandoen viser lisensen.
         ServerLicenseCommand.Request? license = sub == "license" ? ServerLicenseCommand.Parse(map) : null;
 
         // Ctrl+C stopper det som venter (logs --follow, start), og docker med det.
@@ -99,7 +100,7 @@ internal static class ServerCommand
             ServerFolder folder = ServerFolder.Resolve(map.Get("dir"), CliHost.Env);
             await ServerDocker.RequireComposeAsync(cancel.Token);
             // Det som endrer installasjonen, tar samme lås som Queuey.Server.Hosting, så en AppHost som starter samtidig venter.
-            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade" or "license"
+            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade" || license is not null
                 ? await FolderLock.TakeAsync(folder, Console.Error.WriteLine, cancel.Token)
                 : null;
             return sub switch
@@ -111,7 +112,9 @@ internal static class ServerCommand
                 "stop" => await StopAsync(folder, map, cancel.Token),
                 "upgrade" => await UpgradeAsync(folder, map, cancel.Token),
                 "key" => ServerKeyCommand.Run(folder, map),
-                "license" => await ServerLicenseCommand.InstallAsync(folder, license!, map.Has("json"), cancel.Token),
+                "license" => license is null
+                    ? await ServerLicenseCommand.ShowAsync(folder, map.Has("json"), cancel.Token)
+                    : await ServerLicenseCommand.InstallAsync(folder, license, map.Has("json"), cancel.Token),
                 _ => ExitCodes.Usage,
             };
         }
