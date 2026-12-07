@@ -874,11 +874,13 @@ SERVER
                  that cannot take the key fails before anything is written; a QUEUEY_API_KEY that
                  was there is named, masked.
   queuey server license [--dir <path>] [--json]
-                 The license as the running server judges it, in the lines status shows it
-                 with: the plan and whether it is in grace or has frozen the installation,
-                 the events received over 30 days against what the plan covers, and the
-                 activation code. With a limit, it adds that usage was counted just now and
-                 that the running server applies a freeze or unfreeze at its daily count.
+                 What the license entitles the installation to, in the lines status shows the
+                 license with: the plan and whether it is in grace, the events received over
+                 30 days against what the plan covers, and the activation code. The volume is
+                 counted when you ask, so the first line does not say whether the running
+                 server is frozen. With a limit, the line after the volume says that usage
+                 was counted just now and that the running server may still be frozen until
+                 its next daily count.
                  --json prints { ""license"": {…} }, the server's object. Needs a running
                  server; exit 0 when the license was read.
   queuey server license install <file> [--dir <path>] [--json]

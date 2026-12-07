@@ -11,7 +11,7 @@ using Queuey.Server.Hosting;
 namespace Queuey.Client.Cli;
 
 /// <summary>
-/// <c>queuey server license</c>: shows the installation's license as the running server judges it.
+/// <c>queuey server license</c>: shows what the installation's license entitles it to, with the volume counted now.
 /// <c>queuey server license install &lt;file&gt;</c>: installs a license file from the Queuey console in the installation, after
 /// the running server has judged it. The CLI holds no license keys and never checks a signature itself; a file the server
 /// does not accept for this installation is not installed, and the license the installation has stays as it was.
@@ -35,9 +35,10 @@ internal static class ServerLicenseCommand
     /// </summary>
     // Kommandoen i containeren teller volumet selv, nå. Den kjørende serveren fryser og tiner ved sin egen telling én gang i
     // døgnet, så de to kan være uenige til da (2026-12-07: `status` viste «License: Free.» for en installasjon som fortsatt
-    // var fryst). Samme vilkår som serveren: bare når et volum er telt og en grense gjelder.
+    // var fryst). Samme vilkår som serveren: bare når et volum er telt og en grense gjelder. Ordlyden er produkteiers
+    // (2026-12-07).
     internal const string CountedJustNow =
-        "  Usage was counted just now. The running server checks usage once a day and applies a freeze or unfreeze at its next count, so its state may differ until then.";
+        "  Usage was counted just now. The running server may still be frozen until its next daily count.";
 
     /// <summary>What <c>server license install</c> was given: the file as typed, and the license in it.</summary>
     internal sealed record Request(string File, string License);
@@ -108,9 +109,10 @@ internal static class ServerLicenseCommand
     }
 
     /// <summary>
-    /// Shows the license of the installation in <paramref name="folder"/> as the running server judges it, in the lines
-    /// <c>server status</c> shows it with, and then <see cref="CountedJustNow"/> when a volume was counted against a limit.
-    /// Exit 0 when the license was read.
+    /// Shows what the license of the installation in <paramref name="folder"/> entitles it to, counted when the command
+    /// runs: the lines <c>server status</c> shows, with the first one as <c>License entitlement: …</c> and without the
+    /// freeze, and <see cref="CountedJustNow"/> after the volume when it was counted against a limit. Exit 0 when the
+    /// license was read.
     /// </summary>
     // 2026-12-07: «Test delivery skipped»-linjene for en fryst installasjon viser hit. Status leser lisensen bare fra en server
     // som kjører, og her også; men her er en lisens som ikke kan leses, en feil, for den er alt kommandoen skal vise.
@@ -121,7 +123,7 @@ internal static class ServerLicenseCommand
             ? await ServerLicense.ReadAsync(folder, ct)
             : LicenseAnswer.Missing("not read, because the server is not running.");
 
-        if (answer.License is not { } license)
+        if (answer.License is null)
         {
             string message = $"The installation's license was {answer.Unavailable}";
             return answer.Problem switch
@@ -139,10 +141,8 @@ internal static class ServerLicenseCommand
             return ExitCodes.Success;
         }
 
-        foreach (string line in ServerCommand.LicenseLines(answer))
+        foreach (string line in ServerCommand.LicenseLines(answer, entitlementOnly: true))
             Console.WriteLine(line);
-        if (license is { ReceivedLastDays: not null, ReceivedLimit: not null })
-            Console.WriteLine(CountedJustNow);
         return ExitCodes.Success;
     }
 

@@ -26,10 +26,11 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   as when someone narrowed it, is kept: start skips the test delivery and says what to do, and
   `QueueyServer.EnsureRunningAsync` throws with the same. A frozen installation makes no new key, and start says so and
   exits 0.
-- `queuey server license` without a subcommand shows the installation's license as the running server judges it, in
-  the lines `queuey server status` shows it with: the plan and whether the installation is frozen, the volume over 30
-  days and the activation code. When a volume is counted against a limit, it adds that usage was counted just now and
-  that the running server applies a freeze or unfreeze at its next daily count. `--json` gives the server's object as
+- `queuey server license` without a subcommand shows what the installation's license entitles it to, in the lines
+  `queuey server status` shows the license with: `License entitlement:` and the plan, the volume over 30 days and the
+  activation code. The command counts the volume itself, so its first line does not say whether the running server is
+  frozen. When a volume is counted against a limit, the line after the volume says that usage was counted just now and
+  that the running server may still be frozen until its next daily count. `--json` gives the server's object as
   `license`. It used to be a usage error.
 - `queuey server key` gives the installation's key by the rule `queuey keys mint` follows: `--write <file>` (or
   `user-secrets`) writes it with the addresses, the workspace and the account, `--show-secret` prints it, and without

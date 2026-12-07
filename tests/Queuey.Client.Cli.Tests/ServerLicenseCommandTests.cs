@@ -437,7 +437,7 @@ public sealed partial class ServerCommandTests
     // Ordlyden er serverens egen (Queuey.Server license). Den står her ordrett, ikke som konstanten, så en endring i CLI-en
     // feiler her; scripts/check-queuey-vectors.sh feiler når serveren og CLI-en er uenige.
     private const string CountedJustNowLine =
-        "  Usage was counted just now. The running server checks usage once a day and applies a freeze or unfreeze at its next count, so its state may differ until then.";
+        "  Usage was counted just now. The running server may still be frozen until its next daily count.";
 
     private const string FreeUnderTheLimit = """
         {"edition":"free","plan":"Free","state":"free","receivedLimit":5000,"receivedLastDays":1200,"volumeWindowDays":30,
@@ -447,7 +447,7 @@ public sealed partial class ServerCommandTests
     private static string[] Lines(CliRun run) => run.Stdout.TrimEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
 
     [Fact]
-    public async Task License_alone_shows_the_license_as_status_does_and_that_usage_was_counted_just_now()
+    public async Task License_alone_shows_the_entitlement_and_after_the_volume_that_usage_was_counted_just_now()
     {
         await RunningInstallation();
         _docker.License = new DockerResult(0, FreeUnderTheLimit, "");
@@ -459,15 +459,17 @@ public sealed partial class ServerCommandTests
         Assert.Equal(new[] { License }, _docker.Calls.Where(c => c.Contains("license", StringComparison.Ordinal)));
         Assert.Equal(new[]
         {
-            "License: Free",
+            "License entitlement: Free",
             "  Volume over 30 days: 1,200 received events, of 5,000 covered",
-            "  Activation code: QY1.abc-def_123",
             CountedJustNowLine,
+            "  Activation code: QY1.abc-def_123",
         }, Lines(run));
     }
 
+    // Produkteier, 2026-12-07: første linje sier hva lisensen gir, ikke om serveren er fryst. Kommandoen teller selv, så
+    // «frozen» i svaret er dens egen dom og ikke tilstanden serveren står i; grunnen og tallene står.
     [Fact]
-    public async Task License_alone_shows_a_frozen_installation_as_frozen_when_the_server_says_so()
+    public async Task License_alone_names_the_entitlement_and_leaves_the_freeze_to_the_line_about_the_running_server()
     {
         await RunningInstallation();
         _docker.License = new DockerResult(0, FrozenFree, "");
@@ -477,11 +479,33 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal(new[]
         {
-            "License: Free, frozen. The installation received 7,412 events in the last 30 days, and Free covers 5,000. No license file.",
+            "License entitlement: Free. The installation received 7,412 events in the last 30 days, and Free covers 5,000. No license file.",
             "  Volume over 30 days: 7,412 received events, of 5,000 covered",
+            "  Usage was counted just now. The running server may still be frozen until its next daily count.",
             "  Activation code: QY1.abc-def_123",
-            CountedJustNowLine,
         }, Lines(run));
+        Assert.DoesNotContain(", frozen", run.Stdout);
+    }
+
+    [Fact]
+    public void Status_still_says_License_and_frozen_and_not_the_line_about_the_daily_count()
+    {
+        var lines = ServerCommand.LicenseLines(ServerLicense.Parse(FrozenFree)).ToArray();
+
+        Assert.StartsWith("License: Free, frozen. ", lines[0]);
+        Assert.DoesNotContain(lines, l => l.Contains("Usage was counted just now", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task License_alone_keeps_the_grace_of_an_expired_license_in_the_entitlement()
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0,
+            """{"edition":"registered","plan":"Registered","state":"grace","graceEndsAt":"2027-01-05T00:00:00+00:00","receivedLimit":25000,"receivedLastDays":10,"volumeWindowDays":30,"activationCode":"QY1.abc-def_123"}""", "");
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal("License entitlement: Registered, expired, counts until 2027-01-05", Lines(run)[0]);
     }
 
     [Theory]

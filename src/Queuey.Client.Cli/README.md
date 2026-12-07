@@ -143,12 +143,14 @@ license object as `license`. A server from before the license command, or one
 that is not running, shows the services as before and says why there is no
 license; the license never changes the exit code.
 
-`queuey server license` alone shows the license, the volume over 30 days and
-the activation code, in the same lines as `status`, without the services. The
-server counts the volume when you ask; the running server counts once a day and
-freezes or unfreezes the installation then, so the two can differ until its
-next count, and the output says so. A server that is not running, or a license
-that cannot be read, is an error here.
+`queuey server license` alone shows what the license entitles the installation
+to (`License entitlement: Free`), the volume over 30 days and the activation
+code, without the services. The command counts the volume when you ask; the
+running server counts once a day and freezes or unfreezes the installation
+then. So the first line does not say whether the running server is frozen, and
+the line after the volume says that it may still be frozen until its next
+daily count. A server that is not running, or a license that cannot be read,
+is an error here.
 
 ### The license
 

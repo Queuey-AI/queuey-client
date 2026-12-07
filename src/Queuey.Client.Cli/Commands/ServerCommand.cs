@@ -563,7 +563,12 @@ internal static class ServerCommand
 
     // Samme ordlyd som serverens egen `license`-utskrift, så det operatøren ser i status og i containeren, er det samme.
     // Teksten kommer fra serveren og vises i en terminal, så kontrolltegn fjernes.
-    internal static IEnumerable<string> LicenseLines(LicenseAnswer answer)
+    //
+    // entitlementOnly er visningen `queuey server license` (produkteier, 2026-12-07): første linje sier hva lisensen gir, og
+    // ikke om installasjonen er fryst. Svaret er kommandoens egen telling, ikke tilstanden den kjørende serveren står i, så
+    // «frozen» der ville vært en påstand om serveren som svaret ikke dekker. Grunnen står, og linjen etter volumet sier at
+    // serveren kan være fryst til neste døgntelling.
+    internal static IEnumerable<string> LicenseLines(LicenseAnswer answer, bool entitlementOnly = false)
     {
         if (answer.License is not { } license)
         {
@@ -574,13 +579,14 @@ internal static class ServerCommand
         string Clean(string? text) => Text.Line(text ?? "");
         string state = license.State switch
         {
-            "frozen" => ", frozen",
+            "frozen" => entitlementOnly ? "" : ", frozen",
             "grace" => license.GraceEndsAt is { } ends
                 ? string.Create(CultureInfo.InvariantCulture, $", expired, counts until {ends:yyyy-MM-dd}")
                 : ", expired",
             _ => "",
         };
-        yield return $"License: {Clean(license.Plan)}{state}" + (license.Reason is null ? "" : $". {Clean(license.Reason)}");
+        yield return $"{(entitlementOnly ? "License entitlement" : "License")}: {Clean(license.Plan)}{state}"
+                     + (license.Reason is null ? "" : $". {Clean(license.Reason)}");
         if (license.LicenseId is not null)
             yield return $"  {Clean(license.LicenseId)} for {Clean(license.Customer)} ({Clean(license.Environment)})" +
                          (license.ExpiresAt is { } expires ? string.Create(CultureInfo.InvariantCulture, $", expires {expires:yyyy-MM-dd}") : "");
@@ -594,6 +600,9 @@ internal static class ServerCommand
                 ? string.Create(CultureInfo.InvariantCulture, $"with no limit until {until:yyyy-MM-dd}")
                 : "with no limit";
         yield return $"  Volume over {license.VolumeWindowDays ?? 30} days: {received}, {limit}";
+        // Samme vilkår som serveren: bare når et volum er telt og en grense gjelder.
+        if (entitlementOnly && license is { ReceivedLastDays: not null, ReceivedLimit: not null })
+            yield return ServerLicenseCommand.CountedJustNow;
         yield return license.ActivationCode is { } code
             ? $"  Activation code: {Clean(code)}"
             : "  No activation code yet: the installation gets its id when migrate has run.";
