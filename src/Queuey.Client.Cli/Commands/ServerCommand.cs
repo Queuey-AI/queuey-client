@@ -287,7 +287,7 @@ internal static class ServerCommand
         if (key is null)
         {
             Console.WriteLine("Test delivery skipped: the installation is frozen, so it cannot make the key the test runs with. " +
-                              "What runs keeps running; `queuey server status` says why it is frozen.");
+                              "What runs keeps running; `queuey server license` says why it is frozen.");
             return;
         }
         if (narrowed)
@@ -320,14 +320,14 @@ internal static class ServerCommand
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
         {
             Skipped($"Test delivery skipped: this installation is frozen, so Queuey could not switch queue `{TestDelivery.QueueName}` to delivery mode. " +
-                    "Existing delivery continues. Run `queuey server status` for details.");
+                    "Existing delivery continues. Run `queuey server license` for details.");
             return;
         }
         // Bare en arkivert server-test finnes: den tas ikke tilbake uten personen, og ingressen tar ikke imot til den.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.ArchivedCode)
         {
             Skipped($"Test delivery skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
-                    "Restore the queue in the console to run the test again.");
+                    "Restore the queue in the console, then run this command again.");
             return;
         }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
