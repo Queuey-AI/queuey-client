@@ -26,7 +26,7 @@ namespace Queuey.Client.Cli;
 /// queuey server stop     [--dir] [--delete-data [--yes]]
 /// queuey server upgrade  --version &lt;v&gt; [--dir] [--no-test]
 /// queuey server key      [--dir] [--write &lt;file&gt; | --show-secret] [--json]
-/// queuey server license install &lt;file&gt; [--dir] [--json]
+/// queuey server license  [install &lt;file&gt;] [--dir] [--json]
 /// </code>
 /// </summary>
 // Selfhost 4.8 (2026-11-12). Pakken hentes ut av serverimaget for samme versjon, så CLI-en og Compose-pakken kan ikke gå i
@@ -87,7 +87,8 @@ internal static class ServerCommand
 
         if (!options.TryParse(rest, out ArgMap map, out int failure)) return failure;
         if (map.Has("help") || map.Has("h")) { Console.WriteLine(Usage.Text); return ExitCodes.Success; }
-        // Verbet og filen sjekkes før Docker spørres: en fil som ikke er en lisens, endrer ingenting.
+        // Verbet og filen sjekkes før Docker spørres: en fil som ikke er en lisens, endrer ingenting. Uten verb er den null, og
+        // kommandoen viser lisensen.
         ServerLicenseCommand.Request? license = sub == "license" ? ServerLicenseCommand.Parse(map) : null;
 
         // Ctrl+C stopper det som venter (logs --follow, start), og docker med det.
@@ -99,7 +100,7 @@ internal static class ServerCommand
             ServerFolder folder = ServerFolder.Resolve(map.Get("dir"), CliHost.Env);
             await ServerDocker.RequireComposeAsync(cancel.Token);
             // Det som endrer installasjonen, tar samme lås som Queuey.Server.Hosting, så en AppHost som starter samtidig venter.
-            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade" or "license"
+            using FolderLock? held = sub is "init" or "start" or "stop" or "upgrade" || license is not null
                 ? await FolderLock.TakeAsync(folder, Console.Error.WriteLine, cancel.Token)
                 : null;
             return sub switch
@@ -111,7 +112,9 @@ internal static class ServerCommand
                 "stop" => await StopAsync(folder, map, cancel.Token),
                 "upgrade" => await UpgradeAsync(folder, map, cancel.Token),
                 "key" => ServerKeyCommand.Run(folder, map),
-                "license" => await ServerLicenseCommand.InstallAsync(folder, license!, map.Has("json"), cancel.Token),
+                "license" => license is null
+                    ? await ServerLicenseCommand.ShowAsync(folder, map.Has("json"), cancel.Token)
+                    : await ServerLicenseCommand.InstallAsync(folder, license, map.Has("json"), cancel.Token),
                 _ => ExitCodes.Usage,
             };
         }
@@ -287,7 +290,7 @@ internal static class ServerCommand
         if (key is null)
         {
             Console.WriteLine("Test delivery skipped: the installation is frozen, so it cannot make the key the test runs with. " +
-                              "What runs keeps running; `queuey server status` says why it is frozen.");
+                              "What runs keeps running; `queuey server license` says why it is frozen.");
             return;
         }
         if (narrowed)
@@ -320,14 +323,14 @@ internal static class ServerCommand
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.FrozenCode)
         {
             Skipped($"Test delivery skipped: this installation is frozen, so Queuey could not switch queue `{TestDelivery.QueueName}` to delivery mode. " +
-                    "Existing delivery continues. Run `queuey server status` for details.");
+                    "Existing delivery continues. Run `queuey server license` for details.");
             return;
         }
         // Bare en arkivert server-test finnes: den tas ikke tilbake uten personen, og ingressen tar ikke imot til den.
         catch (QueueyException ex) when (ex.ErrorCode == TestDelivery.ArchivedCode)
         {
             Skipped($"Test delivery skipped: the queue {TestDelivery.QueueName} in workspace {key.Tenant} is archived, so the test does not use it. " +
-                    "Restore the queue in the console to run the test again.");
+                    "Restore the queue in the console, then run this command again.");
             return;
         }
         Console.WriteLine($"{result.EventId} went in through the ingress and reached a receiver on this machine in {result.Took.TotalMilliseconds:0} ms " +
@@ -560,7 +563,12 @@ internal static class ServerCommand
 
     // Samme ordlyd som serverens egen `license`-utskrift, så det operatøren ser i status og i containeren, er det samme.
     // Teksten kommer fra serveren og vises i en terminal, så kontrolltegn fjernes.
-    internal static IEnumerable<string> LicenseLines(LicenseAnswer answer)
+    //
+    // entitlementOnly er visningen `queuey server license` (produkteier, 2026-12-07): første linje sier hva lisensen gir, og
+    // ikke om installasjonen er fryst. Svaret er kommandoens egen telling, ikke tilstanden den kjørende serveren står i, så
+    // «frozen» der ville vært en påstand om serveren som svaret ikke dekker. Grunnen står, og linjen etter volumet sier at
+    // serveren kan være fryst til neste døgntelling.
+    internal static IEnumerable<string> LicenseLines(LicenseAnswer answer, bool entitlementOnly = false)
     {
         if (answer.License is not { } license)
         {
@@ -571,13 +579,14 @@ internal static class ServerCommand
         string Clean(string? text) => Text.Line(text ?? "");
         string state = license.State switch
         {
-            "frozen" => ", frozen",
+            "frozen" => entitlementOnly ? "" : ", frozen",
             "grace" => license.GraceEndsAt is { } ends
                 ? string.Create(CultureInfo.InvariantCulture, $", expired, counts until {ends:yyyy-MM-dd}")
                 : ", expired",
             _ => "",
         };
-        yield return $"License: {Clean(license.Plan)}{state}" + (license.Reason is null ? "" : $". {Clean(license.Reason)}");
+        yield return $"{(entitlementOnly ? "License entitlement" : "License")}: {Clean(license.Plan)}{state}"
+                     + (license.Reason is null ? "" : $". {Clean(license.Reason)}");
         if (license.LicenseId is not null)
             yield return $"  {Clean(license.LicenseId)} for {Clean(license.Customer)} ({Clean(license.Environment)})" +
                          (license.ExpiresAt is { } expires ? string.Create(CultureInfo.InvariantCulture, $", expires {expires:yyyy-MM-dd}") : "");
@@ -591,6 +600,9 @@ internal static class ServerCommand
                 ? string.Create(CultureInfo.InvariantCulture, $"with no limit until {until:yyyy-MM-dd}")
                 : "with no limit";
         yield return $"  Volume over {license.VolumeWindowDays ?? 30} days: {received}, {limit}";
+        // Samme vilkår som serveren: bare når et volum er telt og en grense gjelder.
+        if (entitlementOnly && license is { ReceivedLastDays: not null, ReceivedLimit: not null })
+            yield return ServerLicenseCommand.CountedJustNow;
         yield return license.ActivationCode is { } code
             ? $"  Activation code: {Clean(code)}"
             : "  No activation code yet: the installation gets its id when migrate has run.";

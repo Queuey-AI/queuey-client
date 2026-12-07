@@ -676,7 +676,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Empty(api.Steps);
         Assert.DoesNotContain("PUT /queues", api.Handler.Requests.Select(r => r.Key));
         Assert.Contains("Test delivery skipped: the queue server-test in workspace ten_1 is archived, so the test does not use it. " +
-                        "Restore the queue in the console to run the test again.", run.Stdout);
+                        "Restore the queue in the console, then run this command again.", run.Stdout);
         Assert.DoesNotContain("Test delivery …", run.Stdout);
     }
 
@@ -800,7 +800,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(new[] { "mode 3" }, api.Steps);
         Assert.Contains(Environment.NewLine +
                         "Test delivery skipped: this installation is frozen, so Queuey could not switch queue `server-test` to delivery mode. " +
-                        "Existing delivery continues. Run `queuey server status` for details." + Environment.NewLine, run.Stdout);
+                        "Existing delivery continues. Run `queuey server license` for details." + Environment.NewLine, run.Stdout);
         Assert.DoesNotContain("Test delivery …", run.Stdout);
         Assert.DoesNotContain("went in through the ingress", run.Stdout);
         Assert.DoesNotContain("Queuey error", run.Stderr);
@@ -822,7 +822,7 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Empty(api.Steps);
         Assert.Contains("PUT /queues", api.Handler.Requests.Select(r => r.Key));
         Assert.Contains("Test delivery skipped: this installation is frozen, so Queuey could not switch queue `server-test` to delivery mode. " +
-                        "Existing delivery continues. Run `queuey server status` for details.", run.Stdout);
+                        "Existing delivery continues. Run `queuey server license` for details.", run.Stdout);
     }
 
     [Fact]

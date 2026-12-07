@@ -5,7 +5,8 @@ using Queuey.Server.Hosting;
 namespace Queuey.Client.Cli.Tests;
 
 /// <summary>
-/// <c>queuey server license install</c> (selfhost 1.8) against the same Docker as the other server verbs. What is under test
+/// <c>queuey server license</c>, which shows the license, and <c>queuey server license install</c> (selfhost 1.8) against the
+/// same Docker as the other server verbs. What is under test
 /// is that the running server judges the file before the license in force is touched, that only a license it accepts
 /// replaces it, that the file waiting for the judgement never stays behind, and that the license's content is never printed.
 /// </summary>
@@ -420,16 +421,192 @@ public sealed partial class ServerCommandTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("add")]
     [InlineData("uninstall")]
-    public async Task License_without_a_verb_or_with_an_unknown_one_lists_install(string? verb)
+    public async Task License_with_an_unknown_verb_lists_install_and_says_that_none_shows_the_license(string verb)
     {
-        var run = await Run(verb is null ? new[] { "server", "license" } : new[] { "server", "license", verb });
+        var run = await Run("server", "license", verb);
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains("Expected: install.", run.Stderr);
+        Assert.Contains("Expected: install, or none to show the license.", run.Stderr);
         Assert.Empty(_docker.Calls);
+    }
+
+    // ── server license uten verb: lisensen (2026-12-07) ─────────────────
+
+    // Ordlyden er serverens egen (Queuey.Server license). Den står her ordrett, ikke som konstanten, så en endring i CLI-en
+    // feiler her; scripts/check-queuey-vectors.sh feiler når serveren og CLI-en er uenige.
+    private const string CountedJustNowLine =
+        "  Usage was counted just now. The running server may still be frozen until its next daily count.";
+
+    private const string FreeUnderTheLimit = """
+        {"edition":"free","plan":"Free","state":"free","receivedLimit":5000,"receivedLastDays":1200,"volumeWindowDays":30,
+         "installationId":"6f1c2e7a-0d7b-4c55-9a43-2a1b3c4d5e6f","version":"1.0.1","activationCode":"QY1.abc-def_123"}
+        """;
+
+    private static string[] Lines(CliRun run) => run.Stdout.TrimEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+
+    [Fact]
+    public async Task License_alone_shows_the_entitlement_and_after_the_volume_that_usage_was_counted_just_now()
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0, FreeUnderTheLimit, "");
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal("", run.Stderr);
+        Assert.Equal(new[] { License }, _docker.Calls.Where(c => c.Contains("license", StringComparison.Ordinal)));
+        Assert.Equal(new[]
+        {
+            "License entitlement: Free",
+            "  Volume over 30 days: 1,200 received events, of 5,000 covered",
+            CountedJustNowLine,
+            "  Activation code: QY1.abc-def_123",
+        }, Lines(run));
+    }
+
+    // Produkteier, 2026-12-07: første linje sier hva lisensen gir, ikke om serveren er fryst. Kommandoen teller selv, så
+    // «frozen» i svaret er dens egen dom og ikke tilstanden serveren står i; grunnen og tallene står.
+    [Fact]
+    public async Task License_alone_names_the_entitlement_and_leaves_the_freeze_to_the_line_about_the_running_server()
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0, FrozenFree, "");
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[]
+        {
+            "License entitlement: Free. The installation received 7,412 events in the last 30 days, and Free covers 5,000. No license file.",
+            "  Volume over 30 days: 7,412 received events, of 5,000 covered",
+            "  Usage was counted just now. The running server may still be frozen until its next daily count.",
+            "  Activation code: QY1.abc-def_123",
+        }, Lines(run));
+        Assert.DoesNotContain(", frozen", run.Stdout);
+    }
+
+    [Fact]
+    public void Status_still_says_License_and_frozen_and_not_the_line_about_the_daily_count()
+    {
+        var lines = ServerCommand.LicenseLines(ServerLicense.Parse(FrozenFree)).ToArray();
+
+        Assert.StartsWith("License: Free, frozen. ", lines[0]);
+        Assert.DoesNotContain(lines, l => l.Contains("Usage was counted just now", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task License_alone_keeps_the_grace_of_an_expired_license_in_the_entitlement()
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0,
+            """{"edition":"registered","plan":"Registered","state":"grace","graceEndsAt":"2027-01-05T00:00:00+00:00","receivedLimit":25000,"receivedLastDays":10,"volumeWindowDays":30,"activationCode":"QY1.abc-def_123"}""", "");
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal("License entitlement: Registered, expired, counts until 2027-01-05", Lines(run)[0]);
+    }
+
+    [Theory]
+    // Uten grense er det ingenting å være uenige om; uten et telt volum heller ikke. Samme vilkår som serveren.
+    [InlineData("""{"edition":"custom","plan":"Unlimited","state":"licensed","licenseId":"lic-42","customer":"Acme","environment":"production","expiresAt":"2027-12-01T00:00:00+00:00","receivedLastDays":2000000,"volumeWindowDays":30,"activationCode":"QY1.abc-def_123"}""",
+        "  Volume over 30 days: 2,000,000 received events, with no limit")]
+    [InlineData("""{"edition":"free","plan":"Free","state":"free","receivedLimit":5000,"volumeWindowDays":30,"activationCode":"QY1.abc-def_123"}""",
+        "  Volume over 30 days: not counted yet, of 5,000 covered")]
+    public async Task License_alone_says_nothing_about_the_daily_count_without_both_a_limit_and_a_counted_volume(string answer, string volume)
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0, answer, "");
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains(volume, Lines(run));
+        Assert.Equal("  Activation code: QY1.abc-def_123", Lines(run)[^1]);
+        Assert.DoesNotContain("Usage was counted just now", run.Stdout);
+    }
+
+    [Fact]
+    public async Task License_alone_with_json_is_the_servers_object_unchanged()
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(0, FrozenFree, "");
+
+        var run = await Run("server", "license", "--dir", _dir, "--json");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal("", run.Stderr);
+        using var answer = JsonDocument.Parse(run.Stdout);
+        using var server = JsonDocument.Parse(FrozenFree);
+        Assert.True(JsonElement.DeepEquals(server.RootElement, answer.RootElement.GetProperty("license")), run.Stdout);
+    }
+
+    [Fact]
+    public async Task License_alone_without_a_running_server_fails_and_says_to_start_it()
+    {
+        await Init();
+        _docker.Ps = Ps(("server", "exited", "", 143), ("migrate", "exited", "", 0));
+        _docker.License = new DockerResult(0, FrozenFree, "");
+
+        var text = await Run("server", "license", "--dir", _dir);
+        var json = await Run("server", "license", "--dir", _dir, "--json");
+
+        Assert.Equal(ExitCodes.RuntimeError, text.Exit);
+        Assert.Equal("", text.Stdout);
+        Assert.Contains("The installation's license was not read, because the server is not running.", text.Stderr);
+        Assert.Contains("Start it with `queuey server start`.", text.Stderr);
+        Assert.Equal(ExitCodes.RuntimeError, json.Exit);
+        Assert.Equal("server_not_running", JsonDocument.Parse(json.Stdout).RootElement.GetProperty("error").GetProperty("code").GetString());
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("license", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(2, "", "Unknown command 'license'.", "The installation's license was not available from this server version.", "queuey server upgrade --version <v>")]
+    [InlineData(1, "", "The license could not be read: the database did not answer.",
+        "The installation's license was not read. The license could not be read: the database did not answer.", "queuey server logs server")]
+    [InlineData(0, "Starting Queuey …", "", "The installation's license was not read: the server's answer is not a license.", "queuey server logs server")]
+    public async Task License_alone_fails_with_the_reason_when_the_server_cannot_tell_its_license(
+        int exit, string stdout, string stderr, string said, string action)
+    {
+        await RunningInstallation();
+        _docker.License = new DockerResult(exit, stdout, stderr);
+
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Equal("", run.Stdout);
+        Assert.Contains(said, run.Stderr);
+        Assert.Contains(action, run.Stderr);
+    }
+
+    [Fact]
+    public async Task License_alone_fails_when_the_server_does_not_answer_in_time()
+    {
+        await RunningInstallation();
+        _docker.LicenseDelay = ct => Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        TimeSpan before = ServerLicense.Timeout;
+        ServerLicense.Timeout = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            var run = await Run("server", "license", "--dir", _dir);
+
+            Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+            Assert.Contains("The installation's license was not read: the server did not answer within 0.2 seconds.", run.Stderr);
+        }
+        finally
+        {
+            ServerLicense.Timeout = before;
+        }
+    }
+
+    [Fact]
+    public async Task License_alone_on_a_folder_without_an_installation_says_how_to_make_one()
+    {
+        var run = await Run("server", "license", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Contains("`queuey server init`", run.Stderr);
     }
 
     [Fact]

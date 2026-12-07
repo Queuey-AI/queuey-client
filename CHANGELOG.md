@@ -26,6 +26,12 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   as when someone narrowed it, is kept: start skips the test delivery and says what to do, and
   `QueueyServer.EnsureRunningAsync` throws with the same. A frozen installation makes no new key, and start says so and
   exits 0.
+- `queuey server license` without a subcommand shows what the installation's license entitles it to, in the lines
+  `queuey server status` shows the license with: `License entitlement:` and the plan, the volume over 30 days and the
+  activation code. The command counts the volume itself, so its first line does not say whether the running server is
+  frozen. When a volume is counted against a limit, the line after the volume says that usage was counted just now and
+  that the running server may still be frozen until its next daily count. `--json` gives the server's object as
+  `license`. It used to be a usage error.
 - `queuey server key` gives the installation's key by the rule `queuey keys mint` follows: `--write <file>` (or
   `user-secrets`) writes it with the addresses, the workspace and the account, `--show-secret` prints it, and without
   either no secret is printed. `--json` too. A `QUEUEY_API_KEY` that was there before is named, masked, as
@@ -51,7 +57,8 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   on every start, whichever password you have. It finds and makes the queue `server-test` in the key's workspace, and
   no longer reads the event's status back, which the key may not fetch from the API: the receiver getting the event with
   the test's nonce is the proof. When `server-test` is there only archived, or the key was narrowed, the
-  test is skipped and says why.
+  test is skipped and says why. For an archived `server-test` it says to restore the queue in the console and run the
+  command again.
 - `queuey server init` sets up Queuey 1.0.1 when `--version` is not given. The READMEs' examples for
   `QueueyServerOptions` and `AddQueuey` name 1.0.1 too.
 - The CLI README's license section names the activation link in the installation's console, describes Free,
@@ -73,7 +80,7 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   test and to log only once the receiver has the test event. A test that fails leaves it delivering.
 - `queuey server start` and `queuey server upgrade` ended with an error on a frozen installation, although the
   installation ran: a frozen installation refuses the change that sets the queue to deliver. The test delivery is now
-  skipped there, says so, and the command exits 0.
+  skipped there, the command says so and points to `queuey server license`, and it exits 0.
 
 ### Security
 
