@@ -17,6 +17,7 @@ public sealed class QueueyServerTests : IDisposable
     private readonly string _dir;
     private readonly FakeDocker _docker = new();
     private readonly FakeQueuey _queuey = new();
+    private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal);
 
     public QueueyServerTests()
     {
@@ -25,21 +26,30 @@ public sealed class QueueyServerTests : IDisposable
         ServerDocker.Runner = _docker.RunAsync;
         QueueyServer.HttpFactory = () => new HttpClient(_queuey, disposeHandler: false);
         Installation.PollInterval = TimeSpan.Zero;
+        Installation.ProcessVariable = name => _environment.TryGetValue(name, out string? value) ? value : null;
         FolderLock.LocksDirectory = () => Path.Combine(_root, "locks");
     }
 
     public void Dispose()
     {
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
+        Installation.ProcessVariable = Environment.GetEnvironmentVariable;
         QueueyServer.HttpFactory = () => throw new InvalidOperationException("No HTTP outside a test.");
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
     private QueueyServerOptions Options(string version = "1.0.0") => new(version) { Directory = _dir, ApiPort = 18080, IngressPort = 18081 };
 
+    // Installasjonen som `queuey server init` lager med vilkårene godtatt. EnsureRunningAsync setter ikke opp en ny mappe selv:
+    // vilkårene godtas av en person, og en pakke uten dem settes ikke opp (2026-12-08).
+    private async Task SetUp(string version = "1.0.0")
+        => Assert.True(await Installation.InitAsync(new ServerFolder(_dir), version, new LocalPorts(Api: 18080, Ingress: 18081),
+            () => "developer@queuey.localhost", terms => terms == "selfhost-1.0", log: null, CancellationToken.None));
+
     [Fact]
-    public async Task The_first_call_makes_the_installation_the_developer_and_a_key_for_the_workspace()
+    public async Task The_first_call_on_an_installation_init_made_creates_the_developer_and_a_key_for_the_workspace()
     {
+        await SetUp();
         var lines = new List<string>();
         var options = Options();
         options.Log = lines.Add;
@@ -66,6 +76,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_later_call_starts_the_same_installation_and_reuses_the_key()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         _docker.Calls.Clear();
         _queuey.Calls.Clear();
@@ -87,6 +98,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task It_never_runs_another_version_than_the_folder_holds()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         _docker.Calls.Clear();
 
@@ -106,11 +118,76 @@ public sealed class QueueyServerTests : IDisposable
 
         var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options("1.2.0")));
 
-        Assert.Contains("Queuey 1.2.0 requires accepting the Queuey Self-Hosted License Terms, version selfhost-1.0", refused.Message);
-        Assert.Contains("https://queuey.ai/legal/self-hosted", refused.SuggestedAction);
-        Assert.Contains("queuey server init --version 1.2.0", refused.SuggestedAction);
+        Assert.Equal("Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted, and Queuey 1.2.0 requires them. " +
+                     "This startup path cannot collect acceptance, so nothing was set up and no server was started.", refused.Message);
+        Assert.Equal("Read them at https://queuey.ai/legal/self-hosted, then run queuey server init --version 1.2.0 once, which asks, " +
+                     "and start again.", refused.SuggestedAction);
         Assert.False(Directory.Exists(_dir));
         Assert.DoesNotContain("compose up -d", _docker.Calls);
+    }
+
+    [Fact]
+    public async Task A_version_from_before_the_terms_is_not_set_up_here_and_nothing_is_written()
+    {
+        _docker.Terms = null;
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options("1.0.0")));
+
+        Assert.Equal("Queuey 1.0.0 cannot be set up as a new installation: it was released before the Queuey Self-Hosted License Terms. " +
+                     "Use version 1.0.1 or later. No setup changes were made.", refused.Message);
+        Assert.False(Directory.Exists(_dir));
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    // En mappe en eldre CLI satte opp fra en pakke uten terms-version, startes som før.
+    [Fact]
+    public async Task An_installation_from_before_the_terms_still_starts_here()
+    {
+        await SetUp();
+        File.Delete(Path.Combine(_dir, "terms-version"));
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Where(l => !l.Contains("QUEUEY_ACCEPT_TERMS", StringComparison.Ordinal)));
+
+        QueueyServerConnection connection = await QueueyServer.EnsureRunningAsync(Options());
+
+        Assert.Equal("qak_minted.secret", connection.ApiKey);
+        Assert.Contains("compose up -d", _docker.Calls);
+    }
+
+    // Tekst c: uten den godtatte versjonen kalles ikke Compose, så det som kjører, står som det står.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("selfhost-0.9")]
+    public async Task An_installation_without_the_accepted_version_is_not_started_and_no_compose_command_runs(string? acceptance)
+    {
+        await SetUp();
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile)
+            .Where(l => acceptance is not null || !l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal))
+            .Select(l => l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal) ? "QUEUEY_ACCEPT_TERMS=" + acceptance : l));
+        _docker.Calls.Clear();
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.Equal($"Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for the installation in {_dir}, so the docker " +
+                     "compose command was not run. Services that were already running are unchanged.", refused.Message);
+        Assert.Equal($"Read the terms at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")} " +
+                     "and run the command again.", refused.SuggestedAction);
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    // Compose bruker QUEUEY_ACCEPT_TERMS fra prosessens miljø før .env, også i en AppHost.
+    [Fact]
+    public async Task An_installation_is_not_started_when_the_environment_has_another_acceptance()
+    {
+        await SetUp();
+        _environment["QUEUEY_ACCEPT_TERMS"] = "selfhost-0.9";
+        _docker.Calls.Clear();
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.StartsWith("QUEUEY_ACCEPT_TERMS in the environment this command runs in is not selfhost-1.0", refused.Message);
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
     }
 
     [Fact]
@@ -154,6 +231,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task Two_processes_starting_at_once_create_the_developer_and_the_key_once()
     {
+        await SetUp();
         _queuey.Delay = TimeSpan.FromMilliseconds(50);
 
         QueueyServerConnection[] both = await Task.WhenAll(
@@ -167,6 +245,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task The_app_keeps_its_workspace_when_the_developer_makes_another_that_lists_first()
     {
+        await SetUp();
         _queuey.Tenants = """[{"publicId":"ten_b","displayName":"Other"},{"publicId":"ten_a","displayName":"Local"}]""";
         QueueyServerConnection first = await QueueyServer.EnsureRunningAsync(Options());
         _queuey.Tenants = """[{"publicId":"ten_c","displayName":"Newer"},{"publicId":"ten_a","displayName":"Local"}]""";
@@ -192,6 +271,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_folder_others_may_write_in_does_not_start()
     {
+        await SetUp();
         if (OperatingSystem.IsWindows()) return;
         await QueueyServer.EnsureRunningAsync(Options());
         File.SetUnixFileMode(_dir, (UnixFileMode)Convert.ToInt32("777", 8));
@@ -206,6 +286,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_key_that_is_refused_later_is_replaced_by_signing_in_with_the_kept_password()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         _queuey.RejectsKey = true;
         _queuey.Minted = SecondKey;
@@ -229,6 +310,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_key_someone_narrowed_is_kept_and_the_call_says_what_to_do()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         string file = Path.Combine(_dir, "app-key.json");
         string before = File.ReadAllText(file);
@@ -248,6 +330,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_key_whose_workspace_is_gone_is_replaced()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         _queuey.Tenants = """[{"publicId":"ten_new","displayName":"Local"}]""";
         _queuey.Minted = SecondKey;
@@ -263,6 +346,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_refused_key_with_a_chosen_password_fails_and_says_what_to_do_without_asking()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
         // Som etter en første start i en terminal der personen valgte passordet: fila har ikke passordet.
         File.WriteAllText(Path.Combine(_dir, "developer.json"), """{"email":"developer@queuey.localhost","subject":"kc-1"}""");
@@ -309,6 +393,7 @@ public sealed class QueueyServerTests : IDisposable
     [Fact]
     public async Task A_generated_password_is_kept_and_the_record_says_it_was_not_chosen()
     {
+        await SetUp();
         await QueueyServer.EnsureRunningAsync(Options());
 
         DeveloperRecord read = LocalDeveloper.Read(new ServerFolder(_dir))!;
@@ -426,7 +511,7 @@ internal sealed class FakeDocker
     public List<string> Calls { get; } = new();
 
     /// <summary>The version of the terms the package requires (its terms-version file); null for a package without the file.</summary>
-    public string? Terms { get; set; }
+    public string? Terms { get; set; } = "selfhost-1.0";
 
     public Task<DockerResult> RunAsync(DockerCall call, CancellationToken ct)
     {

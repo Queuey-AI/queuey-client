@@ -17,9 +17,12 @@ public sealed partial class ServerCommandTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "queuey-server-cli-tests", Guid.NewGuid().ToString("N"));
     private readonly string _dir;
     private readonly FakeDocker _docker = new();
+    private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal);
 
     public ServerCommandTests()
     {
+        // Prosessens miljø, som Compose arver: testene setter sitt eget, så skallet de kjøres fra, ikke teller.
+        Installation.ProcessVariable = name => _environment.TryGetValue(name, out string? value) ? value : null;
         _dir = Path.Combine(_root, "server");
         _docker.Images["ghcr.io/queuey-ai/server:1.0.0"] = Package("1.0.0", "README.md", "docs/operations.md");
         _docker.Images["ghcr.io/queuey-ai/server:1.1.0"] = Package("1.1.0", "README.md", "docs/upgrade.md");
@@ -37,6 +40,7 @@ public sealed partial class ServerCommandTests : IDisposable
     public void Dispose()
     {
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
+        Installation.ProcessVariable = Environment.GetEnvironmentVariable;
         ServerCommand.IsTerminal = () => !Console.IsInputRedirected && !Console.IsOutputRedirected;
         ServerCommand.ReadLine = Console.ReadLine;
         ServerCommand.ReadSecret = _ => throw new InvalidOperationException("No password outside a test.");
@@ -50,7 +54,7 @@ public sealed partial class ServerCommandTests : IDisposable
     [Fact]
     public async Task Init_writes_the_package_from_the_versions_image_and_an_installation_for_this_machine()
     {
-        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--console-port", "13000");
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--console-port", "13000", "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal("name: queuey # 1.0.0", File.ReadAllText(Path.Combine(_dir, "compose.yaml")));
@@ -184,7 +188,7 @@ public sealed partial class ServerCommandTests : IDisposable
     {
         _docker.Images[ServerFolder.ServerImage(ServerFolder.DefaultVersion)] = Package(ServerFolder.DefaultVersion);
 
-        var run = await Run("server", "init", "--dir", _dir);
+        var run = await Run("server", "init", "--dir", _dir, "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal(ServerFolder.DefaultVersion, ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
@@ -195,7 +199,7 @@ public sealed partial class ServerCommandTests : IDisposable
     [Fact]
     public async Task Init_with_a_version_sets_up_that_version_and_not_the_default()
     {
-        var run = await Run("server", "init", "--version", "1.1.0", "--dir", _dir);
+        var run = await Run("server", "init", "--version", "1.1.0", "--dir", _dir, "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal("1.1.0", ServerFolder.ReadEnv(Path.Combine(_dir, ".env"))["QUEUEY_VERSION"]);
@@ -1143,16 +1147,22 @@ public sealed partial class ServerCommandTests : IDisposable
 
     private async Task Init()
     {
-        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--accept-terms", "selfhost-1.0");
         Assert.Equal(ExitCodes.Success, run.Exit);
         _docker.Calls.Clear();
     }
 
     private static Task<CliRun> Run(params string[] args) => CliHarness.RunAsync(() => CliEntry.RunAsync(args));
 
+    // Som hver pakke fra 1.0.1: terms-version sier hvilken versjon av vilkårene den krever. compose.yaml her krever ikke
+    // linjen, så den falske Compose leser mappen uansett; TermsPackage gir en som krever den, og pakker uten terms-version
+    // (før vilkårene) lages med LegacyPackage.
     private static Dictionary<string, string> Package(string version, params string[] more)
     {
-        var files = new Dictionary<string, string> { ["compose.yaml"] = $"name: queuey # {version}", [".env.example"] = "QUEUEY_VERSION=" };
+        var files = new Dictionary<string, string>
+        {
+            ["compose.yaml"] = $"name: queuey # {version}", [".env.example"] = "QUEUEY_VERSION=", ["terms-version"] = "selfhost-1.0\n",
+        };
         foreach (string file in more)
             files[file] = $"{file} of {version}";
         return files;
@@ -1208,8 +1218,10 @@ public sealed partial class ServerCommandTests : IDisposable
                 return Done(1, "", "it failed");
             if (ExitWith.TryGetValue(line, out int exit))
                 return Done(exit, "", "it refused");
-            // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env.
-            if (call.WorkingDirectory is { } folder && line != "compose version --short" && MissesAcceptedTerms(folder))
+            // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env. ps, stop,
+            // down og logs finner likevel containerne etter etikettene når .env navngir prosjektet (label-based mode).
+            if (call.WorkingDirectory is { } folder && line != "compose version --short" && MissesAcceptedTerms(folder)
+                && !LabelBased(call.Args, folder))
                 return Done(1, "", "error while interpolating services.setup.environment.[]: required variable QUEUEY_ACCEPT_TERMS is missing a value");
 
             string[] a = call.Args.ToArray();
@@ -1250,6 +1262,12 @@ public sealed partial class ServerCommandTests : IDisposable
         }
 
         private static DockerResult Done(int exit, string stdout, string stderr) => new(exit, stdout, stderr);
+
+        // ps, stop, down og logs, med prosjektet gitt med -p eller navngitt i .env.
+        private static bool LabelBased(IReadOnlyList<string> args, string folder)
+            => args.Count > 3 && args[1] == "-p" ? args[3] is "ps" or "stop" or "down" or "logs"
+               : args.Count > 1 && args[1] is "ps" or "stop" or "down" or "logs"
+                 && ServerFolder.ReadEnv(Path.Combine(folder, ".env")).ContainsKey("COMPOSE_PROJECT_NAME");
 
         private static bool MissesAcceptedTerms(string folder)
         {

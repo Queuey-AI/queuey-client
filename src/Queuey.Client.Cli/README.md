@@ -199,11 +199,23 @@ To accept these terms and continue, type accept:
 
 Only `accept` continues, or `--accept-terms` without a terminal, and a no changes
 nothing. It writes the line to `.env` before it replaces `compose.yaml`, since Compose
-cannot read the new one without it. A package without `terms-version`, such as 1.0.0's,
-asks nothing.
+cannot read the new one without it. The line is written with the comment `init` writes
+above it, and `QUEUEY_ACCEPT_TERMS="selfhost-1.0"` in quotes counts as the same version.
 
-When `setup`, `migrate` or the server refuses to start because the Queuey Self-Hosted
-License Terms are not accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
+A package without `terms-version`, such as 1.0.0's, was released before the terms, and
+`init` does not set it up as a new installation (nor does `Queuey.Server.Hosting`). An
+installation made from one still starts, and upgrades to a version with the terms after
+asking.
+
+When `.env` does not accept the version of the terms the package requires, or
+`QUEUEY_ACCEPT_TERMS` in the environment is another version (Compose uses it before
+`.env`), `start` and `upgrade` run no `docker compose` command against the installation,
+say so, name what to set, and exit with 3. What already runs is left as it is. `stop`
+still stops the installation when `.env` names its Compose project, as `init` writes it;
+`stop --delete-data` needs the terms accepted. `status` still shows the installation,
+with a line that says the terms are not accepted. When `setup`,
+`migrate` or the server refuses to start because the Queuey Self-Hosted License Terms are
+not accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
 needs, and exit with 3.
 
 ### The license
