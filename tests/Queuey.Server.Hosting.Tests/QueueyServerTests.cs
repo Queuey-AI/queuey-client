@@ -186,7 +186,7 @@ public sealed class QueueyServerTests : IDisposable
 
         var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
 
-        Assert.StartsWith("QUEUEY_ACCEPT_TERMS in this shell's environment is not selfhost-1.0", refused.Message);
+        Assert.StartsWith("QUEUEY_ACCEPT_TERMS in the environment this command runs in is not selfhost-1.0", refused.Message);
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
     }
 

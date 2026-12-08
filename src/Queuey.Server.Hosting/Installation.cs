@@ -150,11 +150,11 @@ internal static class Installation
     /// process's environment has another <c>QUEUEY_ACCEPT_TERMS</c>, which Compose would use instead.
     /// </summary>
     public static QueueyConfigurationException TermsOverriddenByTheEnvironment(ServerFolder folder, string required) => new(
-        $"{ServerFolder.AcceptTermsVariable} in this shell's environment is not {required}, the version of the {ServerFolder.TermsName} " +
+        $"{ServerFolder.AcceptTermsVariable} in the environment this command runs in is not {required}, the version of the {ServerFolder.TermsName} " +
         $"the installation in {folder.Path} requires, and Docker Compose uses it instead of the one in .env. The docker compose command " +
         "was not run. Services that were already running are unchanged.")
     {
-        SuggestedAction = $"Unset {ServerFolder.AcceptTermsVariable} in the shell, or set it to {required}, and run the command again.",
+        SuggestedAction = $"Unset {ServerFolder.AcceptTermsVariable} in that environment, or set it to {required}, and run the command again.",
     };
 
     /// <summary>

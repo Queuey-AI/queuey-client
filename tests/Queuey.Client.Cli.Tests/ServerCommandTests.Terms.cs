@@ -528,10 +528,10 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
         Assert.Equal(
-            "Config error: QUEUEY_ACCEPT_TERMS in this shell's environment is not selfhost-1.0, the version of the Queuey Self-Hosted License " +
+            "Config error: QUEUEY_ACCEPT_TERMS in the environment this command runs in is not selfhost-1.0, the version of the Queuey Self-Hosted License " +
             $"Terms the installation in {_dir} requires, and Docker Compose uses it instead of the one in .env. The docker compose command was " +
             "not run. Services that were already running are unchanged.\n" +
-            "  → Unset QUEUEY_ACCEPT_TERMS in the shell, or set it to selfhost-1.0, and run the command again.",
+            "  → Unset QUEUEY_ACCEPT_TERMS in that environment, or set it to selfhost-1.0, and run the command again.",
             run.Stderr.Replace("\r\n", "\n").Trim());
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
     }
