@@ -106,9 +106,10 @@ public sealed class QueueyServerTests : IDisposable
 
         var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options("1.2.0")));
 
-        Assert.Contains("Queuey 1.2.0 requires accepting the Queuey Self-Hosted License Terms, version selfhost-1.0", refused.Message);
-        Assert.Contains("https://queuey.ai/legal/self-hosted", refused.SuggestedAction);
-        Assert.Contains("queuey server init --version 1.2.0", refused.SuggestedAction);
+        Assert.Equal("Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted, and Queuey 1.2.0 requires them. " +
+                     "This startup path cannot collect acceptance, so nothing was set up and no server was started.", refused.Message);
+        Assert.Equal("Read them at https://queuey.ai/legal/self-hosted, then run queuey server init --version 1.2.0 once, which asks, " +
+                     "and start again.", refused.SuggestedAction);
         Assert.False(Directory.Exists(_dir));
         Assert.DoesNotContain("compose up -d", _docker.Calls);
     }

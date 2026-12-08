@@ -18,9 +18,10 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   `QUEUEY_ACCEPT_TERMS=<version>` in `.env`, which `upgrade` writes before it replaces `compose.yaml`. A package without
   `terms-version` (1.0.0) asks nothing. When `setup`, `migrate` or the server refuses to start because the terms are not
   accepted (exit code 5), or Compose cannot read the folder for want of the line, `queuey server` says so and names the
-  line. `queuey server status` and `license install` show the accepted version and when, as the server does.
-  `QueueyServer.EnsureRunningAsync` asks nobody: for a version that requires the terms, it throws and writes nothing
-  until `queuey server init` has set the installation up.
+  line; when `migrate plan` refuses during `upgrade`, it also says where the backup it took is. `queuey server status`
+  and `license install` show the accepted version and when, as the server does.
+  `QueueyServer.EnsureRunningAsync` cannot ask: for a version that requires the terms, it throws, writes nothing and starts
+  no server until `queuey server init` has set the installation up.
 - `queuey server init` asks for your email at a terminal when `--email` is not given; Enter takes
   `developer@queuey.localhost`. Without a terminal it asks nothing, as before.
 - The first `queuey server start` asks for your password at a terminal, twice and hidden. A password you choose is kept

@@ -78,12 +78,15 @@ internal static class Installation
             string? terms = ServerFolder.TermsVersionIn(extracted);
             if (terms is not null)
             {
+                // Teksten er godkjent ordrett (2026-12-08). Den gjelder oppstart fra Aspire og kode (QueueyServer), der ingen
+                // kan svare; mappen er ikke laget, og ingen container er startet.
                 if (acceptTerms is null)
                     throw new QueueyConfigurationException(
-                        $"Queuey {version} requires accepting the {ServerFolder.TermsName}, version {terms}, and nobody is asked here. Nothing was set up.")
+                        $"{ServerFolder.TermsName} ({terms}) have not been accepted, and Queuey {version} requires them. " +
+                        "This startup path cannot collect acceptance, so nothing was set up and no server was started.")
                     {
-                        SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then set the installation up with " +
-                                          $"`queuey server init --version {version}`, which asks.",
+                        SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then run queuey server init --version {version} once, " +
+                                          "which asks, and start again.",
                     };
                 if (!acceptTerms(terms))
                     return false;

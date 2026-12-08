@@ -26,6 +26,19 @@ public sealed partial class ServerCommandTests
         "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
         "then run the command again with --accept-terms selfhost-1.0. No setup changes were made.";
 
+    private const string InitNotAccepted =
+        "Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Nothing was set up. Read them at https://queuey.ai/legal/self-hosted, " +
+        "then run queuey server init again and type accept, or give --accept-terms selfhost-1.0.";
+
+    private const string UpgradeNotAccepted =
+        "Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Nothing was upgraded, and the installation is as it was. " +
+        "Read them at https://queuey.ai/legal/self-hosted, then run queuey server upgrade --version 1.2.0 again and type accept.";
+
+    // Meldingen og →-linjen, som CLI-en skriver dem.
+    private static string AnotherVersion(string nothing) =>
+        $"Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted: --accept-terms names another version. {nothing}\n" +
+        "  → Read them at https://queuey.ai/legal/self-hosted, then run the command again with --accept-terms selfhost-1.0.";
+
     // En pakke som serverens: compose.yaml krever linjen, og terms-version sier hvilken versjon.
     private static Dictionary<string, string> TermsPackage(string version, string terms = Terms)
     {
@@ -75,7 +88,7 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
         Assert.Contains(TermsQuestion, run.Stdout.Replace("\r\n", "\n"));
-        Assert.Contains("The Queuey Self-Hosted License Terms were not accepted, so nothing was set up.", run.Stdout);
+        Assert.Contains(InitNotAccepted + "\n", run.Stdout.Replace("\r\n", "\n"));
         Assert.DoesNotContain("Your email", run.Stdout);
         Assert.False(Directory.Exists(_dir));
     }
@@ -118,10 +131,24 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", "selfhost-0.9");
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains("--accept-terms names another version of the Queuey Self-Hosted License Terms than Queuey 1.2.0 requires, " +
-                        "which is selfhost-1.0. Nothing was set up.", run.Stderr);
+        Assert.Equal(AnotherVersion("Nothing was set up."), run.Stderr.Replace("\r\n", "\n").Trim());
         Assert.DoesNotContain("selfhost-0.9", run.Stderr); // det som ble gitt, vises ikke; det kan være limt inn feil
         Assert.False(Directory.Exists(_dir));
+    }
+
+    [Fact]
+    public async Task Upgrade_with_accept_terms_naming_another_version_upgrades_nothing_and_says_so()
+    {
+        await Init();
+        _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
+        string env = File.ReadAllText(Path.Combine(_dir, ".env"));
+
+        var run = await Upgrade("--version", "1.2.0", "--accept-terms", "selfhost-0.9");
+
+        Assert.Equal(ExitCodes.Usage, run.Exit);
+        Assert.Equal(AnotherVersion("Nothing was upgraded."), run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.Equal(env, File.ReadAllText(Path.Combine(_dir, ".env")));
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("backup", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -190,7 +217,7 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Usage, run.Exit);
         Assert.Contains(UpgradeQuestion, run.Stdout.Replace("\r\n", "\n"));
         Assert.DoesNotContain("Type accept", run.Stdout);
-        Assert.Contains("The Queuey Self-Hosted License Terms were not accepted, so nothing was upgraded.", run.Stdout);
+        Assert.Contains(UpgradeNotAccepted + "\n", run.Stdout.Replace("\r\n", "\n"));
         Assert.Equal(env, File.ReadAllText(Path.Combine(_dir, ".env")));
         Assert.Equal("name: queuey # 1.0.0", ComposeFile);
         Assert.False(File.Exists(Path.Combine(_dir, "terms-version")));
@@ -328,8 +355,30 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.3.0");
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Contains("migrate plan did not run with 1.3.0: the installation has not accepted the Queuey Self-Hosted License Terms, version selfhost-1.0", run.Stderr);
+        Assert.EndsWith(
+            "Config error: Queuey 1.3.0 is in place, but Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for this installation, " +
+            $"so it was not started and the databases were not migrated. The backup is in {Path.Combine(_dir, "backups")}.\n" +
+            "  → Read the terms at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in .env and run queuey server start.",
+            run.Stderr.Replace("\r\n", "\n").TrimEnd());
         Assert.DoesNotContain("compose up -d", _docker.Calls);
+    }
+
+    // Pakken sier ./backups, men en override kan flytte backupen; meldingen viser der Compose monterte den da backupen ble tatt.
+    [Fact]
+    public async Task A_migrate_plan_refusal_names_where_compose_put_the_backup_when_an_override_moved_it()
+    {
+        _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
+        _docker.Images["ghcr.io/queuey-ai/server:1.3.0"] = TermsPackage("1.3.0");
+        Assert.Equal(ExitCodes.Success, (await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", Terms)).Exit);
+        _docker.Config = """{"name":"queuey-x","services":{"backup":{"volumes":[{"type":"bind","source":"/srv/queuey-backups","target":"/backups"}]}}}""";
+        _docker.ExitWith["compose run --rm migrate migrate plan"] = 5;
+
+        var run = await Upgrade("--version", "1.3.0");
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Contains("The backup is in /srv/queuey-backups.", run.Stderr);
+        int config = _docker.Calls.IndexOf("compose config --format json backup");
+        Assert.True(config >= 0 && config < _docker.Calls.IndexOf("compose run --rm backup"), string.Join(" | ", _docker.Calls));
     }
 
     // ── lisensen viser aksepten ─────────────────────────────────────────

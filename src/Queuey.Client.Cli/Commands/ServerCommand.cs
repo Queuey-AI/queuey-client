@@ -150,13 +150,19 @@ internal static class ServerCommand
                 "Choose another --dir, such as a new folder for the installation.");
 
         // Vilkårene først, så e-posten. Uten --email spør init i en terminal; uten en terminal (CI, et skript) gjelder
-        // standarden, som før.
+        // standarden, som før. Versjonen pakken krever, står bare i pakken; den huskes til et nei skal nevne den.
+        string? required = null;
         bool made = await Installation.InitAsync(folder, version, ports,
             () => email ?? (IsTerminal() ? AskEmail() : LocalDeveloper.DefaultEmail),
-            terms => AcceptTerms(map, terms, version, "Nothing was set up.", upgrading: false), Console.Error.WriteLine, ct);
+            terms =>
+            {
+                required = terms;
+                return AcceptTerms(map, terms, "Nothing was set up.", upgrading: false);
+            }, Console.Error.WriteLine, ct);
         if (!made)
         {
-            Console.WriteLine($"The {ServerFolder.TermsName} were not accepted, so nothing was set up.");
+            Console.WriteLine($"{ServerFolder.TermsName} ({required}) were not accepted. Nothing was set up. Read them at {ServerFolder.TermsUrl}, " +
+                              $"then run queuey server init again and type accept, or give --accept-terms {required}.");
             return ExitCodes.Usage;
         }
 
@@ -187,16 +193,17 @@ internal static class ServerCommand
     /// Whether the terms of version <paramref name="required"/> are accepted: by <c>--accept-terms</c> naming that version, or
     /// at a terminal by typing accept. Throws when the flag names another version, or when there is neither.
     /// </summary>
-    // Spørsmålene i init og upgrade og feilen uten terminal er godkjent ordrett (2026-12-08). Versjonen er alltid pakkens.
-    private static bool AcceptTerms(ArgMap map, string required, string version, string nothing, bool upgrading)
+    // Spørsmålene i init og upgrade, feilen uten terminal og feilen for en annen versjon er godkjent ordrett (2026-12-08).
+    // Versjonen er alltid pakkens. Versjonen som ble gitt, vises ikke: det kan være limt inn noe annet.
+    private static bool AcceptTerms(ArgMap map, string required, string nothing, bool upgrading)
     {
         if (map.Get("accept-terms")?.Trim() is { Length: > 0 } given)
         {
             if (string.Equals(given, required, StringComparison.Ordinal))
                 return true;
             throw new CliUsageException("terms_version_mismatch",
-                $"--accept-terms names another version of the {ServerFolder.TermsName} than Queuey {version} requires, which is {required}. {nothing}",
-                $"Read version {required} at {ServerFolder.TermsUrl}, then give --accept-terms {required}.");
+                $"{ServerFolder.TermsName} ({required}) have not been accepted: --accept-terms names another version. {nothing}",
+                $"Read them at {ServerFolder.TermsUrl}, then run the command again with --accept-terms {required}.");
         }
         if (!IsTerminal())
             throw new CliUsageException("terms_not_accepted",
@@ -738,19 +745,23 @@ internal static class ServerCommand
 
         // Pakken for den nye versjonen hentes før noe endres, så en versjon som ikke finnes, endrer ingenting.
         string extracted = await ServerFolder.ExtractPackageAsync(version, Console.Error.WriteLine, ct);
+        string backups;
         try
         {
             // Krever den nye pakken en vilkårsversjon .env ikke godtar, spørres det før noe endres: et nei endrer ingenting,
             // heller ikke en backup.
             string? terms = ServerFolder.TermsVersionIn(extracted);
             bool newTerms = terms is not null && folder.AcceptedTerms != terms;
-            if ((newTerms || (terms is not null && map.Has("accept-terms"))) && !AcceptTerms(map, terms!, version, "Nothing was upgraded.", upgrading: true))
+            if ((newTerms || (terms is not null && map.Has("accept-terms"))) && !AcceptTerms(map, terms!, "Nothing was upgraded.", upgrading: true))
             {
-                Console.WriteLine($"The {ServerFolder.TermsName} were not accepted, so nothing was upgraded.");
+                Console.WriteLine($"{ServerFolder.TermsName} ({terms}) were not accepted. Nothing was upgraded, and the installation is as it was. " +
+                                  $"Read them at {ServerFolder.TermsUrl}, then run queuey server upgrade --version {version} again and type accept.");
                 return ExitCodes.Usage;
             }
 
             // 1. Backup, som README-en sier: det er veien tilbake. Backup-tjenesten trenger Postgres, og compose run starter den.
+            //    Hvor den havner, leses før pakken byttes, fra den samme konfigurasjonen backupen kjører med.
+            backups = await BackupFolderAsync(folder, ct);
             Console.Error.WriteLine($"Backing up {current ?? "the installation"} first …");
             DockerResult backup = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "run", "--rm", "backup");
             if (backup.ExitCode != 0)
@@ -781,13 +792,19 @@ internal static class ServerCommand
         Console.WriteLine();
         Console.WriteLine($"What {version} will do to the databases:");
         DockerResult plan = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "run", "--rm", "migrate", "migrate", "plan");
+        // Serveren nektet (exit 5) før noe ble migrert; backupen er tatt, og pakken er byttet. Versjonen i teksten er pakkens
+        // (terms-version), den eneste CLI-en kjenner. Har pakken en, står den alt i .env her (steg 2), så serveren krever en
+        // annen enn pakken sier, eller Compose fikk en annen verdi enn .env-ens. Den serveren krever, står i dens egen linje over.
         if (plan.ExitCode == Installation.TermsRefusedExitCode)
+        {
+            string? required = folder.TermsVersion;
             return CliErrors.Write(false, "terms_not_accepted",
-                $"migrate plan did not run with {version}: the installation has not accepted the {ServerFolder.TermsName}" +
-                (folder.TermsVersion is { } required ? $", version {required}" : "") + $", which {version} requires. It was not started.",
-                $"The package files and QUEUEY_VERSION are {version}'s now. Read the terms at {ServerFolder.TermsUrl}, set " +
-                $"{ServerFolder.AcceptTermsVariable} in .env to the version in {ServerFolder.TermsVersionFile}, and run `queuey server start`.",
+                $"Queuey {version} is in place, but {ServerFolder.TermsName}{(required is null ? "" : $" ({required})")} have not been accepted " +
+                $"for this installation, so it was not started and the databases were not migrated. The backup is in {backups}.",
+                $"Read the terms at {ServerFolder.TermsUrl}, then set {ServerFolder.AcceptTermsVariable}=" +
+                $"{required ?? "<the version migrate plan named above>"} in .env and run queuey server start.",
                 status: null, ExitCodes.Configuration, "Config error");
+        }
         if (plan.ExitCode != 0)
             return CliErrors.Write(false, "plan_failed", $"migrate plan failed with {version}, so it was not started.",
                 $"The package files and QUEUEY_VERSION are {version}'s now. Go back by restoring the backup in backups/ (see README.md), " +
@@ -797,5 +814,41 @@ internal static class ServerCommand
         Console.WriteLine();
         await Installation.UpAsync(folder, Console.Error.WriteLine, ct);
         return await AfterStartAsync(folder, testDelivery: !map.Has("no-test"), ct);
+    }
+
+    // Hvor backup-tjenesten skriver, slik Compose leser mappen: det som er montert på /backups. Pakkens compose.yaml sier
+    // ./backups, men en compose.override.yaml eller COMPOSE_FILE kan flytte den, og meldingen skal vise der backupen faktisk
+    // ligger. Tjenesten står i profilen backup, så den nevnes ved navn; ellers tar ikke `config` den med. Svarer ikke Compose
+    // med en montering, gjelder pakkens egen mappe.
+    private static async Task<string> BackupFolderAsync(ServerFolder folder, CancellationToken ct)
+    {
+        DockerResult config = await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json", "backup");
+        if (config.ExitCode == 0)
+        {
+            try
+            {
+                using JsonDocument effective = JsonDocument.Parse(config.Stdout);
+                if (effective.RootElement.TryGetProperty("services", out JsonElement services)
+                    && services.TryGetProperty("backup", out JsonElement backup)
+                    && backup.TryGetProperty("volumes", out JsonElement volumes) && volumes.ValueKind == JsonValueKind.Array)
+                    foreach (JsonElement volume in volumes.EnumerateArray())
+                    {
+                        string source = LocalWorkspace.Str(volume, "source");
+                        if (LocalWorkspace.Str(volume, "target") != "/backups" || source.Length == 0)
+                            continue;
+                        if (LocalWorkspace.Str(volume, "type") == "bind")
+                            return source;
+                        // Et navngitt volum heter i Docker det som står under volumes på toppnivå (med prosjektets prefiks).
+                        string name = effective.RootElement.TryGetProperty("volumes", out JsonElement named) && named.TryGetProperty(source, out JsonElement declared)
+                            ? LocalWorkspace.Str(declared, "name")
+                            : "";
+                        return $"the Docker volume {(name.Length > 0 ? name : source)}";
+                    }
+            }
+            catch (JsonException)
+            {
+            }
+        }
+        return folder.File("backups");
     }
 }
