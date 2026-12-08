@@ -17,9 +17,12 @@ public sealed partial class ServerCommandTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "queuey-server-cli-tests", Guid.NewGuid().ToString("N"));
     private readonly string _dir;
     private readonly FakeDocker _docker = new();
+    private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal);
 
     public ServerCommandTests()
     {
+        // Prosessens miljø, som Compose arver: testene setter sitt eget, så skallet de kjøres fra, ikke teller.
+        Installation.ProcessVariable = name => _environment.TryGetValue(name, out string? value) ? value : null;
         _dir = Path.Combine(_root, "server");
         _docker.Images["ghcr.io/queuey-ai/server:1.0.0"] = Package("1.0.0", "README.md", "docs/operations.md");
         _docker.Images["ghcr.io/queuey-ai/server:1.1.0"] = Package("1.1.0", "README.md", "docs/upgrade.md");
@@ -37,6 +40,7 @@ public sealed partial class ServerCommandTests : IDisposable
     public void Dispose()
     {
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
+        Installation.ProcessVariable = Environment.GetEnvironmentVariable;
         ServerCommand.IsTerminal = () => !Console.IsInputRedirected && !Console.IsOutputRedirected;
         ServerCommand.ReadLine = Console.ReadLine;
         ServerCommand.ReadSecret = _ => throw new InvalidOperationException("No password outside a test.");
@@ -1217,7 +1221,7 @@ public sealed partial class ServerCommandTests : IDisposable
             // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env. ps, stop,
             // down og logs finner likevel containerne etter etikettene når .env navngir prosjektet (label-based mode).
             if (call.WorkingDirectory is { } folder && line != "compose version --short" && MissesAcceptedTerms(folder)
-                && !(call.Args.Count > 1 && call.Args[1] is "ps" or "stop" or "down" or "logs" && NamesItsProject(folder)))
+                && !LabelBased(call.Args, folder))
                 return Done(1, "", "error while interpolating services.setup.environment.[]: required variable QUEUEY_ACCEPT_TERMS is missing a value");
 
             string[] a = call.Args.ToArray();
@@ -1259,8 +1263,11 @@ public sealed partial class ServerCommandTests : IDisposable
 
         private static DockerResult Done(int exit, string stdout, string stderr) => new(exit, stdout, stderr);
 
-        private static bool NamesItsProject(string folder)
-            => ServerFolder.ReadEnv(Path.Combine(folder, ".env")).ContainsKey("COMPOSE_PROJECT_NAME");
+        // ps, stop, down og logs, med prosjektet gitt med -p eller navngitt i .env.
+        private static bool LabelBased(IReadOnlyList<string> args, string folder)
+            => args.Count > 3 && args[1] == "-p" ? args[3] is "ps" or "stop" or "down" or "logs"
+               : args.Count > 1 && args[1] is "ps" or "stop" or "down" or "logs"
+                 && ServerFolder.ReadEnv(Path.Combine(folder, ".env")).ContainsKey("COMPOSE_PROJECT_NAME");
 
         private static bool MissesAcceptedTerms(string folder)
         {

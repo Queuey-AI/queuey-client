@@ -444,7 +444,110 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "stop", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.Contains("compose stop", _docker.Calls);
+        // Uten linjen kan ikke Compose lese mappen, og stop gis prosjektet vakten sjekket; med en annen verdi leser Compose den.
+        Assert.Contains(acceptance is null ? $"compose -p {ServerFolder.ProjectNameFor(_dir)} stop" : "compose stop", _docker.Calls);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+    }
+
+    // Security review 2026-12-08: navnet som sjekkes, må være navnet Compose bruker. Ellers nektes stop som før, med teksten
+    // om at Compose ikke kan lese mappen, og ingenting stoppes.
+    private void AssertStopRefusedWithoutCompose(CliRun run)
+    {
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains(" stop", StringComparison.Ordinal) || c.Contains("down", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Stop_without_the_line_does_not_stop_a_project_another_folder_owns()
+    {
+        await TermsInstallation(null);
+        _docker.Owners = "/elsewhere\n";
+
+        var run = await Run("server", "stop", "--dir", _dir);
+
+        AssertStopRefusedWithoutCompose(run);
+        Assert.Contains("belongs to the installation in /elsewhere", run.Stderr);
+    }
+
+    [Fact]
+    public async Task Stop_without_the_line_does_not_guess_when_the_environment_names_another_project()
+    {
+        await TermsInstallation(null);
+        _environment["COMPOSE_PROJECT_NAME"] = "myapp";
+
+        var run = await Run("server", "stop", "--dir", _dir);
+
+        AssertStopRefusedWithoutCompose(run);
+        Assert.Contains("so docker compose cannot read it. Nothing was started, stopped or deleted.", run.Stderr);
+    }
+
+    [Theory]
+    [InlineData("myapp # mine")]
+    [InlineData("${PROJECT}")]
+    [InlineData("MyApp")]
+    public async Task Stop_without_the_line_does_not_use_a_project_name_compose_could_read_otherwise(string named)
+    {
+        await TermsInstallation(null);
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Select(l => l.StartsWith("COMPOSE_PROJECT_NAME=", StringComparison.Ordinal) ? "COMPOSE_PROJECT_NAME=" + named : l));
+
+        var run = await Run("server", "stop", "--dir", _dir);
+
+        AssertStopRefusedWithoutCompose(run);
+        Assert.Contains("so docker compose cannot read it. Nothing was started, stopped or deleted.", run.Stderr);
+    }
+
+    // Målet er at en installasjon alltid kan stoppes, ikke at dataene alltid kan slettes.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("selfhost-0.9")]
+    public async Task Stop_delete_data_without_the_accepted_version_stops_and_deletes_nothing(string? acceptance)
+    {
+        await TermsInstallation(acceptance);
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(
+            $"Config error: Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for the installation in {_dir}, and deleting " +
+            "its data needs them accepted. Nothing was stopped or deleted.\n" +
+            "  → queuey server stop without --delete-data stops the installation. To delete its data, read the terms at " +
+            $"https://queuey.ai/legal/self-hosted, set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")}, and run the command again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    // Compose bruker QUEUEY_ACCEPT_TERMS fra prosessens miljø før .env; en annen verdi der ville tatt ned en server som kjører.
+    [Fact]
+    public async Task Start_refuses_before_compose_when_the_environment_has_another_acceptance()
+    {
+        await TermsInstallation("selfhost-1.0");
+        _environment["QUEUEY_ACCEPT_TERMS"] = "selfhost-0.9";
+
+        var run = await Run("server", "start", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(
+            "Config error: QUEUEY_ACCEPT_TERMS in this shell's environment is not selfhost-1.0, the version of the Queuey Self-Hosted License " +
+            $"Terms the installation in {_dir} requires, and Docker Compose uses it instead of the one in .env. The docker compose command was " +
+            "not run. Services that were already running are unchanged.\n" +
+            "  → Unset QUEUEY_ACCEPT_TERMS in the shell, or set it to selfhost-1.0, and run the command again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    [Fact]
+    public async Task Start_runs_when_the_environment_has_the_same_acceptance_as_env()
+    {
+        await TermsInstallation("selfhost-1.0");
+        _environment["QUEUEY_ACCEPT_TERMS"] = "selfhost-1.0";
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+
+        var run = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir, "--no-test" }), api.Handler);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("compose up -d", _docker.Calls);
     }
 
     // Den gamle veien: Compose har feilet for linjens skyld, og prosjektet kan ikke finnes etter etikettene. Teksten sier at
@@ -500,7 +603,8 @@ public sealed partial class ServerCommandTests
         Assert.Equal(ExitCodes.Configuration, run.Exit);
         Assert.EndsWith(
             "Config error: Queuey 1.3.0 is in place, but Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for this installation, " +
-            $"so it was not started and the databases were not migrated. The backup is in {Path.Combine(_dir, "backups")}.\n" +
+            "so it was not started and the databases were not migrated. The backup was taken; it is where the backup service in the " +
+            $"installation's Compose files mounts /backups (by default {Path.Combine(_dir, "backups")}).\n" +
             "  → Read the terms at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in .env and run queuey server start.",
             run.Stderr.Replace("\r\n", "\n").TrimEnd());
         Assert.DoesNotContain("compose up -d", _docker.Calls);
@@ -519,7 +623,7 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.3.0");
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Contains("The backup is in /srv/queuey-backups.", run.Stderr);
+        Assert.Contains("so it was not started and the databases were not migrated. The backup is in /srv/queuey-backups.\n", run.Stderr.Replace("\r\n", "\n"));
         int config = _docker.Calls.IndexOf("compose config --format json backup");
         Assert.True(config >= 0 && config < _docker.Calls.IndexOf("compose run --rm backup"), string.Join(" | ", _docker.Calls));
     }

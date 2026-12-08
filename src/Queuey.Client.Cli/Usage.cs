@@ -816,8 +816,9 @@ SERVER
                  folder.
   queuey server start [--dir <path>] [--no-test]
                  When the package requires a version of the Queuey Self-Hosted License Terms
-                 that .env does not accept, start (and upgrade) runs no docker compose command,
-                 says so, names the line .env needs and exits 3; what runs is left as it is.
+                 that .env does not accept, or QUEUEY_ACCEPT_TERMS in the environment is another
+                 version, start (and upgrade) runs no docker compose command against the
+                 installation, says so, names what to set and exits 3; what runs is left as it is.
                  1. docker compose up -d, and waits until every service is healthy. When setup,
                     migrate or the server refuses to start because the installation has not
                     accepted the Queuey Self-Hosted License Terms (their exit code 5), start says
@@ -872,10 +873,13 @@ SERVER
                  docker compose logs, the last 200 lines unless --tail. Services: server,
                  console, migrate, postgres, redis, keycloak, setup.
   queuey server stop [--dir <path>]
-                 Stops every service and keeps the data, whether or not the terms are accepted.
+                 Stops every service and keeps the data. Without the terms accepted in .env, it
+                 still stops when .env names the Compose project (COMPOSE_PROJECT_NAME, as init
+                 writes it).
   queuey server stop --delete-data [--yes] [--dir <path>]
                  Deletes the installation's data: docker compose down --volumes. Asks you to type
                  delete; without a terminal it needs --yes. The folder and its configuration stay.
+                 It needs the terms the package requires accepted in .env.
   queuey server upgrade --version <v> [--dir <path>] [--accept-terms <terms>] [--no-test]
                  A step of its own, and --version is required: an upgrade never picks a version
                  by itself. It takes a backup into backups/ first, replaces the package

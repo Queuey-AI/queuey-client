@@ -17,6 +17,7 @@ public sealed class QueueyServerTests : IDisposable
     private readonly string _dir;
     private readonly FakeDocker _docker = new();
     private readonly FakeQueuey _queuey = new();
+    private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal);
 
     public QueueyServerTests()
     {
@@ -25,12 +26,14 @@ public sealed class QueueyServerTests : IDisposable
         ServerDocker.Runner = _docker.RunAsync;
         QueueyServer.HttpFactory = () => new HttpClient(_queuey, disposeHandler: false);
         Installation.PollInterval = TimeSpan.Zero;
+        Installation.ProcessVariable = name => _environment.TryGetValue(name, out string? value) ? value : null;
         FolderLock.LocksDirectory = () => Path.Combine(_root, "locks");
     }
 
     public void Dispose()
     {
         ServerDocker.Runner = (_, _) => throw new InvalidOperationException("No docker outside a test.");
+        Installation.ProcessVariable = Environment.GetEnvironmentVariable;
         QueueyServer.HttpFactory = () => throw new InvalidOperationException("No HTTP outside a test.");
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
@@ -170,6 +173,20 @@ public sealed class QueueyServerTests : IDisposable
                      "compose command was not run. Services that were already running are unchanged.", refused.Message);
         Assert.Equal($"Read the terms at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")} " +
                      "and run the command again.", refused.SuggestedAction);
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    // Compose bruker QUEUEY_ACCEPT_TERMS fra prosessens miljø før .env, også i en AppHost.
+    [Fact]
+    public async Task An_installation_is_not_started_when_the_environment_has_another_acceptance()
+    {
+        await SetUp();
+        _environment["QUEUEY_ACCEPT_TERMS"] = "selfhost-0.9";
+        _docker.Calls.Clear();
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.StartsWith("QUEUEY_ACCEPT_TERMS in this shell's environment is not selfhost-1.0", refused.Message);
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
     }
 

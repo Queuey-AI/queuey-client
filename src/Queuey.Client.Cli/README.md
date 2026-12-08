@@ -207,10 +207,13 @@ A package without `terms-version`, such as 1.0.0's, was released before the term
 installation made from one still starts, and upgrades to a version with the terms after
 asking.
 
-When `.env` does not accept the version of the terms the package requires, `start` and
-`upgrade` run no `docker compose` command, say so, name the line `.env` needs, and exit
-with 3. What already runs is left as it is. `stop` still stops the installation, and
-`status` still shows it, with a line that says the terms are not accepted. When `setup`,
+When `.env` does not accept the version of the terms the package requires, or
+`QUEUEY_ACCEPT_TERMS` in the environment is another version (Compose uses it before
+`.env`), `start` and `upgrade` run no `docker compose` command against the installation,
+say so, name what to set, and exit with 3. What already runs is left as it is. `stop`
+still stops the installation when `.env` names its Compose project, as `init` writes it;
+`stop --delete-data` needs the terms accepted. `status` still shows the installation,
+with a line that says the terms are not accepted. When `setup`,
 `migrate` or the server refuses to start because the Queuey Self-Hosted License Terms are
 not accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
 needs, and exit with 3.

@@ -193,7 +193,6 @@ internal static class ServerCommand
     /// Whether the terms of version <paramref name="required"/> are accepted: by <c>--accept-terms</c> naming that version, or
     /// at a terminal by typing accept. Throws when the flag names another version, or when there is neither.
     /// </summary>
-    // Spørsmålene i init og upgrade, feilen uten terminal og feilen for en annen versjon er godkjent ordrett (2026-12-08).
     // Versjonen er alltid pakkens. Versjonen som ble gitt, vises ikke: det kan være limt inn noe annet.
     private static bool AcceptTerms(ArgMap map, string required, string nothing, bool upgrading)
     {
@@ -702,11 +701,14 @@ internal static class ServerCommand
     private static async Task<int> StopAsync(ServerFolder folder, ArgMap map, CancellationToken ct)
     {
         folder.RequirePackage();
-        // En kjørende installasjon skal alltid kunne stoppes, også uten aksepten (2026-12-08).
-        await Installation.GuardAsync(folder, ct, stopping: true);
-        if (!map.Has("delete-data"))
+        // En kjørende installasjon skal kunne stoppes også uten aksepten; dataene slettes bare med den (2026-12-08). Kan ikke
+        // Compose lese mappen, gir vakten prosjektet den sjekket, og stop kjøres med det.
+        bool deleting = map.Has("delete-data");
+        string? project = await Installation.GuardAsync(folder, ct, deleting ? GuardFor.DeletingData : GuardFor.Stopping);
+        if (!deleting)
         {
-            DockerResult stopped = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "stop");
+            DockerResult stopped = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct,
+                project is null ? new[] { "stop" } : new[] { "-p", project, "stop" });
             if (stopped.ExitCode != 0)
                 return CliErrors.Write(false, "stop_failed", "docker compose stop failed.", null, status: null, ExitCodes.RuntimeError, "Error");
             Console.WriteLine("Stopped. The data is kept; `queuey server start` starts it again.");
@@ -754,7 +756,7 @@ internal static class ServerCommand
 
         // Pakken for den nye versjonen hentes før noe endres, så en versjon som ikke finnes, endrer ingenting.
         string extracted = await ServerFolder.ExtractPackageAsync(version, Console.Error.WriteLine, ct);
-        string backups;
+        string? backups;
         try
         {
             // Krever den nye pakken en vilkårsversjon .env ikke godtar, spørres det før noe endres: et nei endrer ingenting,
@@ -809,7 +811,11 @@ internal static class ServerCommand
             string? required = folder.TermsVersion;
             return CliErrors.Write(false, "terms_not_accepted",
                 $"Queuey {version} is in place, but {ServerFolder.TermsName}{(required is null ? "" : $" ({required})")} have not been accepted " +
-                $"for this installation, so it was not started and the databases were not migrated. The backup is in {backups}.",
+                $"for this installation, so it was not started and the databases were not migrated. " +
+                (backups is not null
+                    ? $"The backup is in {backups}."
+                    : "The backup was taken; it is where the backup service in the installation's Compose files mounts /backups " +
+                      $"(by default {folder.File("backups")})."),
                 $"Read the terms at {ServerFolder.TermsUrl}, then set {ServerFolder.AcceptTermsVariable}=" +
                 $"{required ?? "<the version migrate plan named above>"} in .env and run queuey server start.",
                 status: null, ExitCodes.Configuration, "Config error");
@@ -828,8 +834,8 @@ internal static class ServerCommand
     // Hvor backup-tjenesten skriver, slik Compose leser mappen: det som er montert på /backups. Pakkens compose.yaml sier
     // ./backups, men en compose.override.yaml eller COMPOSE_FILE kan flytte den, og meldingen skal vise der backupen faktisk
     // ligger. Tjenesten står i profilen backup, så den nevnes ved navn; ellers tar ikke `config` den med. Svarer ikke Compose
-    // med en montering, gjelder pakkens egen mappe.
-    private static async Task<string> BackupFolderAsync(ServerFolder folder, CancellationToken ct)
+    // med en montering, er plasseringen ukjent (null), og meldingen påstår ingen.
+    private static async Task<string?> BackupFolderAsync(ServerFolder folder, CancellationToken ct)
     {
         DockerResult config = await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json", "backup");
         if (config.ExitCode == 0)
@@ -858,6 +864,6 @@ internal static class ServerCommand
             {
             }
         }
-        return folder.File("backups");
+        return null;
     }
 }
