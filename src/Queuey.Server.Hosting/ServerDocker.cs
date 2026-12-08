@@ -15,7 +15,9 @@ namespace Queuey.Server.Hosting;
 /// <param name="WorkingDirectory">The installation folder, for <c>docker compose</c>; null for a plain <c>docker</c> call.</param>
 /// <param name="ToTerminal">True when a person should see the output as it comes, as with <c>logs --follow</c>. Nothing is captured then.</param>
 /// <param name="Lines">Each line of output as it comes, besides capturing it, as <c>compose up</c>'s progress for a log. Null captures only.</param>
-internal sealed record DockerCall(IReadOnlyList<string> Args, string? WorkingDirectory, bool ToTerminal, Action<string>? Lines = null);
+/// <param name="Environment">Variables set for this call only, over what the process inherits. Null sets none.</param>
+internal sealed record DockerCall(IReadOnlyList<string> Args, string? WorkingDirectory, bool ToTerminal, Action<string>? Lines = null,
+    IReadOnlyDictionary<string, string>? Environment = null);
 
 /// <summary>What a <see cref="DockerCall"/> ended with. Stdout and stderr are empty for a call to the terminal.</summary>
 internal sealed record DockerResult(int ExitCode, string Stdout, string Stderr);
@@ -33,9 +35,24 @@ internal static class ServerDocker
     public static Task<DockerResult> ComposeAsync(string folder, CancellationToken ct, params string[] args)
         => Runner(new DockerCall(new[] { "compose" }.Concat(args).ToArray(), folder, ToTerminal: false), ct);
 
+    /// <summary>
+    /// <c>docker compose &lt;args&gt;</c> in the installation folder, with <paramref name="environment"/> set for this call
+    /// only, and its output captured.
+    /// </summary>
+    public static Task<DockerResult> ComposeAsync(string folder, IReadOnlyDictionary<string, string> environment, CancellationToken ct, params string[] args)
+        => Runner(new DockerCall(new[] { "compose" }.Concat(args).ToArray(), folder, ToTerminal: false, Environment: environment), ct);
+
     /// <summary><c>docker compose &lt;args&gt;</c> in the installation folder, with its output on the terminal.</summary>
     public static Task<DockerResult> ComposeToTerminalAsync(string folder, CancellationToken ct, params string[] args)
         => Runner(new DockerCall(new[] { "compose" }.Concat(args).ToArray(), folder, ToTerminal: true), ct);
+
+    /// <summary>
+    /// <c>docker compose &lt;args&gt;</c> in the installation folder, with <paramref name="environment"/> set for this call
+    /// only, and its output on the terminal.
+    /// </summary>
+    public static Task<DockerResult> ComposeToTerminalAsync(string folder, IReadOnlyDictionary<string, string> environment, CancellationToken ct,
+        params string[] args)
+        => Runner(new DockerCall(new[] { "compose" }.Concat(args).ToArray(), folder, ToTerminal: true, Environment: environment), ct);
 
     /// <summary>
     /// <c>docker compose &lt;args&gt;</c> in the installation folder, each line of output to <paramref name="log"/> as it comes
@@ -93,6 +110,8 @@ internal static class ServerDocker
             start.ArgumentList.Add(arg);
         if (call.WorkingDirectory is not null)
             start.WorkingDirectory = call.WorkingDirectory;
+        foreach (var (name, value) in call.Environment ?? new Dictionary<string, string>())
+            start.Environment[name] = value;
 
         using var process = Process.Start(start) ?? throw new Win32Exception("docker did not start.");
         Task<string> stdout = call.ToTerminal ? Task.FromResult("") : ReadAsync(process.StandardOutput, call.Lines);

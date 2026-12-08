@@ -122,7 +122,7 @@ internal static class Installation
     /// <summary>The error for a package without <c>terms-version</c>, which is not set up as a new installation.</summary>
     public static QueueyConfigurationException ReleasedBeforeTheTerms(string version) => new(
         $"Queuey {version} cannot be set up as a new installation: it was released before the {ServerFolder.TermsName}. " +
-        $"Use version {FirstVersionWithTerms} or later. No setup changes were made.");
+        $"Use version {FirstVersionWithTerms} or later. Queuey was not set up.");
 
     /// <summary>
     /// The version of the terms the installation's package requires, when <c>.env</c> does not accept exactly that version;
@@ -158,17 +158,14 @@ internal static class Installation
     };
 
     /// <summary>
-    /// The error before any <c>docker compose</c> call, when <c>stop --delete-data</c> finds the terms not accepted: deleting
-    /// the data needs them, stopping does not.
+    /// The environment of the Compose calls that delete the data (<c>config</c> and <c>down --volumes</c>): the acceptance
+    /// variable set to a value that names no version of the terms. Compose cannot read a <c>compose.yaml</c> that requires the
+    /// variable without one, and <c>down</c> starts nothing, so the value is only read, never accepted.
     /// </summary>
-    public static QueueyConfigurationException DataNotDeletedWithoutTheTerms(ServerFolder folder, string required) => new(
-        $"{ServerFolder.TermsName} ({required}) have not been accepted for the installation in {folder.Path}, and deleting its data " +
-        "needs them accepted. Nothing was stopped or deleted.")
-    {
-        SuggestedAction = $"queuey server stop without --delete-data stops the installation. To delete its data, read the terms at " +
-                          $"{ServerFolder.TermsUrl}, set {ServerFolder.AcceptTermsVariable}={required} in {folder.File(ServerFolder.EnvFileName)}, " +
-                          "and run the command again.",
-    };
+    // Vedtatt 2026-12-08: en installasjon kan stoppes og dataene slettes uten aksepten. Verdien skrives ikke til .env, og den
+    // er ingen versjon, så en tjeneste som likevel fikk den, ville nektet å starte (exit 5).
+    public static readonly IReadOnlyDictionary<string, string> DeletingDataEnvironment =
+        new Dictionary<string, string>(StringComparer.Ordinal) { [ServerFolder.AcceptTermsVariable] = "not-accepted" };
 
     /// <summary>
     /// Throws when the installation's package requires a version of the terms that <c>.env</c> does not accept, with which
@@ -197,9 +194,9 @@ internal static class Installation
 
     /// <summary>
     /// Before anything that starts, stops or deletes: the folder's Compose project must be this folder's alone, and a folder
-    /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. To start, and to delete the
-    /// data, the terms the package requires must be accepted too; that is checked before any Compose call. To stop, they need
-    /// not be.
+    /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. To start, the terms the package
+    /// requires must be accepted too; that is checked before any Compose call. To stop, and to delete the data, they need not
+    /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>.
     /// </summary>
     /// <returns>
     /// The project to give Compose with <c>-p</c> when it cannot read the folder and stop runs by the containers' labels; null
@@ -217,13 +214,14 @@ internal static class Installation
         string? notAccepted = TermsNotAcceptedFor(folder);
         if (notAccepted is not null && purpose == GuardFor.Starting)
             throw TermsNotAcceptedBeforeCompose(folder, notAccepted);
-        if (notAccepted is not null && purpose == GuardFor.DeletingData)
-            throw DataNotDeletedWithoutTheTerms(folder, notAccepted);
         if (purpose == GuardFor.Starting && folder.TermsVersion is { } required
             && ProcessVariable(ServerFolder.AcceptTermsVariable) is { } inherited && inherited != required)
             throw TermsOverriddenByTheEnvironment(folder, required);
 
-        DockerResult config = await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json");
+        // Sletting leser mappen med samme miljø som down kjøres med, så prosjektet som sjekkes, er det som slettes.
+        DockerResult config = purpose == GuardFor.DeletingData
+            ? await ServerDocker.ComposeAsync(folder.Path, DeletingDataEnvironment, ct, "config", "--format", "json")
+            : await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json");
         if (config.ExitCode != 0)
         {
             // Uten linjen kan ikke Compose lese compose.yaml, men stop finner containerne etter etikettene med prosjektet gitt
@@ -234,7 +232,9 @@ internal static class Installation
                 await RequireOwnProjectAsync(folder, named, ct);
                 return named;
             }
-            RequireTermsAccepted(folder, "Nothing was started, stopped or deleted.");
+            // Sletting har gitt Compose variabelen, så da er det ikke aksepten som mangler.
+            if (purpose != GuardFor.DeletingData)
+                RequireTermsAccepted(folder, "Nothing was started, stopped or deleted.");
             throw new QueueyConfigurationException($"docker compose cannot read the installation in {folder.Path}: {ServerDocker.Detail(config)}")
             {
                 SuggestedAction = "Run `docker compose config` in the folder to see what is wrong.",
@@ -399,6 +399,9 @@ internal enum GuardFor
     /// <summary>Stop: a running installation can always be stopped.</summary>
     Stopping,
 
-    /// <summary>Stop and delete the data: the terms must be accepted.</summary>
+    /// <summary>
+    /// Stop and delete the data, with or without the terms accepted: Compose reads the folder with
+    /// <see cref="Installation.DeletingDataEnvironment"/>.
+    /// </summary>
     DeletingData,
 }

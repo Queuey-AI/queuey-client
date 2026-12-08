@@ -22,7 +22,12 @@ public sealed partial class ServerCommandTests
         "https://queuey.ai/legal/self-hosted\n" +
         "To accept these terms and continue, type accept: ";
 
-    private const string NotAcceptedWithoutATerminal =
+    private const string InitNotAcceptedWithoutATerminal =
+        "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
+        "then run the command again with --accept-terms selfhost-1.0. Queuey was not set up.";
+
+    // Upgrade har en installasjon fra før, så der står den gamle setningen.
+    private const string UpgradeNotAcceptedWithoutATerminal =
         "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
         "then run the command again with --accept-terms selfhost-1.0. No setup changes were made.";
 
@@ -90,7 +95,7 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "init", "--version", "1.2.0", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Equal(NotAcceptedWithoutATerminal, run.Stderr.Trim());
+        Assert.Equal(InitNotAcceptedWithoutATerminal, run.Stderr.Trim());
         Assert.False(Directory.Exists(_dir));
         Assert.Contains("rm container-1", _docker.Calls);
     }
@@ -197,7 +202,7 @@ public sealed partial class ServerCommandTests
         {
             Assert.Equal(ExitCodes.Configuration, run.Exit);
             Assert.Equal("Config error: Queuey 1.0.0 cannot be set up as a new installation: it was released before the Queuey Self-Hosted " +
-                         "License Terms. Use version 1.0.1 or later. No setup changes were made.", run.Stderr.Trim());
+                         "License Terms. Use version 1.0.1 or later. Queuey was not set up.", run.Stderr.Trim());
             Assert.DoesNotContain("Your email", run.Stdout);
         }
         Assert.False(Directory.Exists(_dir));
@@ -238,7 +243,7 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.2.0");
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains(NotAcceptedWithoutATerminal, run.Stderr);
+        Assert.Contains(UpgradeNotAcceptedWithoutATerminal, run.Stderr);
         Assert.Equal(env, File.ReadAllText(Path.Combine(_dir, ".env")));
         Assert.Equal("name: queuey # 1.0.0", ComposeFile);
         Assert.DoesNotContain(_docker.Calls, c => c.Contains("backup", StringComparison.Ordinal) || c == "compose up -d");
@@ -287,6 +292,8 @@ public sealed partial class ServerCommandTests
         // Den falske Compose avviser enhver compose-kommando uten linjen, som den ekte.
         Assert.Contains("compose run --rm migrate migrate plan", _docker.Calls);
         Assert.Contains("compose up -d", _docker.Calls);
+        // Bare slettekallene får variabelen i miljøet; upgrade leser den fra .env.
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Uten linjen kan ikke Compose lese den nye compose.yaml, og status og stop ville feilet. Pakkefilene skrives i ordnet
@@ -447,6 +454,8 @@ public sealed partial class ServerCommandTests
         // Uten linjen kan ikke Compose lese mappen, og stop gis prosjektet vakten sjekket; med en annen verdi leser Compose den.
         Assert.Contains(acceptance is null ? $"compose -p {ServerFolder.ProjectNameFor(_dir)} stop" : "compose stop", _docker.Calls);
         Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+        // Stop får ikke variabelen i miljøet; det er bare sletting som gjør det.
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Security review 2026-12-08: navnet som sjekkes, må være navnet Compose bruker. Ellers nektes stop som før, med teksten
@@ -497,24 +506,60 @@ public sealed partial class ServerCommandTests
         Assert.Contains("so docker compose cannot read it. Nothing was started, stopped or deleted.", run.Stderr);
     }
 
-    // Målet er at en installasjon alltid kan stoppes, ikke at dataene alltid kan slettes.
+    // Vedtatt 2026-12-08: dataene kan slettes uten aksepten. Compose får variabelen i miljøet til config og down, med en verdi
+    // som ikke er noen versjon; .env røres ikke, og ingenting blir akseptert.
     [Theory]
     [InlineData(null)]
     [InlineData("selfhost-0.9")]
-    public async Task Stop_delete_data_without_the_accepted_version_stops_and_deletes_nothing(string? acceptance)
+    public async Task Stop_delete_data_without_the_accepted_version_deletes_the_data_and_accepts_nothing(string? acceptance)
     {
         await TermsInstallation(acceptance);
+        string envFile = Path.Combine(_dir, ".env");
+        string env = File.ReadAllText(envFile);
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("Deleted the data.", run.Stdout);
+        Assert.Equal(
+            new[] { "compose config --format json", "compose down --volumes --remove-orphans" },
+            _docker.AcceptTermsGiven.Keys.Order(StringComparer.Ordinal));
+        Assert.All(_docker.AcceptTermsGiven.Values, given => Assert.Equal("not-accepted", given));
+        Assert.Equal(env, File.ReadAllText(envFile));
+        Assert.NotEqual(Terms, Env("QUEUEY_ACCEPT_TERMS"));
+    }
+
+    // Security review 2026-12-08: sletting uten aksept går gjennom samme eierskapsvakt. Et prosjekt en annen mappe eier,
+    // slettes ikke, og bare config har fått variabelen.
+    [Fact]
+    public async Task Stop_delete_data_without_the_line_does_not_delete_a_project_another_folder_owns()
+    {
+        await TermsInstallation(null);
+        _docker.Owners = "/elsewhere\n";
 
         var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Equal(
-            $"Config error: Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for the installation in {_dir}, and deleting " +
-            "its data needs them accepted. Nothing was stopped or deleted.\n" +
-            "  → queuey server stop without --delete-data stops the installation. To delete its data, read the terms at " +
-            $"https://queuey.ai/legal/self-hosted, set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")}, and run the command again.",
-            run.Stderr.Replace("\r\n", "\n").Trim());
-        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+        Assert.Contains("belongs to the installation in /elsewhere", run.Stderr);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+        Assert.Equal(new[] { "compose config --format json" }, _docker.AcceptTermsGiven.Keys);
+    }
+
+    // En annen verdi i miljøet kommandoen kjører i, nekter start, men ikke stop eller sletting: ingen av dem starter noe.
+    [Fact]
+    public async Task Stop_and_stop_delete_data_run_when_the_environment_has_another_acceptance()
+    {
+        await TermsInstallation("selfhost-1.0");
+        _environment["QUEUEY_ACCEPT_TERMS"] = "selfhost-0.9";
+
+        var stop = await Run("server", "stop", "--dir", _dir);
+        var delete = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, stop.Exit);
+        Assert.Equal(ExitCodes.Success, delete.Exit);
+        Assert.Contains("compose stop", _docker.Calls);
+        Assert.Contains("compose down --volumes --remove-orphans", _docker.Calls);
+        Assert.DoesNotContain("compose up -d", _docker.Calls);
     }
 
     // Compose bruker QUEUEY_ACCEPT_TERMS fra prosessens miljø før .env; en annen verdi der ville tatt ned en server som kjører.
@@ -548,6 +593,7 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("compose up -d", _docker.Calls);
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Den gamle veien: Compose har feilet for linjens skyld, og prosjektet kan ikke finnes etter etikettene. Teksten sier at
