@@ -292,6 +292,8 @@ public sealed partial class ServerCommandTests
         // Den falske Compose avviser enhver compose-kommando uten linjen, som den ekte.
         Assert.Contains("compose run --rm migrate migrate plan", _docker.Calls);
         Assert.Contains("compose up -d", _docker.Calls);
+        // Bare slettekallene får variabelen i miljøet; upgrade leser den fra .env.
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Uten linjen kan ikke Compose lese den nye compose.yaml, og status og stop ville feilet. Pakkefilene skrives i ordnet
@@ -452,6 +454,8 @@ public sealed partial class ServerCommandTests
         // Uten linjen kan ikke Compose lese mappen, og stop gis prosjektet vakten sjekket; med en annen verdi leser Compose den.
         Assert.Contains(acceptance is null ? $"compose -p {ServerFolder.ProjectNameFor(_dir)} stop" : "compose stop", _docker.Calls);
         Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+        // Stop får ikke variabelen i miljøet; det er bare sletting som gjør det.
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Security review 2026-12-08: navnet som sjekkes, må være navnet Compose bruker. Ellers nektes stop som før, med teksten
@@ -517,10 +521,28 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("Deleted the data.", run.Stdout);
-        Assert.Equal("not-accepted", _docker.AcceptTermsGiven["compose config --format json"]);
-        Assert.Equal("not-accepted", _docker.AcceptTermsGiven["compose down --volumes --remove-orphans"]);
+        Assert.Equal(
+            new[] { "compose config --format json", "compose down --volumes --remove-orphans" },
+            _docker.AcceptTermsGiven.Keys.Order(StringComparer.Ordinal));
+        Assert.All(_docker.AcceptTermsGiven.Values, given => Assert.Equal("not-accepted", given));
         Assert.Equal(env, File.ReadAllText(envFile));
         Assert.NotEqual(Terms, Env("QUEUEY_ACCEPT_TERMS"));
+    }
+
+    // Security review 2026-12-08: sletting uten aksept går gjennom samme eierskapsvakt. Et prosjekt en annen mappe eier,
+    // slettes ikke, og bare config har fått variabelen.
+    [Fact]
+    public async Task Stop_delete_data_without_the_line_does_not_delete_a_project_another_folder_owns()
+    {
+        await TermsInstallation(null);
+        _docker.Owners = "/elsewhere\n";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Contains("belongs to the installation in /elsewhere", run.Stderr);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+        Assert.Equal(new[] { "compose config --format json" }, _docker.AcceptTermsGiven.Keys);
     }
 
     // En annen verdi i miljøet kommandoen kjører i, nekter start, men ikke stop eller sletting: ingen av dem starter noe.
@@ -571,6 +593,7 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Contains("compose up -d", _docker.Calls);
+        Assert.Empty(_docker.AcceptTermsGiven);
     }
 
     // Den gamle veien: Compose har feilet for linjens skyld, og prosjektet kan ikke finnes etter etikettene. Teksten sier at
