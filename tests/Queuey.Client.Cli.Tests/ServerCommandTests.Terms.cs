@@ -17,6 +17,15 @@ public sealed partial class ServerCommandTests
         "  https://queuey.ai/legal/self-hosted\n" +
         "Type accept to accept them for this installation: ";
 
+    private const string UpgradeQuestion =
+        "Before upgrading this installation, read the Queuey Self-Hosted License Terms (selfhost-1.0):\n" +
+        "https://queuey.ai/legal/self-hosted\n" +
+        "To accept these terms and continue, type accept: ";
+
+    private const string NotAcceptedWithoutATerminal =
+        "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
+        "then run the command again with --accept-terms selfhost-1.0. No setup changes were made.";
+
     // En pakke som serverens: compose.yaml krever linjen, og terms-version sier hvilken versjon.
     private static Dictionary<string, string> TermsPackage(string version, string terms = Terms)
     {
@@ -47,9 +56,7 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "init", "--version", "1.2.0", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains("requires accepting the Queuey Self-Hosted License Terms, version selfhost-1.0", run.Stderr);
-        Assert.Contains("https://queuey.ai/legal/self-hosted", run.Stderr);
-        Assert.Contains("--accept-terms selfhost-1.0", run.Stderr);
+        Assert.Equal(NotAcceptedWithoutATerminal, run.Stderr.Trim());
         Assert.False(Directory.Exists(_dir));
         Assert.Contains("rm container-1", _docker.Calls);
     }
@@ -68,7 +75,7 @@ public sealed partial class ServerCommandTests
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
         Assert.Contains(TermsQuestion, run.Stdout.Replace("\r\n", "\n"));
-        Assert.Contains("The terms were not accepted, so nothing was set up.", run.Stdout);
+        Assert.Contains("The Queuey Self-Hosted License Terms were not accepted, so nothing was set up.", run.Stdout);
         Assert.DoesNotContain("Your email", run.Stdout);
         Assert.False(Directory.Exists(_dir));
     }
@@ -162,8 +169,7 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.2.0");
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains("--accept-terms selfhost-1.0", run.Stderr);
-        Assert.Contains("Nothing was upgraded.", run.Stderr);
+        Assert.Contains(NotAcceptedWithoutATerminal, run.Stderr);
         Assert.Equal(env, File.ReadAllText(Path.Combine(_dir, ".env")));
         Assert.Equal("name: queuey # 1.0.0", ComposeFile);
         Assert.DoesNotContain(_docker.Calls, c => c.Contains("backup", StringComparison.Ordinal) || c == "compose up -d");
@@ -182,8 +188,9 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.2.0");
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Contains(TermsQuestion, run.Stdout.Replace("\r\n", "\n"));
-        Assert.Contains("The terms were not accepted, so nothing was upgraded.", run.Stdout);
+        Assert.Contains(UpgradeQuestion, run.Stdout.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("Type accept", run.Stdout);
+        Assert.Contains("The Queuey Self-Hosted License Terms were not accepted, so nothing was upgraded.", run.Stdout);
         Assert.Equal(env, File.ReadAllText(Path.Combine(_dir, ".env")));
         Assert.Equal("name: queuey # 1.0.0", ComposeFile);
         Assert.False(File.Exists(Path.Combine(_dir, "terms-version")));
@@ -201,6 +208,7 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.2.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains(UpgradeQuestion, run.Stdout.Replace("\r\n", "\n"));
         Assert.Equal(Terms, Env("QUEUEY_ACCEPT_TERMS"));
         Assert.Equal("1.2.0", Env("QUEUEY_VERSION"));
         Assert.StartsWith("name: queuey # 1.2.0", ComposeFile);
@@ -236,7 +244,7 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.3.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
-        Assert.DoesNotContain("Type accept", run.Stdout);
+        Assert.DoesNotContain("type accept", run.Stdout, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(Terms, Env("QUEUEY_ACCEPT_TERMS"));
         Assert.StartsWith("name: queuey # 1.3.0", ComposeFile);
     }
@@ -252,7 +260,8 @@ public sealed partial class ServerCommandTests
         var run = await Upgrade("--version", "1.3.0", "--accept-terms", "selfhost-2.0");
 
         Assert.Equal(ExitCodes.Usage, refused.Exit);
-        Assert.Contains("version selfhost-2.0", refused.Stderr);
+        Assert.Contains("Queuey Self-Hosted License Terms (selfhost-2.0) have not been accepted.", refused.Stderr);
+        Assert.Contains("--accept-terms selfhost-2.0", refused.Stderr);
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal("selfhost-2.0", Env("QUEUEY_ACCEPT_TERMS"));
         Assert.Single(File.ReadAllLines(Path.Combine(_dir, ".env")), l => l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal));
