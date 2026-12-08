@@ -81,6 +81,7 @@ queuey server status                     # services, then the license and the ac
 queuey server logs server --follow
 queuey server stop                       # keeps the data
 queuey server upgrade --version <newer>  # backup, new package, migrate plan, start
+queuey server license                    # the license, the volume over 30 days and the activation code
 queuey server license install <file>     # the server checks it, then it is the installation's license
 ```
 
@@ -91,7 +92,8 @@ picks a version by itself.
 The package comes out of the server image for the version
 (`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it
 is always the one that version was released with; the folder is the package's own, and
-`docker compose` in it does the same as `queuey server`. At a terminal, `init`
+`docker compose` in it does the same as `queuey server`. When the package requires
+[the terms](#the-terms), `init` asks you to accept them first. At a terminal it then
 asks for your email (Enter takes `developer@queuey.localhost`).
 
 `start` does this:
@@ -137,10 +139,72 @@ deletes the data, and asks first.
 `queuey server status` also shows the license as the server judges it: the
 plan, whether the installation is in grace or frozen, the events it received
 over 30 days against what the plan covers, and the activation code to register
-the installation or buy a license with. `--json` carries the server's own
-license object as `license`. A server from before the license command, or one
+the installation or buy a license with. A server that recorded the
+installation's acceptance of the terms adds the version and when it was
+accepted. `--json` carries the server's own license object as `license`. A server from before the license command, or one
 that is not running, shows the services as before and says why there is no
 license; the license never changes the exit code.
+
+`queuey server license` alone shows what the license entitles the installation
+to (`License entitlement: Free`), the volume over 30 days and the activation
+code, without the services. The command counts the volume when you ask; the
+running server counts once a day and freezes or unfreezes the installation
+then. So the first line does not say whether the running server is frozen, and
+the line after the volume says that it may still be frozen until its next
+daily count. A server that is not running, or a license that cannot be read,
+is an error here.
+
+### The terms
+
+Queuey Self-Hosted is licensed under the Queuey Self-Hosted License Terms, at
+[queuey.ai/legal/self-hosted](https://queuey.ai/legal/self-hosted). A package that
+requires them names the version in its `terms-version` file, such as `selfhost-1.0`,
+and its server does not start until `.env` accepts that version. `init` asks before it
+writes anything:
+
+```text
+Queuey Self-Hosted is licensed under the Queuey Self-Hosted License Terms, version selfhost-1.0:
+  https://queuey.ai/legal/self-hosted
+Type accept to accept them for this installation:
+```
+
+Only the word `accept` accepts them. Enter alone, or anything else, sets nothing up.
+Accepted, `.env` gets `QUEUEY_ACCEPT_TERMS=selfhost-1.0`, and the installation records
+the acceptance in its own database the first time it starts: its id, the version and
+the time in UTC. Nothing is sent to Queuey. `queuey server status` shows the version
+and when it was accepted.
+
+Without a terminal (CI, a script), `--accept-terms <version>` accepts them, and must
+name the version the package requires:
+
+```bash
+queuey server init --accept-terms selfhost-1.0
+```
+
+Without it, `init` fails, changes nothing and says which version to give:
+
+```text
+Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, then run the command again with --accept-terms selfhost-1.0. No setup changes were made.
+```
+
+With another version, it fails and names the version the package requires. `upgrade`
+does the same when the new version requires terms `.env` does not accept yet. It asks
+before the backup:
+
+```text
+Before upgrading this installation, read the Queuey Self-Hosted License Terms (selfhost-1.0):
+https://queuey.ai/legal/self-hosted
+To accept these terms and continue, type accept:
+```
+
+Only `accept` continues, or `--accept-terms` without a terminal, and a no changes
+nothing. It writes the line to `.env` before it replaces `compose.yaml`, since Compose
+cannot read the new one without it. A package without `terms-version`, such as 1.0.0's,
+asks nothing.
+
+When `setup`, `migrate` or the server refuses to start because the Queuey Self-Hosted
+License Terms are not accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
+needs, and exit with 3.
 
 ### The license
 

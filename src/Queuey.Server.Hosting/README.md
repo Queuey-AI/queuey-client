@@ -25,6 +25,9 @@ same folder (`~/.queuey/server`, or `QUEUEY_SERVER_DIR`) and the same defaults:
   itself, in its own workspace. A key the API refuses, or whose workspace is gone, is replaced by signing in as you, and
   `Log` says so. A key someone narrowed is kept: the call throws and says what to do. They never change the
   version: upgrading is `queuey server upgrade --version <v>`, which takes a backup first.
+- **The Queuey Self-Hosted License Terms** are accepted by a person, and this package does not ask. For a version whose
+  package requires them, set the installation up once with `queuey server init --version <version>`, which asks; the
+  first call then starts it. Without that, the first call throws and writes nothing.
 - **A password you chose** is not in `developer.json`. The key works without it; should the key need replacing, the call
   fails and says what to do (`queuey server start` in a terminal asks for the password).
 - Everything listens on 127.0.0.1. An app in a container gets the addresses as `host.docker.internal` with

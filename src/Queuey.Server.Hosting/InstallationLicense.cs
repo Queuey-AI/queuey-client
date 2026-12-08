@@ -9,7 +9,8 @@ namespace Queuey.Server.Hosting;
 
 /// <summary>
 /// The installation's license as the server judges it, from <c>Queuey.Server.dll license --format json</c>. The fields are
-/// the server's; a field it leaves out is null here.
+/// the server's; a field it leaves out is null here. <c>termsVersion</c> and <c>termsAcceptedAt</c> are the terms the
+/// installation accepted and when it first started with them (servers with the terms gate, 2026-12-07).
 /// </summary>
 internal sealed record InstallationLicense(
     string? Edition,
@@ -28,7 +29,9 @@ internal sealed record InstallationLicense(
     Guid? InstallationId,
     DateTimeOffset? InstalledAt,
     string? Version,
-    string? ActivationCode);
+    string? ActivationCode,
+    string? TermsVersion = null,
+    DateTimeOffset? TermsAcceptedAt = null);
 
 /// <summary>
 /// What the server answered about its license: the object it wrote, read both as it is and as an

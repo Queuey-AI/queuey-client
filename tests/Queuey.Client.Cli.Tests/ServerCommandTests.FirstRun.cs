@@ -335,7 +335,7 @@ public sealed partial class ServerCommandTests
         Assert.False(File.Exists(config));
         Assert.Contains("CLI: the profile local was not written: the installation is frozen, so it has no key to put in it.", run.Stdout);
         Assert.Contains("Test delivery skipped: the installation is frozen, so it cannot make the key the test runs with. " +
-                        "What runs keeps running; `queuey server status` says why it is frozen.", run.Stdout);
+                        "What runs keeps running; `queuey server license` says why it is frozen.", run.Stdout);
         Assert.DoesNotContain("Test delivery …", run.Stdout);
         Assert.Empty(api.Steps);
         Assert.DoesNotContain("App:", run.Stdout);

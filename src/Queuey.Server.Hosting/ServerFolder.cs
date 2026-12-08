@@ -48,6 +48,24 @@ internal sealed class ServerFolder
     public const string DeveloperFile = "developer.json";
     public const string AppKeyFile = "app-key.json";
 
+    /// <summary>
+    /// The package's file with the version of the terms its image requires, such as <c>selfhost-1.0</c>: one line. A package
+    /// without it (1.0.0) requires no acceptance.
+    /// </summary>
+    public const string TermsVersionFile = "terms-version";
+
+    /// <summary>The <c>.env</c> setting that accepts the terms for the installation. Its value is the version accepted.</summary>
+    public const string AcceptTermsVariable = "QUEUEY_ACCEPT_TERMS";
+
+    /// <summary>The name of the terms, as the server writes it.</summary>
+    public const string TermsName = "Queuey Self-Hosted License Terms";
+
+    /// <summary>Where the terms are.</summary>
+    public const string TermsUrl = "https://queuey.ai/legal/self-hosted";
+
+    // Versjons-id-en skrives i .env og vises i terminalen, så den har en fast form: ingen mellomrom, ingen kontrolltegn.
+    private static readonly Regex TermsVersionShape = new(@"^[0-9A-Za-z][0-9A-Za-z._-]*$", RegexOptions.CultureInvariant);
+
     /// <summary>The folder the package sits in inside the server image (Queuey 4.8 and later).</summary>
     public const string PackageInImage = "/app/package";
 
@@ -96,6 +114,32 @@ internal sealed class ServerFolder
     /// <summary>The installation's <c>QUEUEY_VERSION</c> from <c>.env</c>, or null.</summary>
     public string? Version
         => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue("QUEUEY_VERSION", out string? v) && v.Length > 0 ? v : null;
+
+    /// <summary>The version of the terms the installation's package requires, from its <c>terms-version</c>; null when it requires none.</summary>
+    public string? TermsVersion => TermsVersionIn(Path);
+
+    /// <summary>The version of the terms <c>.env</c> accepts (<c>QUEUEY_ACCEPT_TERMS</c>), or null.</summary>
+    public string? AcceptedTerms
+        => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue(AcceptTermsVariable, out string? v) && v.Length > 0 ? v : null;
+
+    /// <summary>
+    /// The version of the terms the package in <paramref name="package"/> requires, from its <c>terms-version</c>; null when
+    /// the package has no such file. Throws when the file is there and holds no version.
+    /// </summary>
+    // Kontrakten med serveren (2026-12-07): én linje, som selfhost-1.0, i pakkeroten. Pakken fra 1.0.0 har ikke filen.
+    public static string? TermsVersionIn(string package)
+    {
+        string path = System.IO.Path.Combine(package, TermsVersionFile);
+        if (!System.IO.File.Exists(path))
+            return null;
+        string version = System.IO.File.ReadAllLines(path).Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
+        if (!TermsVersionShape.IsMatch(version))
+            throw new QueueyConfigurationException($"The package's {TermsVersionFile} holds no version of the terms, such as selfhost-1.0.")
+            {
+                SuggestedAction = "The package is not as its image carries it. Use the package from the server image, unchanged.",
+            };
+        return version;
+    }
 
     /// <summary>What <c>init</c> or <c>upgrade</c> wrote down, or null for a folder set up by hand.</summary>
     public ServerState? State
@@ -215,12 +259,12 @@ internal sealed class ServerFolder
     public static string ProjectNameFor(string path)
         => "queuey-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(System.IO.Path.GetFullPath(path)))).Substring(0, 10).ToLowerInvariant();
 
-    public static string LocalEnv(string version, LocalPorts ports, string project) => $"""
+    public static string LocalEnv(string version, LocalPorts ports, string project, string? acceptedTerms = null) => $"""
         # Written by `queuey server init` for an installation only this machine uses: every address is on 127.0.0.1,
         # without TLS, and the bundled Keycloak signs people in. The settings are the package's; see .env.example and
-        # README.md. `queuey server upgrade` changes QUEUEY_VERSION and nothing else.
+        # README.md. `queuey server upgrade` changes QUEUEY_VERSION, and QUEUEY_ACCEPT_TERMS when you accept new terms.
         QUEUEY_VERSION={version}
-        COMPOSE_PROFILES=idp
+        {TermsLine(acceptedTerms)}COMPOSE_PROFILES=idp
         # This folder's own Compose project, so another installation on this machine is never touched.
         COMPOSE_PROJECT_NAME={project}
 
@@ -243,6 +287,10 @@ internal sealed class ServerFolder
         QUEUEY_OIDC_REQUIRE_HTTPS_METADATA=false
 
         """;
+
+    private static string TermsLine(string? accepted) => accepted is null
+        ? ""
+        : $"# The {TermsName}, version {accepted}, accepted for this installation: {TermsUrl}\n{AcceptTermsVariable}={accepted}\n";
 
     /// <summary>
     /// <c>compose.override.yaml</c>, which Compose reads after <c>compose.yaml</c>: what makes the installation one for this
@@ -389,20 +437,26 @@ internal sealed class ServerFolder
     public static string RandomHex(int bytes) => Convert.ToHexString(RandomNumberGenerator.GetBytes(bytes)).ToLowerInvariant();
 
     /// <summary>Sets <c>QUEUEY_VERSION</c> in <c>.env</c>, leaving every other line as it was.</summary>
-    public void SetVersion(string version)
+    public void SetVersion(string version) => SetEnv("QUEUEY_VERSION", version);
+
+    /// <summary>Sets <c>QUEUEY_ACCEPT_TERMS</c> in <c>.env</c> to the version of the terms accepted, leaving every other line as it was.</summary>
+    public void AcceptTerms(string termsVersion) => SetEnv(AcceptTermsVariable, termsVersion);
+
+    // Linjen byttes der den står, eller legges til nederst.
+    private void SetEnv(string name, string value)
     {
         string path = File(EnvFileName);
         string[] lines = System.IO.File.Exists(path) ? System.IO.File.ReadAllLines(path) : Array.Empty<string>();
         bool found = false;
         for (int i = 0; i < lines.Length; i++)
         {
-            if (lines[i].TrimStart().StartsWith("QUEUEY_VERSION=", StringComparison.Ordinal))
+            if (lines[i].TrimStart().StartsWith(name + "=", StringComparison.Ordinal))
             {
-                lines[i] = "QUEUEY_VERSION=" + version;
+                lines[i] = name + "=" + value;
                 found = true;
             }
         }
-        IEnumerable<string> result = found ? lines : lines.Append("QUEUEY_VERSION=" + version);
+        IEnumerable<string> result = found ? lines : lines.Append(name + "=" + value);
         System.IO.File.WriteAllText(path, string.Join("\n", result) + "\n");
     }
 
