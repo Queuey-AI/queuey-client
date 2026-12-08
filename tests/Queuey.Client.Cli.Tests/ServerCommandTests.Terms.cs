@@ -48,6 +48,27 @@ public sealed partial class ServerCommandTests
         return files;
     }
 
+    // En pakke fra før vilkårene, som 1.0.0: uten terms-version.
+    private static Dictionary<string, string> LegacyPackage(string version)
+    {
+        Dictionary<string, string> files = Package(version, "README.md");
+        files.Remove("terms-version");
+        return files;
+    }
+
+    // En mappe som en eldre CLI satte opp fra en pakke uten terms-version: ingen terms-version, og ingen aksept i .env.
+    // Den nye CLI-en setter ikke opp en slik mappe, så den lages som en fra 1.0.1 og får det fjernet.
+    private async Task OlderInstallation()
+    {
+        await Init();
+        File.Delete(Path.Combine(_dir, "terms-version"));
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Where(l => !l.Contains("QUEUEY_ACCEPT_TERMS", StringComparison.Ordinal)
+                                                                           && !l.StartsWith("# The Queuey Self-Hosted License Terms", StringComparison.Ordinal)));
+    }
+
+    private const string TermsComment = "# The Queuey Self-Hosted License Terms, version selfhost-1.0, accepted for this installation: https://queuey.ai/legal/self-hosted";
+
     private string Env(string name) => ServerFolder.ReadEnv(Path.Combine(_dir, ".env")).TryGetValue(name, out string? value) ? value : "(none)";
 
     private string ComposeFile => File.ReadAllText(Path.Combine(_dir, "compose.yaml"));
@@ -161,20 +182,41 @@ public sealed partial class ServerCommandTests
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("create", StringComparison.Ordinal) || c.StartsWith("image", StringComparison.Ordinal));
     }
 
+    // Besluttet 2026-12-08: en pakke fra før vilkårene settes ikke opp som en ny installasjon, verken i en terminal eller med
+    // --accept-terms, og ingenting skrives.
     [Fact]
-    public async Task A_package_without_terms_version_asks_nothing_and_writes_no_acceptance()
+    public async Task A_package_without_terms_version_is_not_set_up_as_a_new_installation()
     {
-        Answers("", ""); // bare e-posten, med standarden, i hver av de to
+        _docker.Images["ghcr.io/queuey-ai/server:1.0.0"] = LegacyPackage("1.0.0");
+        Answers(); // ingen spørres
 
         var asked = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
         var flagged = await Run("server", "init", "--version", "1.0.0", "--dir", _dir + "-2", "--accept-terms", Terms);
 
-        Assert.Equal(ExitCodes.Success, asked.Exit);
-        Assert.Equal(ExitCodes.Success, flagged.Exit);
-        Assert.DoesNotContain("Type accept", asked.Stdout);
-        Assert.Contains("Your email", asked.Stdout);
+        foreach (var run in new[] { asked, flagged })
+        {
+            Assert.Equal(ExitCodes.Configuration, run.Exit);
+            Assert.Equal("Config error: Queuey 1.0.0 cannot be set up as a new installation: it was released before the Queuey Self-Hosted " +
+                         "License Terms. Use version 1.0.1 or later. No setup changes were made.", run.Stderr.Trim());
+            Assert.DoesNotContain("Your email", run.Stdout);
+        }
+        Assert.False(Directory.Exists(_dir));
+        Assert.False(Directory.Exists(_dir + "-2"));
+        Assert.Contains("rm container-1", _docker.Calls);
+    }
+
+    [Fact]
+    public async Task An_installation_from_before_the_terms_still_starts_and_asks_nothing()
+    {
+        await OlderInstallation();
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+
+        var run = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir, "--no-test" }), api.Handler);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("compose up -d", _docker.Calls);
         Assert.Equal("(none)", Env("QUEUEY_ACCEPT_TERMS"));
-        Assert.False(ServerFolder.ReadEnv(Path.Combine(_dir + "-2", ".env")).ContainsKey("QUEUEY_ACCEPT_TERMS"));
     }
 
     // ── upgrade ─────────────────────────────────────────────────────────
@@ -189,7 +231,7 @@ public sealed partial class ServerCommandTests
     [Fact]
     public async Task Upgrade_to_a_version_that_requires_the_terms_needs_accept_terms_without_a_terminal_and_changes_nothing_without_it()
     {
-        await Init();
+        await OlderInstallation();
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
         string env = File.ReadAllText(Path.Combine(_dir, ".env"));
 
@@ -207,7 +249,7 @@ public sealed partial class ServerCommandTests
     [InlineData("no")]
     public async Task At_a_terminal_a_no_to_new_terms_ends_the_upgrade_before_the_backup_and_changes_nothing(string answer)
     {
-        await Init();
+        await OlderInstallation();
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
         string env = File.ReadAllText(Path.Combine(_dir, ".env"));
         Answers(answer);
@@ -227,7 +269,7 @@ public sealed partial class ServerCommandTests
     [Fact]
     public async Task Upgrade_with_the_terms_accepted_writes_the_line_and_compose_reads_the_new_package()
     {
-        await Init();
+        await OlderInstallation();
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
         Answers("accept");
         ServerCommand.ReadSecret = _ => ""; // start spør om passordet i en terminal; Enter gir et generert
@@ -238,6 +280,9 @@ public sealed partial class ServerCommandTests
         Assert.Contains(UpgradeQuestion, run.Stdout.Replace("\r\n", "\n"));
         Assert.Equal(Terms, Env("QUEUEY_ACCEPT_TERMS"));
         Assert.Equal("1.2.0", Env("QUEUEY_VERSION"));
+        // Med kommentaren init skriver, rett over linjen.
+        string[] env = File.ReadAllLines(Path.Combine(_dir, ".env"));
+        Assert.Equal(TermsComment, env[Array.IndexOf(env, "QUEUEY_ACCEPT_TERMS=selfhost-1.0") - 1]);
         Assert.StartsWith("name: queuey # 1.2.0", ComposeFile);
         // Den falske Compose avviser enhver compose-kommando uten linjen, som den ekte.
         Assert.Contains("compose run --rm migrate migrate plan", _docker.Calls);
@@ -249,7 +294,7 @@ public sealed partial class ServerCommandTests
     [Fact]
     public async Task Upgrade_writes_the_accepted_terms_in_env_before_it_swaps_compose_yaml()
     {
-        await Init();
+        await OlderInstallation();
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
         File.Delete(Path.Combine(_dir, ".env.example"));
         Directory.CreateDirectory(Path.Combine(_dir, ".env.example"));
@@ -291,7 +336,29 @@ public sealed partial class ServerCommandTests
         Assert.Contains("--accept-terms selfhost-2.0", refused.Stderr);
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal("selfhost-2.0", Env("QUEUEY_ACCEPT_TERMS"));
-        Assert.Single(File.ReadAllLines(Path.Combine(_dir, ".env")), l => l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal));
+        string[] env = File.ReadAllLines(Path.Combine(_dir, ".env"));
+        Assert.Single(env, l => l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal));
+        Assert.Equal(TermsComment.Replace("selfhost-1.0", "selfhost-2.0"), Assert.Single(env, l => l.StartsWith("# The Queuey Self-Hosted", StringComparison.Ordinal)));
+        Assert.Equal("QUEUEY_ACCEPT_TERMS=selfhost-2.0", env[Array.IndexOf(env, TermsComment.Replace("selfhost-1.0", "selfhost-2.0")) + 1]);
+    }
+
+    // Compose og serveren godtar verdien i anførselstegn; da spør ikke upgrade på nytt.
+    [Theory]
+    [InlineData("\"selfhost-1.0\"")]
+    [InlineData("'selfhost-1.0'")]
+    public async Task Upgrade_reads_a_quoted_acceptance_as_the_version_and_asks_nothing(string quoted)
+    {
+        _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
+        _docker.Images["ghcr.io/queuey-ai/server:1.3.0"] = TermsPackage("1.3.0");
+        Assert.Equal(ExitCodes.Success, (await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", Terms)).Exit);
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllText(envFile, File.ReadAllText(envFile).Replace("QUEUEY_ACCEPT_TERMS=selfhost-1.0", "QUEUEY_ACCEPT_TERMS=" + quoted));
+
+        var run = await Upgrade("--version", "1.3.0");
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.DoesNotContain("type accept", run.Stdout, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("QUEUEY_ACCEPT_TERMS=" + quoted, File.ReadAllLines(envFile));
     }
 
     // ── serverens exit code 5 ───────────────────────────────────────────
@@ -325,23 +392,99 @@ public sealed partial class ServerCommandTests
         Assert.Contains("server did not start: the installation has not accepted", run.Stderr);
     }
 
-    [Fact]
-    public async Task An_installation_whose_env_lost_the_acceptance_says_so_instead_of_that_compose_cannot_read_it()
+    // ── tekst c: vilkårene sjekkes før Compose kalles ───────────────────
+
+    private string NotAcceptedBeforeCompose =>
+        $"Config error: Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for the installation in {_dir}, so the docker " +
+        "compose command was not run. Services that were already running are unchanged.\n" +
+        $"  → Read the terms at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")} " +
+        "and run the command again.";
+
+    private async Task TermsInstallation(string? acceptance)
     {
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
+        _docker.Images["ghcr.io/queuey-ai/server:1.3.0"] = TermsPackage("1.3.0");
         Assert.Equal(ExitCodes.Success, (await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", Terms)).Exit);
         string envFile = Path.Combine(_dir, ".env");
-        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Where(l => !l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal)));
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile)
+            .Where(l => acceptance is not null || !l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal))
+            .Select(l => acceptance is not null && l.StartsWith("QUEUEY_ACCEPT_TERMS=", StringComparison.Ordinal) ? "QUEUEY_ACCEPT_TERMS=" + acceptance : l));
+        _docker.Calls.Clear();
+    }
 
-        var stop = await Run("server", "stop", "--dir", _dir);
-        var status = await Run("server", "status", "--dir", _dir);
+    // Med en annen verdi gjenskapte `up` setup, migrate og server, som nektet, og en server som kjørte, gikk ned (prøve med ekte
+    // image 2026-12-08). Nå kalles ikke Compose i det hele tatt.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("selfhost-0.9")]
+    public async Task Start_and_upgrade_without_the_accepted_version_run_no_compose_command(string? acceptance)
+    {
+        await TermsInstallation(acceptance);
 
-        foreach (var run in new[] { stop, status })
+        var start = await Run("server", "start", "--dir", _dir);
+        var upgrade = await Upgrade("--version", "1.3.0");
+
+        foreach (var run in new[] { start, upgrade })
         {
             Assert.Equal(ExitCodes.Configuration, run.Exit);
-            Assert.Contains("has not accepted the Queuey Self-Hosted License Terms, version selfhost-1.0, which its package requires", run.Stderr);
-            Assert.Contains("QUEUEY_ACCEPT_TERMS=selfhost-1.0", run.Stderr);
+            Assert.Equal(NotAcceptedBeforeCompose, run.Stderr.Replace("\r\n", "\n").Trim());
         }
+        Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
+    }
+
+    // En kjørende installasjon skal alltid kunne stoppes. Uten linjen kan ikke Compose lese compose.yaml, men stop finner
+    // containerne etter etikettene, siden .env navngir prosjektet.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("selfhost-0.9")]
+    public async Task Stop_works_without_the_accepted_version(string? acceptance)
+    {
+        await TermsInstallation(acceptance);
+
+        var run = await Run("server", "stop", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Contains("compose stop", _docker.Calls);
+    }
+
+    // Den gamle veien: Compose har feilet for linjens skyld, og prosjektet kan ikke finnes etter etikettene. Teksten sier at
+    // Compose ikke kan lese mappen, ikke at ingen Compose-kommando ble kjørt.
+    [Fact]
+    public async Task Stop_says_compose_cannot_read_the_folder_when_it_cannot_find_the_project_without_the_line()
+    {
+        await TermsInstallation(null);
+        string envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Where(l => !l.StartsWith("COMPOSE_PROJECT_NAME=", StringComparison.Ordinal)));
+
+        var run = await Run("server", "stop", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(
+            $"Config error: The installation in {_dir} has not accepted the Queuey Self-Hosted License Terms, version selfhost-1.0, which its package " +
+            "requires, so docker compose cannot read it. Nothing was started, stopped or deleted.\n" +
+            $"  → Read them at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")} and run " +
+            "`queuey server start` again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.DoesNotContain("compose stop", _docker.Calls);
+    }
+
+    [Fact]
+    public async Task Status_without_the_accepted_version_shows_the_status_and_says_start_refuses()
+    {
+        await TermsInstallation(null);
+        _docker.Ps = Ps(("server", "exited", "", 0), ("migrate", "exited", "", 0));
+
+        var run = await Run("server", "status", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit); // stoppet, som før
+        string stdout = run.Stdout.Replace("\r\n", "\n");
+        Assert.Contains($"Queuey 1.2.0 in {_dir}: stopped", stdout);
+        Assert.Contains("  Nothing runs; the data is kept.\n", stdout);
+        Assert.DoesNotContain("Start it with", stdout);
+        Assert.EndsWith(
+            "  Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted for this installation, so `queuey server start` refuses " +
+            $"to start it. Read them at https://queuey.ai/legal/self-hosted, then set QUEUEY_ACCEPT_TERMS=selfhost-1.0 in {Path.Combine(_dir, ".env")}.\n",
+            stdout);
     }
 
     [Fact]

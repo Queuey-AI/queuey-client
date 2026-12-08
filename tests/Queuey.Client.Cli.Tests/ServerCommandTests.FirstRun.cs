@@ -38,7 +38,7 @@ public sealed partial class ServerCommandTests
         var answers = new Queue<string>(new[] { "not-an-address", "me@example.test" });
         ServerCommand.ReadLine = () => answers.Dequeue();
 
-        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Empty(answers);
@@ -52,7 +52,7 @@ public sealed partial class ServerCommandTests
         ServerCommand.IsTerminal = () => true;
         ServerCommand.ReadLine = () => "";
 
-        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+        var run = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Equal(LocalDeveloper.DefaultEmail, new ServerFolder(_dir).State!.DeveloperEmail);
@@ -63,10 +63,10 @@ public sealed partial class ServerCommandTests
     {
         ServerCommand.ReadLine = () => throw new InvalidOperationException("init asked");
 
-        var unattended = await Run("server", "init", "--version", "1.0.0", "--dir", _dir);
+        var unattended = await Run("server", "init", "--version", "1.0.0", "--dir", _dir, "--accept-terms", "selfhost-1.0");
         ServerCommand.IsTerminal = () => true;
         string other = Path.Combine(_root, "other");
-        var given = await Run("server", "init", "--version", "1.0.0", "--dir", other, "--email", "given@example.test");
+        var given = await Run("server", "init", "--version", "1.0.0", "--dir", other, "--email", "given@example.test", "--accept-terms", "selfhost-1.0");
 
         Assert.Equal(ExitCodes.Success, unattended.Exit);
         Assert.Equal(LocalDeveloper.DefaultEmail, new ServerFolder(_dir).State!.DeveloperEmail);

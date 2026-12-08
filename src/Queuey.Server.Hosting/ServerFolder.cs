@@ -118,9 +118,23 @@ internal sealed class ServerFolder
     /// <summary>The version of the terms the installation's package requires, from its <c>terms-version</c>; null when it requires none.</summary>
     public string? TermsVersion => TermsVersionIn(Path);
 
-    /// <summary>The version of the terms <c>.env</c> accepts (<c>QUEUEY_ACCEPT_TERMS</c>), or null.</summary>
+    /// <summary>
+    /// The version of the terms <c>.env</c> accepts (<c>QUEUEY_ACCEPT_TERMS</c>), or null. One pair of surrounding single or
+    /// double quotes is not part of it, as Compose reads the line.
+    /// </summary>
+    // Bare denne verdien leses uten anførselstegn; ReadEnv tolker dem ikke for andre nøkler, og det står. Uten dette spurte
+    // upgrade på nytt for QUEUEY_ACCEPT_TERMS="selfhost-1.0", som Compose og serveren godtar.
     public string? AcceptedTerms
-        => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue(AcceptTermsVariable, out string? v) && v.Length > 0 ? v : null;
+        => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue(AcceptTermsVariable, out string? v)
+           && Unquoted(v) is { Length: > 0 } accepted ? accepted : null;
+
+    /// <summary>The Compose project <c>.env</c> names (<c>COMPOSE_PROJECT_NAME</c>), as init writes it; null when it names none.</summary>
+    public string? ComposeProjectName
+        => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue("COMPOSE_PROJECT_NAME", out string? v)
+           && Unquoted(v) is { Length: > 0 } name ? name : null;
+
+    private static string Unquoted(string value)
+        => value.Length >= 2 && value[0] is '"' or '\'' && value[value.Length - 1] == value[0] ? value.Substring(1, value.Length - 2) : value;
 
     /// <summary>
     /// The version of the terms the package in <paramref name="package"/> requires, from its <c>terms-version</c>; null when
@@ -290,7 +304,12 @@ internal sealed class ServerFolder
 
     private static string TermsLine(string? accepted) => accepted is null
         ? ""
-        : $"# The {TermsName}, version {accepted}, accepted for this installation: {TermsUrl}\n{AcceptTermsVariable}={accepted}\n";
+        : $"{TermsComment(accepted)}\n{AcceptTermsVariable}={accepted}\n";
+
+    private const string TermsCommentStart = "# The " + TermsName + ", version ";
+
+    // Kommentaren over linjen, som init skriver den og upgrade holder den.
+    private static string TermsComment(string accepted) => $"{TermsCommentStart}{accepted}, accepted for this installation: {TermsUrl}";
 
     /// <summary>
     /// <c>compose.override.yaml</c>, which Compose reads after <c>compose.yaml</c>: what makes the installation one for this
@@ -439,8 +458,29 @@ internal sealed class ServerFolder
     /// <summary>Sets <c>QUEUEY_VERSION</c> in <c>.env</c>, leaving every other line as it was.</summary>
     public void SetVersion(string version) => SetEnv("QUEUEY_VERSION", version);
 
-    /// <summary>Sets <c>QUEUEY_ACCEPT_TERMS</c> in <c>.env</c> to the version of the terms accepted, leaving every other line as it was.</summary>
-    public void AcceptTerms(string termsVersion) => SetEnv(AcceptTermsVariable, termsVersion);
+    /// <summary>
+    /// Sets <c>QUEUEY_ACCEPT_TERMS</c> in <c>.env</c> to the version of the terms accepted, with the comment init writes above
+    /// it, leaving every other line as it was.
+    /// </summary>
+    // Linjen byttes der den står, og kommentaren rett over den følger med når den er init sin; en linje uten den får ingen.
+    // Står linjen ikke der, legges begge til nederst.
+    public void AcceptTerms(string termsVersion)
+    {
+        string path = File(EnvFileName);
+        var lines = new List<string>(System.IO.File.Exists(path) ? System.IO.File.ReadAllLines(path) : Array.Empty<string>());
+        int at = lines.FindIndex(l => l.TrimStart().StartsWith(AcceptTermsVariable + "=", StringComparison.Ordinal));
+        if (at < 0)
+            lines.AddRange(new[] { TermsComment(termsVersion), AcceptTermsVariable + "=" + termsVersion });
+        else
+        {
+            for (int i = at; i < lines.Count; i++)
+                if (lines[i].TrimStart().StartsWith(AcceptTermsVariable + "=", StringComparison.Ordinal))
+                    lines[i] = AcceptTermsVariable + "=" + termsVersion;
+            if (at > 0 && lines[at - 1].StartsWith(TermsCommentStart, StringComparison.Ordinal))
+                lines[at - 1] = TermsComment(termsVersion);
+        }
+        System.IO.File.WriteAllText(path, string.Join("\n", lines) + "\n");
+    }
 
     // Linjen byttes der den står, eller legges til nederst.
     private void SetEnv(string name, string value)

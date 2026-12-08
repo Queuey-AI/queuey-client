@@ -573,6 +573,9 @@ internal static class ServerCommand
     private static async Task<int> StatusAsync(ServerFolder folder, bool json, CancellationToken ct)
     {
         folder.RequirePackage();
+        // Status leser bare, og viser tilstanden også uten aksepten; Compose leser containerne etter etikettene da. Den sier
+        // at vilkårene mangler, og at start vil nekte, i stedet for å nekte selv (2026-12-08).
+        string? notAccepted = Installation.TermsNotAcceptedFor(folder);
         IReadOnlyList<ServiceState> services = await Installation.ServicesAsync(folder, ct);
         LocalPorts ports = folder.Ports;
         bool healthy = services.Count > 0
@@ -600,6 +603,7 @@ internal static class ServerCommand
                 services = services.Select(s => new { service = s.Service, state = s.State, health = s.Health.Length == 0 ? null : s.Health, exitCode = s.Running ? (int?)null : s.ExitCode }),
                 license = license.Json,
                 licenseUnavailable = license.Unavailable,
+                terms = folder.TermsVersion is { } required ? new { version = required, accepted = notAccepted is null } : null,
             }, CliHost.JsonOut));
         }
         else
@@ -608,7 +612,7 @@ internal static class ServerCommand
             foreach (ServiceState s in services)
                 Console.WriteLine($"  {s.Service,-12} {s.State}{(s.Health.Length > 0 ? $", {s.Health}" : "")}{(!s.Running ? $" (exit {s.ExitCode})" : "")}");
             if (state == "stopped")
-                Console.WriteLine("  Nothing runs. Start it with `queuey server start`; the data is kept.");
+                Console.WriteLine(notAccepted is null ? "  Nothing runs. Start it with `queuey server start`; the data is kept." : "  Nothing runs; the data is kept.");
             else if (folder.State is not null)
             {
                 Console.WriteLine($"  console {ports.ConsoleUrl} · ingress {ports.IngressUrl} · MCP {ports.ApiUrl}/mcp");
@@ -619,6 +623,10 @@ internal static class ServerCommand
             }
             foreach (string line in LicenseLines(license))
                 Console.WriteLine(line);
+            if (notAccepted is not null)
+                Console.WriteLine($"  {ServerFolder.TermsName} ({notAccepted}) have not been accepted for this installation, so " +
+                                  $"`queuey server start` refuses to start it. Read them at {ServerFolder.TermsUrl}, then set " +
+                                  $"{ServerFolder.AcceptTermsVariable}={notAccepted} in {folder.File(ServerFolder.EnvFileName)}.");
         }
         return state == "running" ? ExitCodes.Success : ExitCodes.RuntimeError;
     }
@@ -694,7 +702,8 @@ internal static class ServerCommand
     private static async Task<int> StopAsync(ServerFolder folder, ArgMap map, CancellationToken ct)
     {
         folder.RequirePackage();
-        await Installation.GuardAsync(folder, ct);
+        // En kjørende installasjon skal alltid kunne stoppes, også uten aksepten (2026-12-08).
+        await Installation.GuardAsync(folder, ct, stopping: true);
         if (!map.Has("delete-data"))
         {
             DockerResult stopped = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "stop");

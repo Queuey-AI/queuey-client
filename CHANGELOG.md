@@ -15,8 +15,12 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   version's package requires them (its `terms-version` file names the version, such as `selfhost-1.0`), before they
   change anything. Only typing `accept` accepts them; anything else leaves no installation, or upgrades nothing. Without a
   terminal, `--accept-terms <version>` must name the version the package requires. The acceptance is the line
-  `QUEUEY_ACCEPT_TERMS=<version>` in `.env`, which `upgrade` writes before it replaces `compose.yaml`. A package without
-  `terms-version` (1.0.0) asks nothing. When `setup`, `migrate` or the server refuses to start because the terms are not
+  `QUEUEY_ACCEPT_TERMS=<version>` in `.env` (in quotes or not), which `upgrade` writes, with the comment `init` writes,
+  before it replaces `compose.yaml`. A package without `terms-version` (1.0.0) is from before the terms and is not set
+  up as a new installation, by `init` or `QueueyServer.EnsureRunningAsync`; an installation made from one still starts,
+  and upgrades after asking. When `.env` does not accept the version the package requires, `start`, `upgrade` and
+  `EnsureRunningAsync` run no `docker compose` command and say so; `stop` still stops the installation, and `status`
+  still shows it and says the terms are not accepted. When `setup`, `migrate` or the server refuses to start because the terms are not
   accepted (exit code 5), or Compose cannot read the folder for want of the line, `queuey server` says so and names the
   line; when `migrate plan` refuses during `upgrade`, it also says where the backup it took is. `queuey server status`
   and `license install` show the accepted version and when, as the server does.

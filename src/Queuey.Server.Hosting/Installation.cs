@@ -46,9 +46,10 @@ internal static class Installation
     /// </summary>
     /// <param name="email">The first person's email, asked for once the terms are accepted.</param>
     /// <param name="acceptTerms">
-    /// Asked with the version of the terms when the package requires one, before anything is written: true accepts them for
-    /// the installation, false writes nothing. It may throw to say why it cannot answer. Null when nobody can be asked: a
-    /// package that requires the terms is then refused, and nothing is written.
+    /// Asked with the version of the terms the package requires, before anything is written: true accepts them for the
+    /// installation, false writes nothing. It may throw to say why it cannot answer. Null when nobody can be asked: the
+    /// package is then refused, and nothing is written. A package without <c>terms-version</c>, from before the terms, is
+    /// refused either way.
     /// </param>
     /// <returns>False when the terms were not accepted and nothing was written.</returns>
     public static async Task<bool> InitAsync(ServerFolder folder, string version, LocalPorts ports, Func<string> email,
@@ -74,23 +75,22 @@ internal static class Installation
         try
         {
             // Vilkårene godtas før noe skrives (2026-12-07): versjonen står i pakken, så den hentes først, og et nei etterlater
-            // ingen mappe.
-            string? terms = ServerFolder.TermsVersionIn(extracted);
-            if (terms is not null)
-            {
-                // Teksten er godkjent ordrett (2026-12-08). Den gjelder oppstart fra Aspire og kode (QueueyServer), der ingen
-                // kan svare; mappen er ikke laget, og ingen container er startet.
-                if (acceptTerms is null)
-                    throw new QueueyConfigurationException(
-                        $"{ServerFolder.TermsName} ({terms}) have not been accepted, and Queuey {version} requires them. " +
-                        "This startup path cannot collect acceptance, so nothing was set up and no server was started.")
-                    {
-                        SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then run queuey server init --version {version} once, " +
-                                          "which asks, and start again.",
-                    };
-                if (!acceptTerms(terms))
-                    return false;
-            }
+            // ingen mappe. En pakke uten terms-version er fra før vilkårene og settes ikke opp som en ny installasjon
+            // (besluttet 2026-12-08); en mappe som alt finnes, startes og oppgraderes som før, for de går ikke hit.
+            string terms = ServerFolder.TermsVersionIn(extracted) ?? throw ReleasedBeforeTheTerms(version);
+
+            // Teksten er godkjent ordrett (2026-12-08). Den gjelder oppstart fra Aspire og kode (QueueyServer), der ingen
+            // kan svare; mappen er ikke laget, og ingen container er startet.
+            if (acceptTerms is null)
+                throw new QueueyConfigurationException(
+                    $"{ServerFolder.TermsName} ({terms}) have not been accepted, and Queuey {version} requires them. " +
+                    "This startup path cannot collect acceptance, so nothing was set up and no server was started.")
+                {
+                    SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then run queuey server init --version {version} once, " +
+                                      "which asks, and start again.",
+                };
+            if (!acceptTerms(terms))
+                return false;
             string developer = email();
 
             folder.CreatePrivate();
@@ -107,13 +107,43 @@ internal static class Installation
         }
     }
 
+    /// <summary>The first version whose package names the terms it requires (<c>terms-version</c>).</summary>
+    public const string FirstVersionWithTerms = "1.0.1";
+
+    /// <summary>The error for a package without <c>terms-version</c>, which is not set up as a new installation.</summary>
+    // Utkast til produkteier (2026-12-08); teksten står bare her.
+    public static QueueyConfigurationException ReleasedBeforeTheTerms(string version) => new(
+        $"Queuey {version} cannot be set up as a new installation: it was released before the {ServerFolder.TermsName}. " +
+        $"Use version {FirstVersionWithTerms} or later. No setup changes were made.");
+
+    /// <summary>
+    /// The version of the terms the installation's package requires, when <c>.env</c> does not accept exactly that version;
+    /// null when it does, or when the package requires none.
+    /// </summary>
+    public static string? TermsNotAcceptedFor(ServerFolder folder)
+        => folder.TermsVersion is { } required && folder.AcceptedTerms != required ? required : null;
+
+    /// <summary>
+    /// The error before any <c>docker compose</c> call, when the package requires a version of the terms <c>.env</c> does not
+    /// accept: nothing was run, and what runs is as it was.
+    /// </summary>
+    // Tekst c (2026-12-08). Den er sann fordi den bare kastes før et Compose-kall; den gamle veien, der Compose har feilet,
+    // har sin egen tekst under (RequireTermsAccepted).
+    public static QueueyConfigurationException TermsNotAcceptedBeforeCompose(ServerFolder folder, string required) => new(
+        $"{ServerFolder.TermsName} ({required}) have not been accepted for the installation in {folder.Path}, so the docker compose " +
+        "command was not run. Services that were already running are unchanged.")
+    {
+        SuggestedAction = $"Read the terms at {ServerFolder.TermsUrl}, then set {ServerFolder.AcceptTermsVariable}={required} in " +
+                          $"{folder.File(ServerFolder.EnvFileName)} and run the command again.",
+    };
+
     /// <summary>
     /// Throws when the installation's package requires a version of the terms that <c>.env</c> does not accept, with which
     /// version and where to read it. For a compose call that failed: without the line, Compose cannot read the package at all.
     /// </summary>
     public static void RequireTermsAccepted(ServerFolder folder, string what)
     {
-        if (folder.TermsVersion is { } required && folder.AcceptedTerms != required)
+        if (TermsNotAcceptedFor(folder) is { } required)
             throw TermsNotAccepted(folder, required,
                 $"The installation in {folder.Path} has not accepted the {ServerFolder.TermsName}, version {required}, which its package requires, " +
                 $"so docker compose cannot read it. {what}");
@@ -134,17 +164,32 @@ internal static class Installation
 
     /// <summary>
     /// Before anything that starts, stops or deletes: the folder's Compose project must be this folder's alone, and a folder
-    /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong.
+    /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. Unless it is for stop
+    /// (<paramref name="stopping"/>), it also throws before any Compose call when <c>.env</c> does not accept the terms the
+    /// package requires: a running installation can always be stopped, accepted or not.
     /// </summary>
     // Security review av 4.8 (2026-11-12): pakken heter `queuey`, så to mapper delte prosjekt, og --delete-data kunne slettet
     // den andres data. Og at installasjonen er lokal, hviler på at Compose leser override-filen og forstår !override; det
     // sjekkes i konfigurasjonen Compose faktisk bruker.
-    public static async Task GuardAsync(ServerFolder folder, CancellationToken ct)
+    // Vilkårene først (2026-12-08): med en annen verdi enn pakken krever gjenskapte `up` setup, migrate og server, som nektet
+    // (exit 5), og en server som kjørte, kom ikke opp igjen. Så start og upgrade nekter før Compose kalles.
+    public static async Task GuardAsync(ServerFolder folder, CancellationToken ct, bool stopping = false)
     {
         folder.RequirePrivate();
+        string? notAccepted = TermsNotAcceptedFor(folder);
+        if (notAccepted is not null && !stopping)
+            throw TermsNotAcceptedBeforeCompose(folder, notAccepted);
+
         DockerResult config = await ServerDocker.ComposeAsync(folder.Path, ct, "config", "--format", "json");
         if (config.ExitCode != 0)
         {
+            // Uten linjen kan ikke Compose lese compose.yaml, men stop og down finner containerne etter etikettene når .env
+            // navngir prosjektet, som init gjør (Compose kaller det label-based mode). Portene sjekkes ikke: stop publiserer ingen.
+            if (stopping && notAccepted is not null && folder.ComposeProjectName is { } named)
+            {
+                await RequireOwnProjectAsync(folder, named, ct);
+                return;
+            }
             RequireTermsAccepted(folder, "Nothing was started, stopped or deleted.");
             throw new QueueyConfigurationException($"docker compose cannot read the installation in {folder.Path}: {ServerDocker.Detail(config)}")
             {
@@ -152,18 +197,7 @@ internal static class Installation
             };
         }
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
-        string project = effective.RootElement.GetProperty("name").GetString()!;
-
-        DockerResult owners = await ServerDocker.DockerAsync(ct, "ps", "--all", "--filter", $"label=com.docker.compose.project={project}",
-            "--format", "{{.Label \"com.docker.compose.project.working_dir\"}}");
-        string? other = owners.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault(dir => !string.Equals(dir, folder.Path, StringComparison.Ordinal));
-        if (other is not null)
-            throw new QueueyConfigurationException(
-                $"The Compose project '{project}' belongs to the installation in {other}, not to {folder.Path}. Nothing was started, stopped or deleted.")
-            {
-                SuggestedAction = $"Use `--dir {other}` for that installation. Two folders need two project names (COMPOSE_PROJECT_NAME in .env).",
-            };
+        await RequireOwnProjectAsync(folder, effective.RootElement.GetProperty("name").GetString()!, ct);
 
         if (folder.State is null)
             return;
@@ -179,6 +213,21 @@ internal static class Installation
                                 SuggestedAction = $"Restore {ServerFolder.OverrideFile} as init wrote it, and check that COMPOSE_FILE is not set. " +
                                                   "An installation for other people is set up from .env.example, without queuey server.",
                             };
+    }
+
+    // Prosjektets containere skal alle høre til denne mappen.
+    private static async Task RequireOwnProjectAsync(ServerFolder folder, string project, CancellationToken ct)
+    {
+        DockerResult owners = await ServerDocker.DockerAsync(ct, "ps", "--all", "--filter", $"label=com.docker.compose.project={project}",
+            "--format", "{{.Label \"com.docker.compose.project.working_dir\"}}");
+        string? other = owners.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(dir => !string.Equals(dir, folder.Path, StringComparison.Ordinal));
+        if (other is not null)
+            throw new QueueyConfigurationException(
+                $"The Compose project '{project}' belongs to the installation in {other}, not to {folder.Path}. Nothing was started, stopped or deleted.")
+            {
+                SuggestedAction = $"Use `--dir {other}` for that installation. Two folders need two project names (COMPOSE_PROJECT_NAME in .env).",
+            };
     }
 
     /// <summary>

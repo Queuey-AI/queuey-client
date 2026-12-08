@@ -804,8 +804,9 @@ SERVER
                  typing accept accepts them; anything else sets nothing up. Accepted, .env gets
                  QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
                  the version the package requires, or init fails and changes nothing. The acceptance stays in the
-                 installation and is not sent to Queuey. A package without terms-version (1.0.0)
-                 asks nothing.
+                 installation and is not sent to Queuey. A package without terms-version (1.0.0,
+                 from before the terms) is not set up as a new installation; an installation
+                 made from one still starts and upgrades.
                  At a terminal without --email it then asks for your email (Enter takes the
                  default, developer@queuey.localhost); without a terminal it asks nothing.
                  The folder is the package's own: `docker compose` in it does what queuey server
@@ -814,6 +815,9 @@ SERVER
                  ports publish beyond 127.0.0.1, or when its Compose project belongs to another
                  folder.
   queuey server start [--dir <path>] [--no-test]
+                 When the package requires a version of the Queuey Self-Hosted License Terms
+                 that .env does not accept, start (and upgrade) runs no docker compose command,
+                 says so, names the line .env needs and exits 3; what runs is left as it is.
                  1. docker compose up -d, and waits until every service is healthy. When setup,
                     migrate or the server refuses to start because the installation has not
                     accepted the Queuey Self-Hosted License Terms (their exit code 5), start says
@@ -862,11 +866,13 @@ SERVER
                  that is not running, shows no license and says why. For an installation init
                  made, also the MCP address and who signs in (""mcp"" and ""developer"" in --json).
                  Exit 0 when everything runs and is healthy; the license never changes it.
+                 When .env does not accept the terms the package requires, status still shows
+                 the services and adds a line that says so, and that start will refuse.
   queuey server logs [<service> ...] [--dir <path>] [--follow] [--tail <n>] [--since <time>] [--timestamps]
                  docker compose logs, the last 200 lines unless --tail. Services: server,
                  console, migrate, postgres, redis, keycloak, setup.
   queuey server stop [--dir <path>]
-                 Stops every service and keeps the data.
+                 Stops every service and keeps the data, whether or not the terms are accepted.
   queuey server stop --delete-data [--yes] [--dir <path>]
                  Deletes the installation's data: docker compose down --volumes. Asks you to type
                  delete; without a terminal it needs --yes. The folder and its configuration stay.
