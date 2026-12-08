@@ -20,8 +20,9 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   up as a new installation, by `init` or `QueueyServer.EnsureRunningAsync`; an installation made from one still starts,
   and upgrades after asking. When `.env` does not accept the version the package requires, or `QUEUEY_ACCEPT_TERMS` in
   the environment is another version, `start`, `upgrade` and `EnsureRunningAsync` run no `docker compose` command
-  against the installation and say so. `stop` still stops the installation when `.env` names its Compose project;
-  `stop --delete-data` needs the terms accepted. `status` still shows the installation and says the terms are not
+  against the installation and say so. `stop` still stops the installation when `.env` names its Compose project, and
+  `stop --delete-data` deletes the data without the terms accepted, accepting nothing and leaving `.env` as it is.
+  `status` still shows the installation and says the terms are not
   accepted. When `setup`, `migrate` or the server refuses to start because the terms are not
   accepted (exit code 5), or Compose cannot read the folder for want of the line, `queuey server` says so and names the
   line; when `migrate plan` refuses during `upgrade`, it also says where the backup it took is. `queuey server status`

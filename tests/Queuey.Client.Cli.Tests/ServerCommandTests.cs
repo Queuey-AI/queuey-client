@@ -1183,6 +1183,9 @@ public sealed partial class ServerCommandTests : IDisposable
         public List<string> Calls { get; } = new();
         public HashSet<string> Fail { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The QUEUEY_ACCEPT_TERMS a call was given in its own environment, by the call's line; calls given none are not here.</summary>
+        public Dictionary<string, string> AcceptTermsGiven { get; } = new(StringComparer.Ordinal);
+
         /// <summary>Calls that end with the given exit code and nothing on stdout, as a server command that refuses.</summary>
         public Dictionary<string, int> ExitWith { get; } = new(StringComparer.Ordinal);
         public bool Missing { get; set; }
@@ -1214,14 +1217,18 @@ public sealed partial class ServerCommandTests : IDisposable
                 throw new Win32Exception("No such file or directory");
             string line = string.Join(" ", call.Args);
             Calls.Add(line);
+            string? given = call.Environment?.GetValueOrDefault("QUEUEY_ACCEPT_TERMS");
+            if (given is not null)
+                AcceptTermsGiven[line] = given;
             if (Fail.Contains(line))
                 return Done(1, "", "it failed");
             if (ExitWith.TryGetValue(line, out int exit))
                 return Done(exit, "", "it refused");
-            // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env. ps, stop,
-            // down og logs finner likevel containerne etter etikettene når .env navngir prosjektet (label-based mode).
-            if (call.WorkingDirectory is { } folder && line != "compose version --short" && MissesAcceptedTerms(folder)
-                && !LabelBased(call.Args, folder))
+            // Som Compose: en compose.yaml som krever QUEUEY_ACCEPT_TERMS (${…:?…}), kan ikke leses uten linjen i .env eller
+            // variabelen i kallets miljø. ps, stop, down og logs finner likevel containerne etter etikettene når .env navngir
+            // prosjektet (label-based mode).
+            if (call.WorkingDirectory is { } folder && line != "compose version --short" && string.IsNullOrEmpty(given)
+                && MissesAcceptedTerms(folder) && !LabelBased(call.Args, folder))
                 return Done(1, "", "error while interpolating services.setup.environment.[]: required variable QUEUEY_ACCEPT_TERMS is missing a value");
 
             string[] a = call.Args.ToArray();

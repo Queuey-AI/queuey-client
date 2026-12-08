@@ -204,10 +204,13 @@ internal static class ServerCommand
                 $"{ServerFolder.TermsName} ({required}) have not been accepted: --accept-terms names another version. {nothing}",
                 $"Read them at {ServerFolder.TermsUrl}, then run the command again with --accept-terms {required}.");
         }
+        // Et avvist init etterlater en låsfil, så det sies at Queuey ikke ble satt opp, ikke at ingenting ble endret (2026-12-08).
+        // Upgrade har en installasjon fra før og beholder sin setning.
         if (!IsTerminal())
             throw new CliUsageException("terms_not_accepted",
                 $"{ServerFolder.TermsName} ({required}) have not been accepted. Read them at {ServerFolder.TermsUrl}, " +
-                $"then run the command again with --accept-terms {required}. No setup changes were made.", action: null);
+                $"then run the command again with --accept-terms {required}. " +
+                (upgrading ? "No setup changes were made." : "Queuey was not set up."), action: null);
 
         if (upgrading)
         {
@@ -701,8 +704,9 @@ internal static class ServerCommand
     private static async Task<int> StopAsync(ServerFolder folder, ArgMap map, CancellationToken ct)
     {
         folder.RequirePackage();
-        // En kjørende installasjon skal kunne stoppes også uten aksepten; dataene slettes bare med den (2026-12-08). Kan ikke
-        // Compose lese mappen, gir vakten prosjektet den sjekket, og stop kjøres med det.
+        // En installasjon skal kunne stoppes, og dataene slettes, også uten aksepten (2026-12-08). Kan ikke Compose lese mappen
+        // ved stop, gir vakten prosjektet den sjekket, og stop kjøres med det. Sletting gir Compose variabelen i miljøet til
+        // config og down, ikke i .env, så ingenting blir akseptert.
         bool deleting = map.Has("delete-data");
         string? project = await Installation.GuardAsync(folder, ct, deleting ? GuardFor.DeletingData : GuardFor.Stopping);
         if (!deleting)
@@ -730,7 +734,8 @@ internal static class ServerCommand
             }
         }
 
-        DockerResult down = await ServerDocker.ComposeToTerminalAsync(folder.Path, ct, "down", "--volumes", "--remove-orphans");
+        DockerResult down = await ServerDocker.ComposeToTerminalAsync(folder.Path, Installation.DeletingDataEnvironment, ct,
+            "down", "--volumes", "--remove-orphans");
         if (down.ExitCode != 0)
             return CliErrors.Write(false, "delete_failed", "docker compose down --volumes failed.", null, status: null, ExitCodes.RuntimeError, "Error");
         // Personen og nøkkelen fantes bare i dataene som nå er borte.

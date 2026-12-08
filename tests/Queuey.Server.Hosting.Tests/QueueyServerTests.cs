@@ -134,7 +134,7 @@ public sealed class QueueyServerTests : IDisposable
         var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options("1.0.0")));
 
         Assert.Equal("Queuey 1.0.0 cannot be set up as a new installation: it was released before the Queuey Self-Hosted License Terms. " +
-                     "Use version 1.0.1 or later. No setup changes were made.", refused.Message);
+                     "Use version 1.0.1 or later. Queuey was not set up.", refused.Message);
         Assert.False(Directory.Exists(_dir));
         Assert.DoesNotContain(_docker.Calls, c => c.StartsWith("compose", StringComparison.Ordinal) && c != "compose version --short");
     }

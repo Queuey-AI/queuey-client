@@ -879,7 +879,7 @@ SERVER
   queuey server stop --delete-data [--yes] [--dir <path>]
                  Deletes the installation's data: docker compose down --volumes. Asks you to type
                  delete; without a terminal it needs --yes. The folder and its configuration stay.
-                 It needs the terms the package requires accepted in .env.
+                 It runs without the terms accepted, and accepts nothing.
   queuey server upgrade --version <v> [--dir <path>] [--accept-terms <terms>] [--no-test]
                  A step of its own, and --version is required: an upgrade never picks a version
                  by itself. It takes a backup into backups/ first, replaces the package
