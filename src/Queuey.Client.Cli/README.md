@@ -181,15 +181,29 @@ name the version the package requires:
 queuey server init --accept-terms selfhost-1.0
 ```
 
-Without it, or with another version, `init` fails and says which version the package
-requires. `upgrade` does the same when the new version requires terms `.env` does not
-accept yet: it asks, or takes `--accept-terms`, before the backup, and a no changes
+Without it, `init` fails, changes nothing and says which version to give:
+
+```text
+Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, then run the command again with --accept-terms selfhost-1.0. No setup changes were made.
+```
+
+With another version, it fails and names the version the package requires. `upgrade`
+does the same when the new version requires terms `.env` does not accept yet. It asks
+before the backup:
+
+```text
+Before upgrading this installation, read the Queuey Self-Hosted License Terms (selfhost-1.0):
+https://queuey.ai/legal/self-hosted
+To accept these terms and continue, type accept:
+```
+
+Only `accept` continues, or `--accept-terms` without a terminal, and a no changes
 nothing. It writes the line to `.env` before it replaces `compose.yaml`, since Compose
 cannot read the new one without it. A package without `terms-version`, such as 1.0.0's,
 asks nothing.
 
-When `setup`, `migrate` or the server refuses to start because the terms are not
-accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
+When `setup`, `migrate` or the server refuses to start because the Queuey Self-Hosted
+License Terms are not accepted (their exit code 5), `start` and `upgrade` say so and name the line `.env`
 needs, and exit with 3.
 
 ### The license

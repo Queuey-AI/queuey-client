@@ -803,7 +803,7 @@ SERVER
                  anything: it names the version and https://queuey.ai/legal/self-hosted, and only
                  typing accept accepts them; anything else sets nothing up. Accepted, .env gets
                  QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
-                 the version the package requires, or init fails. The acceptance stays in the
+                 the version the package requires, or init fails and changes nothing. The acceptance stays in the
                  installation and is not sent to Queuey. A package without terms-version (1.0.0)
                  asks nothing.
                  At a terminal without --email it then asks for your email (Enter takes the
@@ -816,8 +816,8 @@ SERVER
   queuey server start [--dir <path>] [--no-test]
                  1. docker compose up -d, and waits until every service is healthy. When setup,
                     migrate or the server refuses to start because the installation has not
-                    accepted the terms (their exit code 5), start says so, exits 3 and names the
-                    line .env needs.
+                    accepted the Queuey Self-Hosted License Terms (their exit code 5), start says
+                    so, exits 3 and names the line .env needs.
                  2. The first time, creates you in Keycloak (the email from init) and makes you
                     the installation's owner. At a terminal it asks for your password, twice and
                     hidden, and keeps it nowhere; Enter, or no terminal, gives a generated one,
@@ -877,9 +877,10 @@ SERVER
                  license and backups/), sets QUEUEY_VERSION, shows `migrate plan` (what the
                  migrations do and whether the previous version still runs on them), and starts
                  it as start does. Going back is restoring that backup; see README.md.
-                 When the new package requires a version of the terms .env does not accept yet,
-                 upgrade asks as init does (or needs --accept-terms <terms>) before the backup; a
-                 no changes nothing. Accepted, QUEUEY_ACCEPT_TERMS is written to .env before the
+                 When the new package requires a version of the Queuey Self-Hosted License Terms
+                 .env does not accept yet, upgrade asks before the backup: it names the version and
+                 https://queuey.ai/legal/self-hosted, and only typing accept continues. Without a
+                 terminal it needs --accept-terms <terms>. A no changes nothing. Accepted, QUEUEY_ACCEPT_TERMS is written to .env before the
                  package files are replaced, so docker compose can read the new compose.yaml.
   queuey server key [--dir <path>] [--write <file|user-secrets> | --show-secret] [--json]
                  The installation's key, the one start made, by the rule keys mint follows:

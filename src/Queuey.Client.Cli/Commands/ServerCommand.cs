@@ -153,10 +153,10 @@ internal static class ServerCommand
         // standarden, som før.
         bool made = await Installation.InitAsync(folder, version, ports,
             () => email ?? (IsTerminal() ? AskEmail() : LocalDeveloper.DefaultEmail),
-            terms => AcceptTerms(map, terms, version, "Nothing was set up."), Console.Error.WriteLine, ct);
+            terms => AcceptTerms(map, terms, version, "Nothing was set up.", upgrading: false), Console.Error.WriteLine, ct);
         if (!made)
         {
-            Console.WriteLine("The terms were not accepted, so nothing was set up.");
+            Console.WriteLine($"The {ServerFolder.TermsName} were not accepted, so nothing was set up.");
             return ExitCodes.Usage;
         }
 
@@ -187,7 +187,8 @@ internal static class ServerCommand
     /// Whether the terms of version <paramref name="required"/> are accepted: by <c>--accept-terms</c> naming that version, or
     /// at a terminal by typing accept. Throws when the flag names another version, or when there is neither.
     /// </summary>
-    private static bool AcceptTerms(ArgMap map, string required, string version, string nothing)
+    // Spørsmålene i init og upgrade og feilen uten terminal er godkjent ordrett (2026-12-08). Versjonen er alltid pakkens.
+    private static bool AcceptTerms(ArgMap map, string required, string version, string nothing, bool upgrading)
     {
         if (map.Get("accept-terms")?.Trim() is { Length: > 0 } given)
         {
@@ -199,12 +200,21 @@ internal static class ServerCommand
         }
         if (!IsTerminal())
             throw new CliUsageException("terms_not_accepted",
-                $"Queuey {version} requires accepting the {ServerFolder.TermsName}, version {required}, and nothing asks without a terminal. {nothing}",
-                $"Read them at {ServerFolder.TermsUrl}, then add --accept-terms {required}.");
+                $"{ServerFolder.TermsName} ({required}) have not been accepted. Read them at {ServerFolder.TermsUrl}, " +
+                $"then run the command again with --accept-terms {required}. No setup changes were made.", action: null);
 
-        Console.WriteLine($"Queuey Self-Hosted is licensed under the {ServerFolder.TermsName}, version {required}:");
-        Console.WriteLine($"  {ServerFolder.TermsUrl}");
-        Console.Write("Type accept to accept them for this installation: ");
+        if (upgrading)
+        {
+            Console.WriteLine($"Before upgrading this installation, read the {ServerFolder.TermsName} ({required}):");
+            Console.WriteLine(ServerFolder.TermsUrl);
+            Console.Write("To accept these terms and continue, type accept: ");
+        }
+        else
+        {
+            Console.WriteLine($"Queuey Self-Hosted is licensed under the {ServerFolder.TermsName}, version {required}:");
+            Console.WriteLine($"  {ServerFolder.TermsUrl}");
+            Console.Write("Type accept to accept them for this installation: ");
+        }
         return ReadLine()?.Trim() == "accept";
     }
 
@@ -734,9 +744,9 @@ internal static class ServerCommand
             // heller ikke en backup.
             string? terms = ServerFolder.TermsVersionIn(extracted);
             bool newTerms = terms is not null && folder.AcceptedTerms != terms;
-            if ((newTerms || (terms is not null && map.Has("accept-terms"))) && !AcceptTerms(map, terms!, version, "Nothing was upgraded."))
+            if ((newTerms || (terms is not null && map.Has("accept-terms"))) && !AcceptTerms(map, terms!, version, "Nothing was upgraded.", upgrading: true))
             {
-                Console.WriteLine("The terms were not accepted, so nothing was upgraded.");
+                Console.WriteLine($"The {ServerFolder.TermsName} were not accepted, so nothing was upgraded.");
                 return ExitCodes.Usage;
             }
 
