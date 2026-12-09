@@ -157,11 +157,11 @@ internal static class ServerCommand
             terms =>
             {
                 required = terms;
-                return AcceptTerms(map, terms, "Nothing was set up.", upgrading: false);
+                return AcceptTerms(map, terms, "Queuey was not set up.", upgrading: false);
             }, Console.Error.WriteLine, ct);
         if (!made)
         {
-            Console.WriteLine($"{ServerFolder.TermsName} ({required}) were not accepted. Nothing was set up. Read them at {ServerFolder.TermsUrl}, " +
+            Console.WriteLine($"{ServerFolder.TermsName} ({required}) were not accepted. Queuey was not set up. Read them at {ServerFolder.TermsUrl}, " +
                               $"then run queuey server init again and type accept, or give --accept-terms {required}.");
             return ExitCodes.Usage;
         }
@@ -205,12 +205,12 @@ internal static class ServerCommand
                 $"Read them at {ServerFolder.TermsUrl}, then run the command again with --accept-terms {required}.");
         }
         // Et avvist init etterlater en låsfil, så det sies at Queuey ikke ble satt opp, ikke at ingenting ble endret (2026-12-08).
-        // Upgrade har en installasjon fra før og beholder sin setning.
+        // Upgrade har en installasjon fra før, og der sies det at oppgraderingen ikke ble gjort (2026-12-09).
         if (!IsTerminal())
             throw new CliUsageException("terms_not_accepted",
                 $"{ServerFolder.TermsName} ({required}) have not been accepted. Read them at {ServerFolder.TermsUrl}, " +
                 $"then run the command again with --accept-terms {required}. " +
-                (upgrading ? "No setup changes were made." : "Queuey was not set up."), action: null);
+                (upgrading ? "The upgrade was not applied." : "Queuey was not set up."), action: null);
 
         if (upgrading)
         {

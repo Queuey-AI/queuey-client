@@ -6,6 +6,8 @@ All notable changes to the Queuey .NET packages and the `queuey` CLI are in this
 
 ## [1.0.1] - 2026-12-04
 
+**Upgrade the Queuey CLI to 1.0.1 before upgrading the server. The 1.0.0 CLI cannot complete the upgrade and will stop partway through.**
+
 Every package is 1.0.1 and is released together with the others. The libraries' code is unchanged from 1.0.0; the
 changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the packages are built with.
 

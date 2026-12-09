@@ -803,7 +803,8 @@ SERVER
                  anything: it names the version and https://queuey.ai/legal/self-hosted, and only
                  typing accept accepts them; anything else sets nothing up. Accepted, .env gets
                  QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
-                 the version the package requires, or init fails and changes nothing. The acceptance stays in the
+                 the version the package requires. Otherwise, init does not complete. A lock file
+                 may remain in the user's home directory. The acceptance stays in the
                  installation and is not sent to Queuey. A package without terms-version (1.0.0,
                  from before the terms) is not set up as a new installation; an installation
                  made from one still starts and upgrades.

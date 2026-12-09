@@ -93,7 +93,7 @@ internal static class Installation
             if (acceptTerms is null)
                 throw new QueueyConfigurationException(
                     $"{ServerFolder.TermsName} ({terms}) have not been accepted, and Queuey {version} requires them. " +
-                    "This startup path cannot collect acceptance, so nothing was set up and no server was started.")
+                    "This startup path cannot collect acceptance, so Queuey was not set up and no server was started.")
                 {
                     SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then run queuey server init --version {version} once, " +
                                       "which asks, and start again.",

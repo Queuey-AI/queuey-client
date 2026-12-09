@@ -26,13 +26,13 @@ public sealed partial class ServerCommandTests
         "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
         "then run the command again with --accept-terms selfhost-1.0. Queuey was not set up.";
 
-    // Upgrade har en installasjon fra før, så der står den gamle setningen.
+    // Upgrade har en installasjon fra før, så der sies det at oppgraderingen ikke ble gjort.
     private const string UpgradeNotAcceptedWithoutATerminal =
         "Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, " +
-        "then run the command again with --accept-terms selfhost-1.0. No setup changes were made.";
+        "then run the command again with --accept-terms selfhost-1.0. The upgrade was not applied.";
 
     private const string InitNotAccepted =
-        "Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Nothing was set up. Read them at https://queuey.ai/legal/self-hosted, " +
+        "Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Queuey was not set up. Read them at https://queuey.ai/legal/self-hosted, " +
         "then run queuey server init again and type accept, or give --accept-terms selfhost-1.0.";
 
     private const string UpgradeNotAccepted =
@@ -157,7 +157,7 @@ public sealed partial class ServerCommandTests
         var run = await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", "selfhost-0.9");
 
         Assert.Equal(ExitCodes.Usage, run.Exit);
-        Assert.Equal(AnotherVersion("Nothing was set up."), run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.Equal(AnotherVersion("Queuey was not set up."), run.Stderr.Replace("\r\n", "\n").Trim());
         Assert.DoesNotContain("selfhost-0.9", run.Stderr); // det som ble gitt, vises ikke; det kan være limt inn feil
         Assert.False(Directory.Exists(_dir));
     }
