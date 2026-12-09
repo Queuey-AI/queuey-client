@@ -109,6 +109,22 @@ public sealed class QueueyServerTests : IDisposable
         Assert.DoesNotContain("compose up -d", _docker.Calls);
     }
 
+    // Security review 2026-12-08, andre runde: med et annet prosjekt fra skallet ville up laget containere i det prosjektet og
+    // montert dets volumer. En mappe init har laget, startes ikke da.
+    [Fact]
+    public async Task An_installation_init_made_is_not_started_when_the_environment_names_another_compose_project()
+    {
+        await SetUp();
+        _environment["COMPOSE_PROJECT_NAME"] = "myapp";
+
+        var refused = await Assert.ThrowsAsync<QueueyConfigurationException>(() => QueueyServer.EnsureRunningAsync(Options()));
+
+        Assert.Equal($"Docker Compose reads the installation in {_dir} as the project 'myapp', but its .env names " +
+                     $"'{ServerFolder.ProjectNameFor(_dir)}', so starting it could use another project's containers and volumes. " +
+                     "Nothing was started or changed.", refused.Message);
+        Assert.DoesNotContain("compose up -d", _docker.Calls);
+    }
+
     // Vilkårene (2026-12-07) godtas av en person, og her spør ingen: en versjon som krever dem, settes opp med queuey server
     // init, og mappen blir ikke laget halvveis.
     [Fact]
@@ -524,11 +540,22 @@ internal sealed class FakeDocker
             "image" => Done(),
             "create" => Done(stdout: "container-1\n"),
             "cp" => Write(a[2]),
-            "compose" when a[1] == "config" => Done(stdout: """{"name":"queuey-x","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"18080"}]}}}"""),
+            "compose" when a[1] == "config" => Done(stdout: $$"""{"name":"{{Project(call)}}","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"18080"}]} } }"""),
             "compose" when a[1] == "ps" => Done(stdout: """{"Service":"server","State":"running","Health":"healthy","ExitCode":0}"""),
             "compose" when a.Contains("cat") => Done(stdout: "admin-pw\n"),
             _ => Done(),
         });
+
+        // Som Compose: COMPOSE_PROJECT_NAME i miljøet, så i mappens .env, så pakkens name.
+        static string Project(DockerCall call)
+        {
+            if (Installation.ProcessVariable("COMPOSE_PROJECT_NAME") is { Length: > 0 } inherited)
+                return inherited;
+            string env = Path.Combine(call.WorkingDirectory ?? "", ".env");
+            return (File.Exists(env) ? File.ReadAllLines(env) : Array.Empty<string>())
+                .Where(l => l.StartsWith("COMPOSE_PROJECT_NAME=", StringComparison.Ordinal))
+                .Select(l => l.Substring("COMPOSE_PROJECT_NAME=".Length)).LastOrDefault() ?? "queuey";
+        }
 
         DockerResult Write(string target)
         {

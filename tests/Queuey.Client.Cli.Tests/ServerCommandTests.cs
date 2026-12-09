@@ -152,7 +152,7 @@ public sealed partial class ServerCommandTests : IDisposable
     public async Task A_folder_init_made_does_not_start_when_a_port_listens_beyond_127_0_0_1()
     {
         await Init();
-        _docker.Config = """{"name":"queuey-x","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"8080"}]},"console":{"ports":[{"published":"3000"}]}}}""";
+        _docker.Config = $$"""{"name":"{{ServerFolder.ProjectNameFor(_dir)}}","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"8080"}]},"console":{"ports":[{"published":"3000"}]} } }""";
 
         var run = await Run("server", "start", "--dir", _dir);
 
@@ -581,6 +581,66 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Equal(ExitCodes.Success, run.Exit);
         Assert.Empty(VolumesLeft("queuey"));
         Assert.Equal(3, VolumesLeft("myapp").Length);
+    }
+
+    // Security review 2026-12-08, andre runde: start og upgrade hadde samme navnekonflikt. up -d ville laget containere i
+    // prosjektet myapp som monterte myapps volumer, og upgrade ville tatt backup i det.
+    [Fact]
+    public async Task Start_and_upgrade_refuse_before_anything_when_the_environment_names_another_project()
+    {
+        await Init();
+        VolumesOf("myapp");
+        _environment["COMPOSE_PROJECT_NAME"] = "myapp";
+
+        var start = await Run("server", "start", "--dir", _dir);
+        var upgrade = await Run("server", "upgrade", "--version", "1.1.0", "--dir", _dir);
+
+        foreach (var run in new[] { start, upgrade })
+        {
+            Assert.Equal(ExitCodes.Configuration, run.Exit);
+            Assert.Equal(
+                $"Config error: Docker Compose reads the installation in {_dir} as the project 'myapp', but its .env names " +
+                $"'{ServerFolder.ProjectNameFor(_dir)}', so starting it could use another project's containers and volumes. " +
+                "Nothing was started or changed.\n" +
+                "  → Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, and run the command again. " +
+                "`docker compose config` in the folder shows what Compose reads.",
+                run.Stderr.Replace("\r\n", "\n").Trim());
+        }
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("up -d", StringComparison.Ordinal) || c.Contains("backup", StringComparison.Ordinal));
+        Assert.Equal("name: queuey # 1.0.0", File.ReadAllText(Path.Combine(_dir, "compose.yaml")));
+    }
+
+    [Fact]
+    public async Task Start_refuses_before_anything_when_the_environment_sets_compose_file()
+    {
+        await Init();
+        _docker.ComposeFiles[MyAppCompose] = ("myapp", new[] { "store" });
+        _environment["COMPOSE_FILE"] = MyAppCompose;
+
+        var run = await Run("server", "start", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.StartsWith(
+            "Config error: COMPOSE_FILE is set in the environment this command runs in, and Docker Compose uses it instead of what the " +
+            $"installation in {_dir} sets itself, so starting it could use another project's containers and volumes. Nothing was started or changed.\n",
+            run.Stderr.Replace("\r\n", "\n"));
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("up -d", StringComparison.Ordinal));
+    }
+
+    // I en mappe satt opp for hånd kan skallets COMPOSE_PROJECT_NAME være brukerens bevisste navn på prosjektet; start nekter
+    // ikke der, så de installasjonene virker som før i 1.0.1.
+    [Fact]
+    public async Task Start_in_a_folder_set_up_by_hand_still_uses_a_project_name_from_the_environment()
+    {
+        await HandMade();
+        _environment["COMPOSE_PROJECT_NAME"] = "mine";
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+
+        var run = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir, "--no-test" }), api.Handler);
+
+        Assert.DoesNotContain("Docker Compose reads the installation", run.Stderr);
+        Assert.Contains("compose up -d", _docker.Calls);
     }
 
     private const string MyAppCompose = "/home/someone/myapp/compose.yaml";

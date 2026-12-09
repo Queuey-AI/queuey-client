@@ -245,6 +245,8 @@ internal static class Installation
         string project = effective.RootElement.GetProperty("name").GetString()!;
         if (purpose == GuardFor.DeletingData)
             RequireOwnVolumes(folder, project, effective.RootElement);
+        else if (purpose == GuardFor.Starting)
+            RequireNamedProject(folder, project);
         await RequireOwnProjectAsync(folder, project, ct);
 
         if (folder.State is null)
@@ -313,6 +315,31 @@ internal static class Installation
         {
             SuggestedAction = "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, check that .env and " +
                               $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
+                              "`docker compose config` in the folder shows what Compose reads.",
+        };
+    }
+
+    // Start og upgrade har samme navnekonflikt som sletting (security review 2026-12-08, andre runde): med COMPOSE_PROJECT_NAME=myapp
+    // i skallet og myapp tatt ned laget `up -d` containere i prosjektet myapp som monterte myapps volumer med skrivetilgang, og
+    // upgrade tok backup i feil prosjekt. Så navnet Compose bruker, og en COMPOSE_FILE fra skallet, sjekkes før noe startes.
+    // Bare der .env navngir prosjektet (mapper init har laget): i en mappe satt opp for hånd kan skallets COMPOSE_PROJECT_NAME
+    // være måten brukeren bevisst navngir prosjektet på, og de installasjonene skal ikke knekke i 1.0.1.
+    private static void RequireNamedProject(ServerFolder folder, string project)
+    {
+        if (folder.ComposeProjectName is not { } named)
+            return;
+        if (ProcessVariable("COMPOSE_FILE") is { Length: > 0 } files && folder.ComposeVariable("COMPOSE_FILE") != files)
+            throw ForeignProject(
+                $"COMPOSE_FILE is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
+                $"{folder.Path} sets itself, so starting it could use another project's containers and volumes.");
+        if (project != named)
+            throw ForeignProject(
+                $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
+                "so starting it could use another project's containers and volumes.");
+
+        static QueueyConfigurationException ForeignProject(string why) => new(why + " Nothing was started or changed.")
+        {
+            SuggestedAction = "Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, and run the command again. " +
                               "`docker compose config` in the folder shows what Compose reads.",
         };
     }

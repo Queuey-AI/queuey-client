@@ -113,6 +113,11 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   `docker compose down --volumes` ended with 0, which it also does when a volume another container uses is left. It now
   checks that the installation's volumes are gone first. When one is left, or it cannot check, it names what is left,
   keeps the two files and exits with an error.
+- `queuey server start` and `upgrade`, and `QueueyServer.EnsureRunningAsync`, used another Compose project when
+  `COMPOSE_PROJECT_NAME` in the environment named one, so they could start containers on that project's volumes. In a
+  folder whose `.env` names its project, as `init` writes it, they now start nothing and say why when Compose reads the
+  folder as another project, or when `COMPOSE_FILE` in the environment differs from `.env`. A folder set up by hand,
+  without the name in `.env`, still takes it from the environment.
 
 ### Security
 

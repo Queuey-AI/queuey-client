@@ -663,7 +663,7 @@ public sealed partial class ServerCommandTests
         _docker.Images["ghcr.io/queuey-ai/server:1.2.0"] = TermsPackage("1.2.0");
         _docker.Images["ghcr.io/queuey-ai/server:1.3.0"] = TermsPackage("1.3.0");
         Assert.Equal(ExitCodes.Success, (await Run("server", "init", "--version", "1.2.0", "--dir", _dir, "--accept-terms", Terms)).Exit);
-        _docker.Config = """{"name":"queuey-x","services":{"backup":{"volumes":[{"type":"bind","source":"/srv/queuey-backups","target":"/backups"}]}}}""";
+        _docker.Config = $$"""{"name":"{{ServerFolder.ProjectNameFor(_dir)}}","services":{"backup":{"volumes":[{"type":"bind","source":"/srv/queuey-backups","target":"/backups"}]} } }""";
         _docker.ExitWith["compose run --rm migrate migrate plan"] = 5;
 
         var run = await Upgrade("--version", "1.3.0");
