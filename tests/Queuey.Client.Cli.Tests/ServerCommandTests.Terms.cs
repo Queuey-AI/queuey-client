@@ -514,6 +514,7 @@ public sealed partial class ServerCommandTests
     public async Task Stop_delete_data_without_the_accepted_version_deletes_the_data_and_accepts_nothing(string? acceptance)
     {
         await TermsInstallation(acceptance);
+        VolumesOf(ServerFolder.ProjectNameFor(_dir));
         string envFile = Path.Combine(_dir, ".env");
         string env = File.ReadAllText(envFile);
 

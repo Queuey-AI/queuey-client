@@ -108,7 +108,12 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   `COMPOSE_PROJECT_NAME` is set in the environment and `.env` names no project, as in a folder set up by hand; when `.env`
   names a project (also as `export COMPOSE_PROJECT_NAME=…`) and Compose reads the folder as another; and when a volume
   it would remove is not named after the project Compose reads the folder as. External volumes are not removed, and
-  are not checked.
+  are not checked. It also refuses when the folder has containers in another Compose project than the one Compose
+  reads it as now, as when a folder set up by hand was started with `COMPOSE_PROJECT_NAME` in the environment.
+- `queuey server stop --delete-data` said the data was deleted when none of the installation's volumes were there, as
+  when Compose read the folder as another project than the installation ran as. It now checks which volumes are there
+  before `docker compose down`. When none is, it still runs `down`, says that no data was deleted, keeps
+  `developer.json` and `app-key.json`, and exits with 0. When it cannot check, it stops and deletes nothing.
 - `queuey server stop --delete-data` said the data was deleted, and deleted `developer.json` and `app-key.json`, whenever
   `docker compose down --volumes` ended with 0, which it also does when a volume another container uses is left. It now
   checks that the installation's volumes are gone first. When one is left, or it cannot check, it names what is left,

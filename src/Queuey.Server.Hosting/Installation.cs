@@ -244,7 +244,10 @@ internal static class Installation
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
         string project = effective.RootElement.GetProperty("name").GetString()!;
         if (purpose == GuardFor.DeletingData)
+        {
             RequireOwnVolumes(folder, project, effective.RootElement);
+            await RequireNoOtherProjectHereAsync(folder, project, ct);
+        }
         else if (purpose == GuardFor.Starting)
             RequireNamedProject(folder, project);
         await RequireOwnProjectAsync(folder, project, ct);
@@ -296,10 +299,17 @@ internal static class Installation
         {
             if (ProcessVariable(variable) is not { Length: > 0 } value || (variable == "COMPOSE_PROJECT_NAME" && named is not null))
                 continue;
+            // Navnet fra skallet kan være installasjonens eget, når den ble startet med det (tredje runde av reviewen): da skal
+            // rådet ikke bare si «fjern det», for uten det leser Compose mappen som et annet prosjekt og finner ingen av dataene.
             if (folder.ComposeVariable(variable) != value)
                 throw ForeignVolumes(
                     $"{variable} is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
-                    $"{folder.Path} sets itself, so deleting the data could delete another project's volumes or leave the installation's own.");
+                    $"{folder.Path} sets itself, so deleting the data could delete another project's volumes or leave the installation's own.",
+                    variable == "COMPOSE_PROJECT_NAME"
+                        ? $"If '{value}' is the project this installation runs as, write COMPOSE_PROJECT_NAME={value} in .env in the folder. " +
+                          "Otherwise unset COMPOSE_PROJECT_NAME in the environment this command runs in. Then run the command again. " +
+                          "`docker compose config` in the folder shows what Compose reads."
+                        : null);
         }
         if (named is not null && project != named)
             throw ForeignVolumes(
@@ -311,12 +321,32 @@ internal static class Installation
                     $"The volume '{key}' of the installation in {folder.Path} is named '{actual}', not '{project}_{key}', " +
                     "so deleting the data could delete another project's volume.");
 
-        QueueyConfigurationException ForeignVolumes(string why) => new(why + " Nothing was stopped or deleted.")
+        QueueyConfigurationException ForeignVolumes(string why, string? action = null) => new(why + " Nothing was stopped or deleted.")
         {
-            SuggestedAction = "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, check that .env and " +
+            SuggestedAction = action ?? "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, check that .env and " +
                               $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
                               "`docker compose config` in the folder shows what Compose reads.",
         };
+    }
+
+    // Containere Compose har laget fra denne mappen, i et annet prosjekt enn det config gir nå: installasjonen kjører som det
+    // prosjektet, og down ville bommet på volumene dens (tredje runde av reviewen). En mappe satt opp for hånd og startet med
+    // COMPOSE_PROJECT_NAME=mine i skallet leses uten variabelen som pakkens queuey; down fant da ingenting og endte med 0.
+    // working_dir-etiketten er mappen også når navnet kom fra skallet (prøvd mot Compose 5.8, 2026-12-09).
+    private static async Task RequireNoOtherProjectHereAsync(ServerFolder folder, string project, CancellationToken ct)
+    {
+        DockerResult here = await ServerDocker.DockerAsync(ct, "ps", "--all", "--filter", $"label=com.docker.compose.project.working_dir={folder.Path}",
+            "--format", "{{.Label \"com.docker.compose.project\"}}");
+        string? other = here.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(running => !string.Equals(running, project, StringComparison.Ordinal));
+        if (other is not null)
+            throw new QueueyConfigurationException(
+                $"The installation in {folder.Path} has containers in the Compose project '{other}', but Docker Compose reads the folder as the " +
+                $"project '{project}' now, so deleting the data would miss the installation's own volumes. Nothing was stopped or deleted.")
+            {
+                SuggestedAction = $"If '{other}' is the project this installation runs as, write COMPOSE_PROJECT_NAME={other} in .env in the folder, " +
+                                  "and run the command again.",
+            };
     }
 
     // Start og upgrade har samme navnekonflikt som sletting (security review 2026-12-08, andre runde): med COMPOSE_PROJECT_NAME=myapp
@@ -361,13 +391,14 @@ internal static class Installation
     }
 
     /// <summary>
-    /// After <c>docker compose down --volumes</c>: the installation's volumes that are still there, by name; empty when every
-    /// one is gone, and null when that could not be checked.
+    /// The project Compose reads the folder as when deleting, and which of the volumes <c>down --volumes</c> would remove are
+    /// there now, by name; null when that could not be checked.
     /// </summary>
-    // Compose ender med 0 også når et volum ikke kunne fjernes fordi en container utenfor prosjektet bruker det; det står da
-    // «Resource is still in use», og volumet står igjen (prøvd mot Compose 5.8, 2026-12-09). Så «Deleted the data.» skrives
-    // først når volumene er sjekket. Navnene kommer fra config, som vakten har godkjent, med samme miljø som down fikk.
-    public static async Task<IReadOnlyList<string>?> VolumesLeftAsync(ServerFolder folder, CancellationToken ct)
+    // Før down: finnes ingen av dem, er det ingen data å slette, og «Deleted the data.» ville vært usant (tredje runde av
+    // reviewen). Etter down: Compose ender med 0 også når et volum ikke kunne fjernes fordi en container utenfor prosjektet
+    // bruker det; det står da «Resource is still in use», og volumet står igjen (prøvd mot Compose 5.8, 2026-12-09). Navnene
+    // kommer fra config, som vakten har godkjent, med samme miljø som down får.
+    public static async Task<(string Project, IReadOnlyList<string> There)?> DataVolumesAsync(ServerFolder folder, CancellationToken ct)
     {
         DockerResult config = await ServerDocker.ComposeAsync(folder.Path, DeletingDataEnvironment, ct, "config", "--format", "json");
         if (config.ExitCode != 0)
@@ -378,7 +409,7 @@ internal static class Installation
         var there = new HashSet<string>(listed.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
         string project = effective.RootElement.GetProperty("name").GetString()!;
-        return RemovableVolumes(effective.RootElement, project).Select(v => v.Name).Where(there.Contains).ToList();
+        return (project, RemovableVolumes(effective.RootElement, project).Select(v => v.Name).Where(there.Contains).ToList());
     }
 
     // Prosjektets containere skal alle høre til denne mappen.

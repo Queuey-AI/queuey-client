@@ -309,6 +309,7 @@ public sealed partial class ServerCommandTests : IDisposable
     public async Task Deleting_the_data_removes_the_volumes_and_the_developer_and_keeps_the_configuration()
     {
         await Init();
+        VolumesOf(ServerFolder.ProjectNameFor(_dir));
         File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
         File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
 
@@ -501,7 +502,7 @@ public sealed partial class ServerCommandTests : IDisposable
         await Init();
         VolumesOf(ServerFolder.ProjectNameFor(_dir));
         File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
-        _docker.Fail.Add("volume ls --quiet");
+        _docker.FailAfterDown.Add("volume ls --quiet");
 
         var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
 
@@ -513,6 +514,99 @@ public sealed partial class ServerCommandTests : IDisposable
             run.Stderr.Replace("\r\n", "\n").Trim());
         Assert.DoesNotContain("Deleted the data", run.Stdout);
         Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+    }
+
+    // Kan det ikke sjekkes før down om installasjonen har datavolumer, stoppes og slettes ingenting.
+    [Fact]
+    public async Task Deleting_the_data_stops_nothing_when_it_cannot_check_which_volumes_are_there()
+    {
+        await Init();
+        VolumesOf(ServerFolder.ProjectNameFor(_dir));
+        _docker.Fail.Add("volume ls --quiet");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Equal(
+            $"Error: Whether the installation in {_dir} has data volumes could not be checked, so nothing was stopped or deleted.\n" +
+            "  → Check that `docker volume ls` answers, and run `queuey server stop --delete-data` again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        AssertNothingDeleted(run);
+    }
+
+    // Security review 2026-12-08, tredje runde: en mappe satt opp for hånd, startet med COMPOSE_PROJECT_NAME=mine i skallet.
+    // Uten variabelen leser Compose mappen som pakkens queuey, og down --volumes fant ingenting å fjerne og endte med 0 (prøvd mot
+    // Compose 5.8); CLI-en sa «Deleted the data.» og slettet filene, mens mine_* sto og containerne kjørte.
+    [Fact]
+    public async Task Deleting_the_data_refuses_when_the_installation_runs_under_another_project_than_compose_reads_now()
+    {
+        await HandMade();
+        _environment["COMPOSE_PROJECT_NAME"] = "mine";
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+        await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir, "--no-test" }), api.Handler);
+        Assert.Equal(3, VolumesLeft("mine").Length);
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
+        _environment.Remove("COMPOSE_PROJECT_NAME");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(
+            $"Config error: The installation in {_dir} has containers in the Compose project 'mine', but Docker Compose reads the folder as " +
+            "the project 'queuey' now, so deleting the data would miss the installation's own volumes. Nothing was stopped or deleted.\n" +
+            "  → If 'mine' is the project this installation runs as, write COMPOSE_PROJECT_NAME=mine in .env in the folder, and run the command again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        AssertNothingDeleted(run);
+        Assert.Equal(3, VolumesLeft("mine").Length);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "app-key.json")));
+    }
+
+    // Samme mappe, men mine er tatt ned uten -v, så bare volumene står: ingen containere viser prosjektet. Da finnes ingen av
+    // volumene config navngir, og ingen data er slettet. down kjøres likevel, så det som kjørte i prosjektet, stoppes som før.
+    [Fact]
+    public async Task Deleting_the_data_says_no_data_was_deleted_when_none_of_the_installations_volumes_are_there()
+    {
+        await HandMade();
+        VolumesOf("mine");
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(
+            $"No data volumes were found for the installation in {_dir} as the project 'queuey', so no data was deleted. " +
+            "developer.json and app-key.json in the folder were kept.\n" +
+            "If the installation was started under another project name, write COMPOSE_PROJECT_NAME=<name> in .env in the folder and run " +
+            "`queuey server stop --delete-data` again.",
+            run.Stdout.Replace("\r\n", "\n").Trim());
+        Assert.Contains("compose down --volumes --remove-orphans", _docker.Calls);
+        Assert.Equal(3, VolumesLeft("mine").Length);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "app-key.json")));
+    }
+
+    // En ny kjøring etter en vellykket sletting feiler ikke i et skript.
+    [Fact]
+    public async Task Deleting_the_data_a_second_time_exits_0_and_says_no_data_was_deleted()
+    {
+        await Init();
+        string own = ServerFolder.ProjectNameFor(_dir);
+        VolumesOf(own);
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+
+        var first = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+        var second = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, first.Exit);
+        Assert.Contains("Deleted the data.", first.Stdout);
+        Assert.Equal(ExitCodes.Success, second.Exit);
+        Assert.StartsWith($"No data volumes were found for the installation in {_dir} as the project '{own}', so no data was deleted.\n",
+            second.Stdout.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("Deleted the data", second.Stdout);
     }
 
     // Security review 2026-12-08, andre runde: en mappe satt opp for hånd fra .env.example navngir ikke prosjektet i .env,
@@ -529,7 +623,14 @@ public sealed partial class ServerCommandTests : IDisposable
         var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
 
         Assert.Equal(ExitCodes.Configuration, run.Exit);
-        Assert.Equal(EnvironmentRefusal("COMPOSE_PROJECT_NAME"), run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.Equal(
+            "Config error: COMPOSE_PROJECT_NAME is set in the environment this command runs in, and Docker Compose uses it instead of what the " +
+            $"installation in {_dir} sets itself, so deleting the data could delete another project's volumes or leave the installation's own. " +
+            "Nothing was stopped or deleted.\n" +
+            "  → If 'myapp' is the project this installation runs as, write COMPOSE_PROJECT_NAME=myapp in .env in the folder. Otherwise unset " +
+            "COMPOSE_PROJECT_NAME in the environment this command runs in. Then run the command again. `docker compose config` in the folder " +
+            "shows what Compose reads.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
         AssertNothingDeleted(run);
         Assert.Equal(3, VolumesLeft("myapp").Length);
         Assert.Equal(3, VolumesLeft("queuey").Length);
@@ -1542,6 +1643,13 @@ public sealed partial class ServerCommandTests : IDisposable
         public List<string> Calls { get; } = new();
         public HashSet<string> Fail { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Calls that fail only once a <c>compose down</c> has run, as a Docker that stops answering halfway.</summary>
+        public HashSet<string> FailAfterDown { get; } = new(StringComparer.Ordinal);
+        private bool _downRan;
+
+        /// <summary>The containers Docker has: the Compose project each is in, and the folder it was made from.</summary>
+        public List<(string Project, string Folder)> Containers { get; } = new();
+
         /// <summary>The QUEUEY_ACCEPT_TERMS a call was given in its own environment, by the call's line; calls given none are not here.</summary>
         public Dictionary<string, string> AcceptTermsGiven { get; } = new(StringComparer.Ordinal);
 
@@ -1597,7 +1705,7 @@ public sealed partial class ServerCommandTests : IDisposable
             string? given = call.Environment?.GetValueOrDefault("QUEUEY_ACCEPT_TERMS");
             if (given is not null)
                 AcceptTermsGiven[line] = given;
-            if (Fail.Contains(line))
+            if (Fail.Contains(line) || (_downRan && FailAfterDown.Contains(line)))
                 return Done(1, "", "it failed");
             if (ExitWith.TryGetValue(line, out int exit))
                 return Done(exit, "", "it refused");
@@ -1632,15 +1740,36 @@ public sealed partial class ServerCommandTests : IDisposable
                     return Done(0, Ps, "");
                 case "compose" when a.Length > 1 && a[1] == "config":
                     return Done(0, Config ?? Effective(call), "");
-                case "compose" when a.Contains("down") && a.Contains("--volumes"):
-                    foreach (string volume in RemovableVolumes(Config ?? Effective(call)))
-                        if (!InUse.Contains(volume) && DockerVolumes.Remove(volume))
-                            VolumesRemoved.Add(volume);
+                case "compose" when a.Contains("up") && a.Contains("-d") && call.WorkingDirectory is { } upIn:
+                {
+                    // Som up: prosjektets containere og volumer finnes etterpå, merket med prosjektet og mappen.
+                    string config = Config ?? Effective(call);
+                    string project = ProjectOf(config);
+                    if (!Containers.Contains((project, upIn)))
+                        Containers.Add((project, upIn));
+                    foreach (string volume in RemovableVolumes(config))
+                        DockerVolumes.TryAdd(volume, project);
                     return Done(0, "", "");
+                }
+                case "compose" when a.Contains("down"):
+                {
+                    _downRan = true;
+                    string config = Config ?? Effective(call);
+                    Containers.RemoveAll(c => c.Project == ProjectOf(config));
+                    if (a.Contains("--volumes"))
+                        foreach (string volume in RemovableVolumes(config))
+                            if (!InUse.Contains(volume) && DockerVolumes.Remove(volume))
+                                VolumesRemoved.Add(volume);
+                    return Done(0, "", "");
+                }
                 case "compose" when a.Length > 1 && a[1] == "exec" && a.Contains("license"):
                     return License;
                 case "compose" when a.Contains("cat"):
                     return Done(0, AdminPassword + "\n", "");
+                case "ps" when a.FirstOrDefault(x => x.StartsWith("label=com.docker.compose.project.working_dir=", StringComparison.Ordinal)) is { } here:
+                    return Done(0, string.Concat(Containers.Where(c => "label=com.docker.compose.project.working_dir=" + c.Folder == here).Select(c => c.Project + "\n")), "");
+                case "ps" when a.FirstOrDefault(x => x.StartsWith("label=com.docker.compose.project=", StringComparison.Ordinal)) is { } inProject:
+                    return Done(0, Owners + string.Concat(Containers.Where(c => "label=com.docker.compose.project=" + c.Project == inProject).Select(c => c.Folder + "\n")), "");
                 case "ps":
                     return Done(0, Owners, "");
                 case "volume" when a.FirstOrDefault(x => x.StartsWith("label=com.docker.compose.project=", StringComparison.Ordinal)) is { } label:
@@ -1685,6 +1814,12 @@ public sealed partial class ServerCommandTests : IDisposable
         }
 
         // Som down --volumes: de navngitte volumene som ikke er external; et volum uten name heter <prosjekt>_<nøkkel>.
+        private static string ProjectOf(string config)
+        {
+            using JsonDocument effective = JsonDocument.Parse(config);
+            return effective.RootElement.GetProperty("name").GetString()!;
+        }
+
         private static IEnumerable<string> RemovableVolumes(string config)
         {
             using JsonDocument effective = JsonDocument.Parse(config);

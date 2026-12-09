@@ -734,12 +734,28 @@ internal static class ServerCommand
             }
         }
 
+        // Hvilke av installasjonens volumer som finnes, sjekkes før down: finnes ingen, er det ingen data å slette, og det sies.
+        if (await Installation.DataVolumesAsync(folder, ct) is not { } before)
+            return CliErrors.Write(false, "delete_unverified",
+                $"Whether the installation in {folder.Path} has data volumes could not be checked, so nothing was stopped or deleted.",
+                "Check that `docker volume ls` answers, and run `queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
+
         DockerResult down = await ServerDocker.ComposeToTerminalAsync(folder.Path, Installation.DeletingDataEnvironment, ct,
             "down", "--volumes", "--remove-orphans");
         if (down.ExitCode != 0)
             return CliErrors.Write(false, "delete_failed", "docker compose down --volumes failed.", null, status: null, ExitCodes.RuntimeError, "Error");
+        // down kjøres også når ingen volumer fantes, så det som kjørte i prosjektet, stoppes som før. Exit 0: en ny kjøring etter
+        // en vellykket sletting skal ikke feile i et skript.
+        if (before.There.Count == 0)
+        {
+            Console.WriteLine($"No data volumes were found for the installation in {folder.Path} as the project '{before.Project}', so no data was deleted." +
+                              KeptFiles(folder));
+            Console.WriteLine("If the installation was started under another project name, write COMPOSE_PROJECT_NAME=<name> in .env in the folder " +
+                              "and run `queuey server stop --delete-data` again.");
+            return ExitCodes.Success;
+        }
         // down ender med 0 også når et volum er i bruk og står igjen; dataene er slettet først når volumene er borte.
-        IReadOnlyList<string>? left = await Installation.VolumesLeftAsync(folder, ct);
+        IReadOnlyList<string>? left = (await Installation.DataVolumesAsync(folder, ct))?.There;
         if (left is null)
             return CliErrors.Write(false, "delete_unverified",
                 "docker compose down --volumes ended without an error, but whether the installation's volumes are gone could not be checked. " +
@@ -758,6 +774,18 @@ internal static class ServerCommand
                 File.Delete(folder.File(gone));
         Console.WriteLine($"Deleted the data. The folder {folder.Path} keeps its configuration; `queuey server start` makes a new, empty installation from it.");
         return ExitCodes.Success;
+    }
+
+    // De lokale filene som står i mappen, som en setning etter meldingen; tom når ingen står der.
+    private static string KeptFiles(ServerFolder folder)
+    {
+        string[] kept = new[] { ServerFolder.DeveloperFile, ServerFolder.AppKeyFile }.Where(f => File.Exists(folder.File(f))).ToArray();
+        return kept.Length switch
+        {
+            0 => "",
+            1 => $" {kept[0]} in the folder was kept.",
+            _ => $" {kept[0]} and {kept[1]} in the folder were kept.",
+        };
     }
 
     // ── upgrade ─────────────────────────────────────────────────────────
