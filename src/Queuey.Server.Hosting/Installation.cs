@@ -303,22 +303,11 @@ internal static class Installation
             throw ForeignVolumes(
                 $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
                 "so deleting the data could delete another project's volumes.");
-        if (!effective.TryGetProperty("volumes", out JsonElement volumes) || volumes.ValueKind != JsonValueKind.Object)
-            return;
-        foreach (JsonProperty volume in volumes.EnumerateObject())
-        {
-            if (volume.Value.ValueKind != JsonValueKind.Object)
-                continue;
-            if (volume.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind is JsonValueKind.True or JsonValueKind.Object)
-                continue;
-            // Uten name gir Compose volumet prosjektets navn foran nøkkelen.
-            string own = $"{project}_{volume.Name}";
-            string actual = volume.Value.TryGetProperty("name", out JsonElement name) && name.GetString() is { } given ? given : own;
-            if (actual != own)
+        foreach (var (key, actual) in RemovableVolumes(effective, project))
+            if (actual != $"{project}_{key}")
                 throw ForeignVolumes(
-                    $"The volume '{volume.Name}' of the installation in {folder.Path} is named '{actual}', not '{own}', " +
+                    $"The volume '{key}' of the installation in {folder.Path} is named '{actual}', not '{project}_{key}', " +
                     "so deleting the data could delete another project's volume.");
-        }
 
         QueueyConfigurationException ForeignVolumes(string why) => new(why + " Nothing was stopped or deleted.")
         {
@@ -326,6 +315,43 @@ internal static class Installation
                               $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
                               "`docker compose config` in the folder shows what Compose reads.",
         };
+    }
+
+    // Volumene down --volumes fjerner, med nøkkel og navn: alle i den effektive konfigurasjonen som ikke er external. Uten name
+    // gir Compose volumet prosjektets navn foran nøkkelen.
+    private static IEnumerable<(string Key, string Name)> RemovableVolumes(JsonElement effective, string project)
+    {
+        if (!effective.TryGetProperty("volumes", out JsonElement volumes) || volumes.ValueKind != JsonValueKind.Object)
+            yield break;
+        foreach (JsonProperty volume in volumes.EnumerateObject())
+        {
+            if (volume.Value.ValueKind != JsonValueKind.Object)
+                continue;
+            if (volume.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind is JsonValueKind.True or JsonValueKind.Object)
+                continue;
+            yield return (volume.Name, volume.Value.TryGetProperty("name", out JsonElement name) && name.GetString() is { } given ? given : $"{project}_{volume.Name}");
+        }
+    }
+
+    /// <summary>
+    /// After <c>docker compose down --volumes</c>: the installation's volumes that are still there, by name; empty when every
+    /// one is gone, and null when that could not be checked.
+    /// </summary>
+    // Compose ender med 0 også når et volum ikke kunne fjernes fordi en container utenfor prosjektet bruker det; det står da
+    // «Resource is still in use», og volumet står igjen (prøvd mot Compose 5.8, 2026-12-09). Så «Deleted the data.» skrives
+    // først når volumene er sjekket. Navnene kommer fra config, som vakten har godkjent, med samme miljø som down fikk.
+    public static async Task<IReadOnlyList<string>?> VolumesLeftAsync(ServerFolder folder, CancellationToken ct)
+    {
+        DockerResult config = await ServerDocker.ComposeAsync(folder.Path, DeletingDataEnvironment, ct, "config", "--format", "json");
+        if (config.ExitCode != 0)
+            return null;
+        DockerResult listed = await ServerDocker.DockerAsync(ct, "volume", "ls", "--quiet");
+        if (listed.ExitCode != 0)
+            return null;
+        var there = new HashSet<string>(listed.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
+        using JsonDocument effective = JsonDocument.Parse(config.Stdout);
+        string project = effective.RootElement.GetProperty("name").GetString()!;
+        return RemovableVolumes(effective.RootElement, project).Select(v => v.Name).Where(there.Contains).ToList();
     }
 
     // Prosjektets containere skal alle høre til denne mappen.

@@ -738,6 +738,20 @@ internal static class ServerCommand
             "down", "--volumes", "--remove-orphans");
         if (down.ExitCode != 0)
             return CliErrors.Write(false, "delete_failed", "docker compose down --volumes failed.", null, status: null, ExitCodes.RuntimeError, "Error");
+        // down ender med 0 også når et volum er i bruk og står igjen; dataene er slettet først når volumene er borte.
+        IReadOnlyList<string>? left = await Installation.VolumesLeftAsync(folder, ct);
+        if (left is null)
+            return CliErrors.Write(false, "delete_unverified",
+                "docker compose down --volumes ended without an error, but whether the installation's volumes are gone could not be checked. " +
+                $"{ServerFolder.DeveloperFile} and {ServerFolder.AppKeyFile} in the folder were kept.",
+                "See what is left with `docker volume ls`, and run `queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
+        if (left.Count > 0)
+            return CliErrors.Write(false, "volumes_remain",
+                $"docker compose down --volumes ended without an error, but these volumes of the installation in {folder.Path} are still there: " +
+                $"{string.Join(", ", left)}. A container outside the installation may still use them. " +
+                $"{ServerFolder.DeveloperFile} and {ServerFolder.AppKeyFile} in the folder were kept.",
+                $"See which containers use them with `docker ps -a --filter volume={left[0]}`, remove those, and run " +
+                "`queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
         // Personen og nøkkelen fantes bare i dataene som nå er borte.
         foreach (string gone in new[] { ServerFolder.DeveloperFile, ServerFolder.AppKeyFile })
             if (File.Exists(folder.File(gone)))

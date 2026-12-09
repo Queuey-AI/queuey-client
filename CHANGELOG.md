@@ -103,10 +103,16 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   skipped there, the command says so and points to `queuey server license`, and it exits 0.
 - `queuey server stop --delete-data` checked only that no other folder's containers were in the Compose project, but it
   deletes volumes. With `COMPOSE_PROJECT_NAME` set to another project in the shell, and that project's containers gone
-  but its volumes kept, it deleted the other project's volumes and said the data was deleted. It now deletes only when
-  Compose reads the folder as the project its `.env` names, every volume it would remove is named after that project, and
-  the environment sets no `COMPOSE_FILE` other than the one in `.env`. Otherwise it stops nothing, deletes nothing and
-  says why.
+  but its volumes kept, it deleted the other project's volumes and said the data was deleted. It now stops nothing,
+  deletes nothing and says why when `COMPOSE_FILE` or `COMPOSE_ENV_FILES` in the environment differs from `.env`; when
+  `COMPOSE_PROJECT_NAME` is set in the environment and `.env` names no project, as in a folder set up by hand; when `.env`
+  names a project (also as `export COMPOSE_PROJECT_NAME=…`) and Compose reads the folder as another; and when a volume
+  it would remove is not named after the project Compose reads the folder as. External volumes are not removed, and
+  are not checked.
+- `queuey server stop --delete-data` said the data was deleted, and deleted `developer.json` and `app-key.json`, whenever
+  `docker compose down --volumes` ended with 0, which it also does when a volume another container uses is left. It now
+  checks that the installation's volumes are gone first. When one is left, or it cannot check, it names what is left,
+  keeps the two files and exits with an error.
 
 ### Security
 

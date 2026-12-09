@@ -468,6 +468,53 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.Contains("shared-backups", _docker.DockerVolumes.Keys);
     }
 
+    // Prøvd mot Compose 5.8 (2026-12-09): et volum en container utenfor prosjektet bruker, blir stående, og down ender
+    // likevel med 0. Da er dataene ikke slettet, og developer.json og app-key.json beholdes.
+    [Fact]
+    public async Task Deleting_the_data_says_which_volumes_are_left_when_down_could_not_remove_them_and_keeps_the_local_files()
+    {
+        await Init();
+        string own = ServerFolder.ProjectNameFor(_dir);
+        VolumesOf(own);
+        _docker.InUse.Add($"{own}_secrets");
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Equal(
+            $"Error: docker compose down --volumes ended without an error, but these volumes of the installation in {_dir} are still there: " +
+            $"{own}_secrets. A container outside the installation may still use them. developer.json and app-key.json in the folder were kept.\n" +
+            $"  → See which containers use them with `docker ps -a --filter volume={own}_secrets`, remove those, and run " +
+            "`queuey server stop --delete-data` again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.Equal(new[] { $"{own}_secrets" }, VolumesLeft(own));
+        Assert.DoesNotContain("Deleted the data", run.Stdout);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "app-key.json")));
+    }
+
+    [Fact]
+    public async Task Deleting_the_data_keeps_the_local_files_when_it_cannot_check_that_the_volumes_are_gone()
+    {
+        await Init();
+        VolumesOf(ServerFolder.ProjectNameFor(_dir));
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        _docker.Fail.Add("volume ls --quiet");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Equal(
+            "Error: docker compose down --volumes ended without an error, but whether the installation's volumes are gone could not be checked. " +
+            "developer.json and app-key.json in the folder were kept.\n" +
+            "  → See what is left with `docker volume ls`, and run `queuey server stop --delete-data` again.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.DoesNotContain("Deleted the data", run.Stdout);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+    }
+
     // Security review 2026-12-08, andre runde: en mappe satt opp for hånd fra .env.example navngir ikke prosjektet i .env,
     // og der hoppet vakten over alt. Compose tar da prosjektet fra skallet (prøvd mot Compose 5.8), så det nektes.
     [Fact]
@@ -1539,7 +1586,7 @@ public sealed partial class ServerCommandTests : IDisposable
                 case "volume" when a.FirstOrDefault(x => x.StartsWith("label=com.docker.compose.project=", StringComparison.Ordinal)) is { } label:
                     return Done(0, string.Concat(DockerVolumes.Where(v => "label=com.docker.compose.project=" + v.Value == label).Select(v => v.Key + "\n")), "");
                 case "volume":
-                    return Done(0, string.Concat(DockerVolumes.Select(v => $"{v.Key}\t{v.Value}\n")), "");
+                    return Done(0, string.Concat(DockerVolumes.Keys.Select(v => v + "\n")), "");
                 default:
                     return Done(0, "", "");
             }
