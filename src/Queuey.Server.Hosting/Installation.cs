@@ -196,8 +196,14 @@ internal static class Installation
     /// Before anything that starts, stops or deletes: the folder's Compose project must be this folder's alone, and a folder
     /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. To start, the terms the package
     /// requires must be accepted too; that is checked before any Compose call. To stop, and to delete the data, they need not
-    /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>. To delete, Compose must also read the folder
-    /// as the project its <c>.env</c> names, and every volume it would remove must be named after that project.
+    /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>.
+    /// To start or upgrade a folder whose <c>.env</c> names its project, Compose must read the folder as that project, and
+    /// <c>COMPOSE_FILE</c> in the environment must not differ from <c>.env</c>.
+    /// To delete, in any folder: <c>COMPOSE_ENV_FILES</c> must not be set in the environment, and <c>COMPOSE_FILE</c> there
+    /// must not differ from <c>.env</c>; when <c>.env</c> names the project, Compose must read the folder as it, and when it
+    /// does not, <c>COMPOSE_PROJECT_NAME</c> must not be set in the environment. Every volume <c>down --volumes</c> would remove
+    /// must be named after the project Compose reads the folder as, and no container made from the folder may be in another
+    /// project.
     /// </summary>
     /// <returns>
     /// The project to give Compose with <c>-p</c> when it cannot read the folder and stop runs by the containers' labels; null
@@ -286,7 +292,8 @@ internal static class Installation
     // Sletting fjerner volumer, og et prosjekt kan ha volumer uten containere, så vakten over containerne holder ikke alene
     // (security review 2026-12-08, rettet før 1.0.1): med COMPOSE_PROJECT_NAME=myapp i skallet og myapp tatt ned uten -v slapp
     // vakten gjennom, og down --volumes slettet myapps volumer. Sjekkene, for alle mapper:
-    // - En av variablene over i miljøet nektes, når .env ikke har samme verdi. Unntaket er COMPOSE_PROJECT_NAME når .env
+    // - En av variablene over i miljøet nektes, når .env ikke har samme verdi; COMPOSE_ENV_FILES nektes alltid, for den
+    //   bestemmer om .env leses i det hele tatt. Unntaket er COMPOSE_PROJECT_NAME når .env
     //   navngir prosjektet: da sjekkes navnet Compose faktisk bruker, under. En mappe satt opp for hånd fra .env.example
     //   navngir ikke prosjektet, og der ville skallets navn eller fil bestemt alt (andre runde av reviewen).
     // - Navngir .env prosjektet, skal Compose lese mappen som det prosjektet.
@@ -301,7 +308,7 @@ internal static class Installation
                 continue;
             // Navnet fra skallet kan være installasjonens eget, når den ble startet med det (tredje runde av reviewen): da skal
             // rådet ikke bare si «fjern det», for uten det leser Compose mappen som et annet prosjekt og finner ingen av dataene.
-            if (folder.ComposeVariable(variable) != value)
+            if (variable == "COMPOSE_ENV_FILES" || folder.ComposeVariable(variable) != value)
                 throw ForeignVolumes(
                     $"{variable} is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
                     $"{folder.Path} sets itself, so deleting the data could delete another project's volumes or leave the installation's own.",
@@ -369,7 +376,7 @@ internal static class Installation
 
         static QueueyConfigurationException ForeignProject(string why) => new(why + " Nothing was started or changed.")
         {
-            SuggestedAction = "Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, and run the command again. " +
+            SuggestedAction = "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, and run the command again. " +
                               "`docker compose config` in the folder shows what Compose reads.",
         };
     }

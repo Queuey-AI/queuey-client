@@ -609,6 +609,76 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.DoesNotContain("Deleted the data", second.Stdout);
     }
 
+    // Som Compose: linjene leses i rekkefølge, og den siste vinner, med eller uten export.
+    [Fact]
+    public void A_variable_in_env_is_the_last_line_for_it_with_or_without_export()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllLines(Path.Combine(_dir, ".env"), new[] { "export X=a", "X=b", "export X=c" });
+
+        Assert.Equal("c", new ServerFolder(_dir).ComposeVariable("X"));
+        File.WriteAllLines(Path.Combine(_dir, ".env"), new[] { "export X=a", "X=b" });
+        Assert.Equal("b", new ServerFolder(_dir).ComposeVariable("X"));
+    }
+
+    // COMPOSE_ENV_FILES bestemmer om .env leses i det hele tatt, så den nektes ved sletting også når .env har samme verdi.
+    [Fact]
+    public async Task Deleting_the_data_refuses_compose_env_files_in_the_environment_even_when_env_has_the_same_value()
+    {
+        await Init();
+        File.AppendAllText(Path.Combine(_dir, ".env"), "COMPOSE_ENV_FILES=/home/someone/myapp/.env\n");
+        _environment["COMPOSE_ENV_FILES"] = "/home/someone/myapp/.env";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(EnvironmentRefusal("COMPOSE_ENV_FILES"), run.Stderr.Replace("\r\n", "\n").Trim());
+        AssertNothingDeleted(run);
+    }
+
+    [Fact]
+    public async Task Deleting_the_data_keeps_the_local_files_when_compose_cannot_read_the_folder_after_down()
+    {
+        await Init();
+        VolumesOf(ServerFolder.ProjectNameFor(_dir));
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
+        _docker.FailAfterDown.Add("compose config --format json");
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.StartsWith(
+            "Error: docker compose down --volumes ended without an error, but whether the installation's volumes are gone could not be checked. " +
+            "developer.json and app-key.json in the folder were kept.\n",
+            run.Stderr.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("Deleted the data", run.Stdout);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "app-key.json")));
+    }
+
+    // Start leser prosjektnavnet også fra «export COMPOSE_PROJECT_NAME=…», som Compose.
+    [Fact]
+    public async Task Start_reads_the_project_name_from_an_export_line_in_env()
+    {
+        await Init();
+        string own = ServerFolder.ProjectNameFor(_dir), envFile = Path.Combine(_dir, ".env");
+        File.WriteAllLines(envFile, File.ReadAllLines(envFile).Select(l => l.StartsWith("COMPOSE_PROJECT_NAME=", StringComparison.Ordinal) ? "export " + l : l));
+        _environment["COMPOSE_PROJECT_NAME"] = "myapp";
+
+        var refused = await Run("server", "start", "--dir", _dir);
+        _environment.Remove("COMPOSE_PROJECT_NAME");
+        var api = new FakeQueuey(me: "{}", tenants: """[{"publicId":"ten_1","queues":[]}]""");
+        _docker.Ps = Ps(("server", "running", "healthy", 0), ("migrate", "exited", "", 0));
+        var started = await CliHarness.RunAsync(() => CliEntry.RunAsync(new[] { "server", "start", "--dir", _dir, "--no-test" }), api.Handler);
+
+        Assert.Equal(ExitCodes.Configuration, refused.Exit);
+        Assert.Contains($"as the project 'myapp', but its .env names '{own}', so starting it", refused.Stderr);
+        Assert.DoesNotContain("Docker Compose reads the installation", started.Stderr);
+        Assert.Contains("compose up -d", _docker.Calls);
+        Assert.Contains((own, _dir), _docker.Containers);
+    }
+
     // Security review 2026-12-08, andre runde: en mappe satt opp for hånd fra .env.example navngir ikke prosjektet i .env,
     // og der hoppet vakten over alt. Compose tar da prosjektet fra skallet (prøvd mot Compose 5.8), så det nektes.
     [Fact]
@@ -703,7 +773,7 @@ public sealed partial class ServerCommandTests : IDisposable
                 $"Config error: Docker Compose reads the installation in {_dir} as the project 'myapp', but its .env names " +
                 $"'{ServerFolder.ProjectNameFor(_dir)}', so starting it could use another project's containers and volumes. " +
                 "Nothing was started or changed.\n" +
-                "  → Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, and run the command again. " +
+                "  → Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, and run the command again. " +
                 "`docker compose config` in the folder shows what Compose reads.",
                 run.Stderr.Replace("\r\n", "\n").Trim());
         }

@@ -104,20 +104,21 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 - `queuey server stop --delete-data` checked only that no other folder's containers were in the Compose project, but it
   deletes volumes. With `COMPOSE_PROJECT_NAME` set to another project in the shell, and that project's containers gone
   but its volumes kept, it deleted the other project's volumes and said the data was deleted. It now stops nothing,
-  deletes nothing and says why when `COMPOSE_FILE` or `COMPOSE_ENV_FILES` in the environment differs from `.env`; when
-  `COMPOSE_PROJECT_NAME` is set in the environment and `.env` names no project, as in a folder set up by hand; when `.env`
-  names a project (also as `export COMPOSE_PROJECT_NAME=…`) and Compose reads the folder as another; and when a volume
-  it would remove is not named after the project Compose reads the folder as. External volumes are not removed, and
-  are not checked. It also refuses when the folder has containers in another Compose project than the one Compose
-  reads it as now, as when a folder set up by hand was started with `COMPOSE_PROJECT_NAME` in the environment.
+  deletes nothing and says why when `COMPOSE_ENV_FILES` is set in the environment, or `COMPOSE_FILE` there differs from
+  `.env`; when `COMPOSE_PROJECT_NAME` is set in the environment and `.env` names no project, as in a folder set up by
+  hand; when `.env` names a project (also as `export COMPOSE_PROJECT_NAME=…`) and Compose reads the folder as another;
+  and when a volume it would remove is not named after the project Compose reads the folder as. External volumes are
+  not removed, and are not checked. It also refuses when the folder has containers in another Compose project than the
+  one Compose reads it as now, as when a folder set up by hand was started with `COMPOSE_PROJECT_NAME` in the
+  environment.
 - `queuey server stop --delete-data` said the data was deleted when none of the installation's volumes were there, as
   when Compose read the folder as another project than the installation ran as. It now checks which volumes are there
   before `docker compose down`. When none is, it still runs `down`, says that no data was deleted, keeps
   `developer.json` and `app-key.json`, and exits with 0. When it cannot check, it stops and deletes nothing.
 - `queuey server stop --delete-data` said the data was deleted, and deleted `developer.json` and `app-key.json`, whenever
   `docker compose down --volumes` ended with 0, which it also does when a volume another container uses is left. It now
-  checks that the installation's volumes are gone first. When one is left, or it cannot check, it names what is left,
-  keeps the two files and exits with an error.
+  checks that the installation's volumes are gone first. When one is left, it names what is left, keeps the two files
+  and exits with an error. When it cannot check, it says so, keeps the two files and exits with an error.
 - `queuey server start` and `upgrade`, and `QueueyServer.EnsureRunningAsync`, used another Compose project when
   `COMPOSE_PROJECT_NAME` in the environment named one, so they could start containers on that project's volumes. In a
   folder whose `.env` names its project, as `init` writes it, they now start nothing and say why when Compose reads the
