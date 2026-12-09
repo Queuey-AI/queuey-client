@@ -196,7 +196,8 @@ internal static class Installation
     /// Before anything that starts, stops or deletes: the folder's Compose project must be this folder's alone, and a folder
     /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. To start, the terms the package
     /// requires must be accepted too; that is checked before any Compose call. To stop, and to delete the data, they need not
-    /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>.
+    /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>. To delete, Compose must also read the folder
+    /// as the project its <c>.env</c> names, and every volume it would remove must be named after that project.
     /// </summary>
     /// <returns>
     /// The project to give Compose with <c>-p</c> when it cannot read the folder and stop runs by the containers' labels; null
@@ -241,7 +242,10 @@ internal static class Installation
             };
         }
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
-        await RequireOwnProjectAsync(folder, effective.RootElement.GetProperty("name").GetString()!, ct);
+        string project = effective.RootElement.GetProperty("name").GetString()!;
+        if (purpose == GuardFor.DeletingData)
+            RequireOwnVolumes(folder, project, effective.RootElement);
+        await RequireOwnProjectAsync(folder, project, ct);
 
         if (folder.State is null)
             return null;
@@ -268,6 +272,51 @@ internal static class Installation
         if (folder.ComposeProjectName is not { } named || !ProjectNameShape.IsMatch(named))
             return null;
         return ProcessVariable("COMPOSE_PROJECT_NAME") is { } inherited && inherited != named ? null : named;
+    }
+
+    // Sletting fjerner volumer, og et prosjekt kan ha volumer uten containere, så vakten over containerne holder ikke alene
+    // (security review 2026-12-08, rettet før 1.0.1): med COMPOSE_PROJECT_NAME=myapp i skallet og myapp tatt ned uten -v slapp
+    // vakten gjennom, og down --volumes slettet myapps volumer. Prosjektet Compose leser mappen som, skal være det .env
+    // navngir, og hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>. Det dekker skallets
+    // COMPOSE_PROJECT_NAME og en override eller COMPOSE_FILE med volumes.<x>.name. En COMPOSE_FILE fra skallet nektes også:
+    // Compose tar da prosjektnavnet fra .env, men volumene fra en annen fil, så down kunne latt installasjonens egne stå
+    // mens CLI-en sa at dataene var slettet. En mappe uten navnet i .env (satt opp for hånd) sjekkes som før.
+    private static void RequireOwnVolumes(ServerFolder folder, string project, JsonElement effective)
+    {
+        if (folder.ComposeProjectName is not { } named)
+            return;
+        if (ProcessVariable("COMPOSE_FILE") is { Length: > 0 } files
+            && !(ServerFolder.ReadEnv(folder.File(ServerFolder.EnvFileName)).TryGetValue("COMPOSE_FILE", out string? inEnv) && inEnv == files))
+            throw ForeignVolumes(
+                $"COMPOSE_FILE is set in the environment this command runs in, so Docker Compose does not read the installation in {folder.Path} " +
+                "from its own files, and deleting the data could delete another project's volumes or leave the installation's own.");
+        if (project != named)
+            throw ForeignVolumes(
+                $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
+                "so deleting the data could delete another project's volumes.");
+        if (!effective.TryGetProperty("volumes", out JsonElement volumes) || volumes.ValueKind != JsonValueKind.Object)
+            return;
+        foreach (JsonProperty volume in volumes.EnumerateObject())
+        {
+            if (volume.Value.ValueKind != JsonValueKind.Object)
+                continue;
+            if (volume.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind is JsonValueKind.True or JsonValueKind.Object)
+                continue;
+            // Uten name gir Compose volumet prosjektets navn foran nøkkelen.
+            string own = $"{named}_{volume.Name}";
+            string actual = volume.Value.TryGetProperty("name", out JsonElement name) && name.GetString() is { } given ? given : own;
+            if (actual != own)
+                throw ForeignVolumes(
+                    $"The volume '{volume.Name}' of the installation in {folder.Path} is named '{actual}', not '{own}', " +
+                    "so deleting the data could delete another project's volume.");
+        }
+
+        QueueyConfigurationException ForeignVolumes(string why) => new(why + " Nothing was stopped or deleted.")
+        {
+            SuggestedAction = "Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, check that .env and " +
+                              $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
+                              "`docker compose config` in the folder shows what Compose reads.",
+        };
     }
 
     // Prosjektets containere skal alle høre til denne mappen.

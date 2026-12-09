@@ -99,6 +99,12 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 - `queuey server start` and `queuey server upgrade` ended with an error on a frozen installation, although the
   installation ran: a frozen installation refuses the change that sets the queue to deliver. The test delivery is now
   skipped there, the command says so and points to `queuey server license`, and it exits 0.
+- `queuey server stop --delete-data` checked only that no other folder's containers were in the Compose project, but it
+  deletes volumes. With `COMPOSE_PROJECT_NAME` set to another project in the shell, and that project's containers gone
+  but its volumes kept, it deleted the other project's volumes and said the data was deleted. It now deletes only when
+  Compose reads the folder as the project its `.env` names, every volume it would remove is named after that project, and
+  the environment sets no `COMPOSE_FILE` other than the one in `.env`. Otherwise it stops nothing, deletes nothing and
+  says why.
 
 ### Security
 

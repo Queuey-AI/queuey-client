@@ -322,6 +322,107 @@ public sealed partial class ServerCommandTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_dir, "compose.yaml")));
     }
 
+    [Fact]
+    public async Task Deleting_the_data_removes_only_this_installations_volumes_and_not_another_installations()
+    {
+        string other = Path.Combine(_root, "other");
+        Assert.Equal(ExitCodes.Success, (await Run("server", "init", "--version", "1.0.0", "--dir", other, "--accept-terms", "selfhost-1.0")).Exit);
+        await Init();
+        string project = ServerFolder.ProjectNameFor(_dir);
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { $"{project}_postgres", $"{project}_redis", $"{project}_secrets" }, _docker.VolumesRemoved);
+        Assert.DoesNotContain(_docker.VolumesRemoved, v => v.StartsWith(ServerFolder.ProjectNameFor(other), StringComparison.Ordinal));
+        Assert.Contains("Deleted the data.", run.Stdout);
+    }
+
+    // Security review 2026-12-08, rettet før 1.0.1: vakten så bare på containere, men down --volumes sletter volumer. Med
+    // COMPOSE_PROJECT_NAME=myapp i skallet (fra direnv, for eksempel) og myapp tatt ned uten -v, slik at bare volumene står
+    // igjen, slettet stop --delete-data myapps volumer, sa «Deleted the data.» og slettet developer.json og app-key.json.
+    [Fact]
+    public async Task Deleting_the_data_refuses_when_the_environment_names_another_project_that_has_volumes_and_no_containers()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        File.WriteAllText(Path.Combine(_dir, "app-key.json"), "{}");
+        _environment["COMPOSE_PROJECT_NAME"] = "myapp";
+        _docker.Owners = "";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.Equal(
+            $"Config error: Docker Compose reads the installation in {_dir} as the project 'myapp', but its .env names " +
+            $"'{ServerFolder.ProjectNameFor(_dir)}', so deleting the data could delete another project's volumes. Nothing was stopped or deleted.\n" +
+            "  → Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, check that .env and " +
+            "compose.override.yaml in the folder name no other project or volume, and run the command again. " +
+            "`docker compose config` in the folder shows what Compose reads.",
+            run.Stderr.Replace("\r\n", "\n").Trim());
+        Assert.Empty(_docker.VolumesRemoved);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal) || c.Contains(" stop", StringComparison.Ordinal));
+        Assert.DoesNotContain("Deleted the data", run.Stdout);
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+        Assert.True(File.Exists(Path.Combine(_dir, "app-key.json")));
+    }
+
+    // Et volum med eget name (fra en override, eller fra en COMPOSE_FILE som peker et annet sted) er ikke installasjonens,
+    // selv når prosjektet er det.
+    [Fact]
+    public async Task Deleting_the_data_refuses_when_a_volume_is_named_after_another_project()
+    {
+        await Init();
+        string project = ServerFolder.ProjectNameFor(_dir);
+        _docker.Config = $$"""{"name":"{{project}}","volumes":{"postgres":{"name":"myapp_postgres"},"secrets":{"name":"{{project}}_secrets"} } }""";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.StartsWith(
+            $"Config error: The volume 'postgres' of the installation in {_dir} is named 'myapp_postgres', not '{project}_postgres', " +
+            "so deleting the data could delete another project's volume. Nothing was stopped or deleted.\n",
+            run.Stderr.Replace("\r\n", "\n"));
+        Assert.Empty(_docker.VolumesRemoved);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+    }
+
+    // Med COMPOSE_FILE fra skallet tar Compose prosjektnavnet fra .env, men volumene fra den andre filen: down kunne latt
+    // installasjonens egne volumer stå og likevel meldt at dataene var slettet.
+    [Fact]
+    public async Task Deleting_the_data_refuses_when_the_environment_sets_compose_file()
+    {
+        await Init();
+        File.WriteAllText(Path.Combine(_dir, "developer.json"), "{}");
+        _environment["COMPOSE_FILE"] = "/home/someone/myapp/compose.yaml";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Configuration, run.Exit);
+        Assert.StartsWith(
+            $"Config error: COMPOSE_FILE is set in the environment this command runs in, so Docker Compose does not read the installation in {_dir} " +
+            "from its own files, and deleting the data could delete another project's volumes or leave the installation's own. " +
+            "Nothing was stopped or deleted.\n",
+            run.Stderr.Replace("\r\n", "\n"));
+        Assert.Empty(_docker.VolumesRemoved);
+        Assert.DoesNotContain(_docker.Calls, c => c.Contains("down", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_dir, "developer.json")));
+    }
+
+    // down --volumes fjerner ikke et external volum, så navnet på det stopper ikke slettingen.
+    [Fact]
+    public async Task Deleting_the_data_is_not_refused_for_an_external_volume_with_another_name()
+    {
+        await Init();
+        string project = ServerFolder.ProjectNameFor(_dir);
+        _docker.Config = $$"""{"name":"{{project}}","volumes":{"postgres":{"name":"{{project}}_postgres"},"shared":{"name":"shared-backups","external":true} } }""";
+
+        var run = await Run("server", "stop", "--delete-data", "--yes", "--dir", _dir);
+
+        Assert.Equal(ExitCodes.Success, run.Exit);
+        Assert.Equal(new[] { $"{project}_postgres" }, _docker.VolumesRemoved);
+    }
+
     // ── upgrade ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -1190,7 +1291,16 @@ public sealed partial class ServerCommandTests : IDisposable
         public Dictionary<string, int> ExitWith { get; } = new(StringComparer.Ordinal);
         public bool Missing { get; set; }
         public string Ps { get; set; } = "";
-        public string Config { get; set; } = LoopbackConfig;
+
+        /// <summary>
+        /// What <c>compose config</c> answers. Null answers as Compose reads the folder: the project from <c>-p</c>, else
+        /// COMPOSE_PROJECT_NAME in the call's or the process's environment, else in <c>.env</c>, else the package's
+        /// <c>queuey</c>; every port on 127.0.0.1, and the package's three volumes named after the project.
+        /// </summary>
+        public string? Config { get; set; }
+
+        /// <summary>The volumes <c>down --volumes</c> removed: every volume in the effective configuration that is not external.</summary>
+        public List<string> VolumesRemoved { get; } = new();
         public string Owners { get; set; } = "";
         public string Volumes { get; set; } = "";
         public string AdminPassword { get; set; } = "adm1n-only-in-the-volume";
@@ -1201,7 +1311,6 @@ public sealed partial class ServerCommandTests : IDisposable
         /// <summary>When set, the license command waits for this before it answers, as a server that hangs.</summary>
         public Func<CancellationToken, Task>? LicenseDelay { get; set; }
 
-        public const string LoopbackConfig = """{"name":"queuey-x","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"8080"}]},"console":{"ports":[{"host_ip":"127.0.0.1","published":"3000"}]}}}""";
 
         public async Task<DockerResult> RunAsync(DockerCall call, CancellationToken ct)
         {
@@ -1254,7 +1363,10 @@ public sealed partial class ServerCommandTests : IDisposable
                 case "compose" when a.Length > 1 && a[1] == "ps":
                     return Done(0, Ps, "");
                 case "compose" when a.Length > 1 && a[1] == "config":
-                    return Done(0, Config, "");
+                    return Done(0, Config ?? Effective(call), "");
+                case "compose" when a.Contains("down") && a.Contains("--volumes"):
+                    VolumesRemoved.AddRange(RemovableVolumes(Config ?? Effective(call)));
+                    return Done(0, "", "");
                 case "compose" when a.Length > 1 && a[1] == "exec" && a.Contains("license"):
                     return License;
                 case "compose" when a.Contains("cat"):
@@ -1269,6 +1381,33 @@ public sealed partial class ServerCommandTests : IDisposable
         }
 
         private static DockerResult Done(int exit, string stdout, string stderr) => new(exit, stdout, stderr);
+
+        // Prosjektnavnet slik Compose velger det: -p, så miljøet (kallets eget før prosessens), så .env, så pakkens name.
+        private static string Effective(DockerCall call)
+        {
+            string? project = call.Args.Count > 2 && call.Args[1] == "-p" ? call.Args[2]
+                : call.Environment?.GetValueOrDefault("COMPOSE_PROJECT_NAME")
+                  ?? Installation.ProcessVariable("COMPOSE_PROJECT_NAME")
+                  ?? (call.WorkingDirectory is { } folder ? new ServerFolder(folder).ComposeProjectName : null)
+                  ?? "queuey";
+            return $$"""
+                {"name":"{{project}}","services":{"server":{"ports":[{"host_ip":"127.0.0.1","published":"8080"}]},"console":{"ports":[{"host_ip":"127.0.0.1","published":"3000"}] } },
+                 "volumes":{"postgres":{"name":"{{project}}_postgres"},"redis":{"name":"{{project}}_redis"},"secrets":{"name":"{{project}}_secrets"} } }
+                """;
+        }
+
+        // Som down --volumes: de navngitte volumene som ikke er external; et volum uten name heter <prosjekt>_<nøkkel>.
+        private static IEnumerable<string> RemovableVolumes(string config)
+        {
+            using JsonDocument effective = JsonDocument.Parse(config);
+            string project = effective.RootElement.GetProperty("name").GetString()!;
+            if (!effective.RootElement.TryGetProperty("volumes", out JsonElement volumes))
+                return Array.Empty<string>();
+            return volumes.EnumerateObject()
+                .Where(v => !(v.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind == JsonValueKind.True))
+                .Select(v => v.Value.TryGetProperty("name", out JsonElement name) ? name.GetString()! : $"{project}_{v.Name}")
+                .ToList();
+        }
 
         // ps, stop, down og logs, med prosjektet gitt med -p eller navngitt i .env.
         private static bool LabelBased(IReadOnlyList<string> args, string folder)
