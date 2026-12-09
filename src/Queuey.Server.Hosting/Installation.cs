@@ -274,23 +274,32 @@ internal static class Installation
         return ProcessVariable("COMPOSE_PROJECT_NAME") is { } inherited && inherited != named ? null : named;
     }
 
+    // Variablene i prosessens miljø som får Compose til å lese noe annet enn mappens egne filer og .env (prøvd mot Compose 5.8,
+    // 2026-12-09): COMPOSE_PROJECT_NAME vinner over .env, COMPOSE_FILE gir en annen mappes fil, og COMPOSE_ENV_FILES erstatter .env.
+    private static readonly string[] ComposeSourceVariables = { "COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_ENV_FILES" };
+
     // Sletting fjerner volumer, og et prosjekt kan ha volumer uten containere, så vakten over containerne holder ikke alene
     // (security review 2026-12-08, rettet før 1.0.1): med COMPOSE_PROJECT_NAME=myapp i skallet og myapp tatt ned uten -v slapp
-    // vakten gjennom, og down --volumes slettet myapps volumer. Prosjektet Compose leser mappen som, skal være det .env
-    // navngir, og hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>. Det dekker skallets
-    // COMPOSE_PROJECT_NAME og en override eller COMPOSE_FILE med volumes.<x>.name. En COMPOSE_FILE fra skallet nektes også:
-    // Compose tar da prosjektnavnet fra .env, men volumene fra en annen fil, så down kunne latt installasjonens egne stå
-    // mens CLI-en sa at dataene var slettet. En mappe uten navnet i .env (satt opp for hånd) sjekkes som før.
+    // vakten gjennom, og down --volumes slettet myapps volumer. Sjekkene, for alle mapper:
+    // - En av variablene over i miljøet nektes, når .env ikke har samme verdi. Unntaket er COMPOSE_PROJECT_NAME når .env
+    //   navngir prosjektet: da sjekkes navnet Compose faktisk bruker, under. En mappe satt opp for hånd fra .env.example
+    //   navngir ikke prosjektet, og der ville skallets navn eller fil bestemt alt (andre runde av reviewen).
+    // - Navngir .env prosjektet, skal Compose lese mappen som det prosjektet.
+    // - Hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>, med prosjektet config gir. Det
+    //   dekker en override med volumes.<x>.name.
     private static void RequireOwnVolumes(ServerFolder folder, string project, JsonElement effective)
     {
-        if (folder.ComposeProjectName is not { } named)
-            return;
-        if (ProcessVariable("COMPOSE_FILE") is { Length: > 0 } files
-            && !(ServerFolder.ReadEnv(folder.File(ServerFolder.EnvFileName)).TryGetValue("COMPOSE_FILE", out string? inEnv) && inEnv == files))
-            throw ForeignVolumes(
-                $"COMPOSE_FILE is set in the environment this command runs in, so Docker Compose does not read the installation in {folder.Path} " +
-                "from its own files, and deleting the data could delete another project's volumes or leave the installation's own.");
-        if (project != named)
+        string? named = folder.ComposeProjectName;
+        foreach (string variable in ComposeSourceVariables)
+        {
+            if (ProcessVariable(variable) is not { Length: > 0 } value || (variable == "COMPOSE_PROJECT_NAME" && named is not null))
+                continue;
+            if (folder.ComposeVariable(variable) != value)
+                throw ForeignVolumes(
+                    $"{variable} is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
+                    $"{folder.Path} sets itself, so deleting the data could delete another project's volumes or leave the installation's own.");
+        }
+        if (named is not null && project != named)
             throw ForeignVolumes(
                 $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
                 "so deleting the data could delete another project's volumes.");
@@ -303,7 +312,7 @@ internal static class Installation
             if (volume.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind is JsonValueKind.True or JsonValueKind.Object)
                 continue;
             // Uten name gir Compose volumet prosjektets navn foran nøkkelen.
-            string own = $"{named}_{volume.Name}";
+            string own = $"{project}_{volume.Name}";
             string actual = volume.Value.TryGetProperty("name", out JsonElement name) && name.GetString() is { } given ? given : own;
             if (actual != own)
                 throw ForeignVolumes(
@@ -313,7 +322,7 @@ internal static class Installation
 
         QueueyConfigurationException ForeignVolumes(string why) => new(why + " Nothing was stopped or deleted.")
         {
-            SuggestedAction = "Unset COMPOSE_PROJECT_NAME and COMPOSE_FILE in the environment this command runs in, check that .env and " +
+            SuggestedAction = "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, check that .env and " +
                               $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
                               "`docker compose config` in the folder shows what Compose reads.",
         };

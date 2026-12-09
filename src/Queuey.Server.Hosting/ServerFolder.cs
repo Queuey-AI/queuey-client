@@ -129,9 +129,25 @@ internal sealed class ServerFolder
            && Unquoted(v) is { Length: > 0 } accepted ? accepted : null;
 
     /// <summary>The Compose project <c>.env</c> names (<c>COMPOSE_PROJECT_NAME</c>), as init writes it; null when it names none.</summary>
-    public string? ComposeProjectName
-        => System.IO.File.Exists(File(EnvFileName)) && ReadEnv(File(EnvFileName)).TryGetValue("COMPOSE_PROJECT_NAME", out string? v)
-           && Unquoted(v) is { Length: > 0 } name ? name : null;
+    public string? ComposeProjectName => ComposeVariable("COMPOSE_PROJECT_NAME");
+
+    /// <summary>
+    /// A variable in <c>.env</c> as Compose reads it: also as <c>export NAME=value</c>, and without one pair of surrounding
+    /// quotes; null when it is not there or empty.
+    /// </summary>
+    // Compose godtar export-formen (prøvd mot Compose 5.8, 2026-12-09); før det leste vakten ikke prosjektnavnet da, og sjekket
+    // ingenting ved sletting.
+    internal string? ComposeVariable(string name)
+    {
+        if (!System.IO.File.Exists(File(EnvFileName)))
+            return null;
+        string? value = null;
+        foreach (var (key, v) in ReadEnv(File(EnvFileName)))
+            if (key == name || (key.StartsWith("export", StringComparison.Ordinal) && key.Length > 6 && char.IsWhiteSpace(key[6])
+                                && key.Substring(6).Trim() == name))
+                value = v;
+        return value is not null && Unquoted(value) is { Length: > 0 } unquoted ? unquoted : null;
+    }
 
     private static string Unquoted(string value)
         => value.Length >= 2 && value[0] is '"' or '\'' && value[value.Length - 1] == value[0] ? value.Substring(1, value.Length - 2) : value;
