@@ -801,8 +801,9 @@ SERVER
                  When the package requires the Queuey Self-Hosted License Terms (its terms-version
                  file names the version, such as selfhost-1.0), init asks first, before it writes
                  anything: it names the version and https://queuey.ai/legal/self-hosted, and only
-                 typing accept accepts them; anything else sets nothing up. Accepted, .env gets
-                 QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
+                 typing accept accepts them. Anything else stops init with ""Queuey Self-Hosted
+                 License Terms (<terms>) were not accepted. Queuey was not set up."" and says how
+                 to accept them. Accepted, .env gets QUEUEY_ACCEPT_TERMS=<terms>. Without a terminal, --accept-terms <terms> must name
                  the version the package requires. Otherwise, init does not complete. A lock file
                  may remain in the user's home directory. The acceptance stays in the
                  installation and is not sent to Queuey. A package without terms-version (1.0.0,

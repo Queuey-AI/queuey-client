@@ -169,7 +169,9 @@ Queuey Self-Hosted is licensed under the Queuey Self-Hosted License Terms, versi
 Type accept to accept them for this installation:
 ```
 
-Only the word `accept` accepts them. Enter alone, or anything else, sets nothing up.
+Only the word `accept` accepts them. Enter alone, or anything else, stops init with
+"Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Queuey was not set
+up." and says how to accept them.
 Accepted, `.env` gets `QUEUEY_ACCEPT_TERMS=selfhost-1.0`, and the installation records
 the acceptance in its own database the first time it starts: its id, the version and
 the time in UTC. Nothing is sent to Queuey. `queuey server status` shows the version
