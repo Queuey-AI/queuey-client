@@ -199,11 +199,10 @@ internal static class Installation
     /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>.
     /// To start or upgrade a folder whose <c>.env</c> names its project, Compose must read the folder as that project, and
     /// <c>COMPOSE_FILE</c> in the environment must not differ from <c>.env</c>.
-    /// To delete, in any folder: <c>COMPOSE_ENV_FILES</c> must not be set in the environment, and <c>COMPOSE_FILE</c> there
-    /// must not differ from <c>.env</c>; when <c>.env</c> names the project, Compose must read the folder as it, and when it
-    /// does not, <c>COMPOSE_PROJECT_NAME</c> must not be set in the environment. Every volume <c>down --volumes</c> would remove
-    /// must be named after the project Compose reads the folder as, and no container made from the folder may be in another
-    /// project.
+    /// To delete: <c>COMPOSE_ENV_FILES</c> must not be set in the environment, and <c>COMPOSE_FILE</c> there must not differ
+    /// from <c>.env</c>; <c>.env</c> must name the project, and Compose must read the folder as it. Every volume
+    /// <c>down --volumes</c> would remove must be named after that project, and no container made from the folder may be in
+    /// another project.
     /// </summary>
     /// <returns>
     /// The project to give Compose with <c>-p</c> when it cannot read the folder and stop runs by the containers' labels; null
@@ -291,14 +290,16 @@ internal static class Installation
 
     // Sletting fjerner volumer, og et prosjekt kan ha volumer uten containere, så vakten over containerne holder ikke alene
     // (security review 2026-12-08, rettet før 1.0.1): med COMPOSE_PROJECT_NAME=myapp i skallet og myapp tatt ned uten -v slapp
-    // vakten gjennom, og down --volumes slettet myapps volumer. Sjekkene, for alle mapper:
+    // vakten gjennom, og down --volumes slettet myapps volumer. Sjekkene:
     // - En av variablene over i miljøet nektes, når .env ikke har samme verdi; COMPOSE_ENV_FILES nektes alltid, for den
-    //   bestemmer om .env leses i det hele tatt. Unntaket er COMPOSE_PROJECT_NAME når .env
-    //   navngir prosjektet: da sjekkes navnet Compose faktisk bruker, under. En mappe satt opp for hånd fra .env.example
-    //   navngir ikke prosjektet, og der ville skallets navn eller fil bestemt alt (andre runde av reviewen).
-    // - Navngir .env prosjektet, skal Compose lese mappen som det prosjektet.
-    // - Hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>, med prosjektet config gir. Det
-    //   dekker en override med volumes.<x>.name.
+    //   bestemmer om .env leses i det hele tatt. Unntaket er COMPOSE_PROJECT_NAME når .env navngir prosjektet: da sjekkes
+    //   navnet Compose faktisk bruker, under.
+    // - .env skal navngi prosjektet (vedtatt 2026-12-10). init har skrevet navnet siden 1.0.0; en mappe satt opp for hånd fra
+    //   .env.example har det ikke, og der kan ingen si sikkert hvilket prosjekt installasjonen kjører som: uten navnet leste
+    //   Compose den som pakkens queuey, og down fant ingenting eller en annen mappes data (tredje runde av reviewen).
+    // - Compose skal lese mappen som prosjektet .env navngir.
+    // - Hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>. Det dekker en override med
+    //   volumes.<x>.name.
     private static void RequireOwnVolumes(ServerFolder folder, string project, JsonElement effective)
     {
         string? named = folder.ComposeProjectName;
@@ -318,7 +319,16 @@ internal static class Installation
                           "`docker compose config` in the folder shows what Compose reads."
                         : null);
         }
-        if (named is not null && project != named)
+        if (named is null)
+            throw new QueueyConfigurationException(
+                $"The installation in {folder.Path} does not name its Docker Compose project in .env, so which volumes belong to it cannot be " +
+                "determined. Nothing was stopped or deleted.")
+            {
+                SuggestedAction = $"Write COMPOSE_PROJECT_NAME=<name> in the .env file in {folder.Path}, using the project name the installation runs as, " +
+                                  "then run the command again. Run " +
+                                  $"`docker ps -a --filter label=com.docker.compose.project.working_dir={folder.Path}` to see which project its containers belong to.",
+            };
+        if (project != named)
             throw ForeignVolumes(
                 $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
                 "so deleting the data could delete another project's volumes.");
@@ -330,16 +340,17 @@ internal static class Installation
 
         QueueyConfigurationException ForeignVolumes(string why, string? action = null) => new(why + " Nothing was stopped or deleted.")
         {
-            SuggestedAction = action ?? "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, check that .env and " +
-                              $"{ServerFolder.OverrideFile} in the folder name no other project or volume, and run the command again. " +
-                              "`docker compose config` in the folder shows what Compose reads.",
+            SuggestedAction = action ?? "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in. " +
+                              $"Check that the .env and {ServerFolder.OverrideFile} files in {folder.Path} refer only to this installation and its volumes, " +
+                              "then run the command again. " +
+                              $"Run `docker compose config` in {folder.Path} to see the configuration Docker Compose will use.",
         };
     }
 
     // Containere Compose har laget fra denne mappen, i et annet prosjekt enn det config gir nå: installasjonen kjører som det
-    // prosjektet, og down ville bommet på volumene dens (tredje runde av reviewen). En mappe satt opp for hånd og startet med
-    // COMPOSE_PROJECT_NAME=mine i skallet leses uten variabelen som pakkens queuey; down fant da ingenting og endte med 0.
-    // working_dir-etiketten er mappen også når navnet kom fra skallet (prøvd mot Compose 5.8, 2026-12-09).
+    // prosjektet, og down ville bommet på volumene dens (tredje runde av reviewen), som når en mappe init laget ble startet med
+    // et annet COMPOSE_PROJECT_NAME i skallet av en CLI fra før start nektet det, eller for hånd med -p. working_dir-etiketten
+    // er mappen også når navnet kom fra skallet (prøvd mot Compose 5.8, 2026-12-09).
     private static async Task RequireNoOtherProjectHereAsync(ServerFolder folder, string project, CancellationToken ct)
     {
         DockerResult here = await ServerDocker.DockerAsync(ct, "ps", "--all", "--filter", $"label=com.docker.compose.project.working_dir={folder.Path}",

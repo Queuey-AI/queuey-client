@@ -105,12 +105,12 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
   deletes volumes. With `COMPOSE_PROJECT_NAME` set to another project in the shell, and that project's containers gone
   but its volumes kept, it deleted the other project's volumes and said the data was deleted. It now stops nothing,
   deletes nothing and says why when `COMPOSE_ENV_FILES` is set in the environment, or `COMPOSE_FILE` there differs from
-  `.env`; when `COMPOSE_PROJECT_NAME` is set in the environment and `.env` names no project, as in a folder set up by
-  hand; when `.env` names a project (also as `export COMPOSE_PROJECT_NAME=…`) and Compose reads the folder as another;
-  and when a volume it would remove is not named after the project Compose reads the folder as. External volumes are
-  not removed, and are not checked. It also refuses when the folder has containers in another Compose project than the
-  one Compose reads it as now, as when a folder set up by hand was started with `COMPOSE_PROJECT_NAME` in the
-  environment.
+  `.env`; when `.env` does not name the Compose project (`COMPOSE_PROJECT_NAME`, also as `export COMPOSE_PROJECT_NAME=…`),
+  as in a folder set up by hand, since which volumes are the installation's cannot be determined then (`init` has
+  written the name since 1.0.0); when Compose reads the folder as another project than `.env` names; and when a volume
+  it would remove is not named after that project. External volumes are not removed, and are not checked. It also
+  refuses when the folder has containers in another Compose project than the one `.env` names, as when the
+  installation was started with another `COMPOSE_PROJECT_NAME` in the environment.
 - `queuey server stop --delete-data` said the data was deleted when none of the installation's volumes were there, as
   when Compose read the folder as another project than the installation ran as. It now checks which volumes are there
   before `docker compose down`. When none is, it still runs `down`, says that no data was deleted, keeps
