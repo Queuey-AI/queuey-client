@@ -93,7 +93,7 @@ internal static class Installation
             if (acceptTerms is null)
                 throw new QueueyConfigurationException(
                     $"{ServerFolder.TermsName} ({terms}) have not been accepted, and Queuey {version} requires them. " +
-                    "This startup path cannot collect acceptance, so nothing was set up and no server was started.")
+                    "This startup path cannot collect acceptance, so Queuey was not set up and no server was started.")
                 {
                     SuggestedAction = $"Read them at {ServerFolder.TermsUrl}, then run queuey server init --version {version} once, " +
                                       "which asks, and start again.",
@@ -197,6 +197,12 @@ internal static class Installation
     /// init made must still publish every port on 127.0.0.1 only. Throws with what is wrong. To start, the terms the package
     /// requires must be accepted too; that is checked before any Compose call. To stop, and to delete the data, they need not
     /// be: deleting reads the folder with <see cref="DeletingDataEnvironment"/>.
+    /// To start or upgrade a folder whose <c>.env</c> names its project, Compose must read the folder as that project, and
+    /// <c>COMPOSE_FILE</c> in the environment must not differ from <c>.env</c>.
+    /// To delete: <c>COMPOSE_ENV_FILES</c> must not be set in the environment, and <c>COMPOSE_FILE</c> there must not differ
+    /// from <c>.env</c>; <c>.env</c> must name the project, and Compose must read the folder as it. Every volume
+    /// <c>down --volumes</c> would remove must be named after that project, and no container made from the folder may be in
+    /// another project.
     /// </summary>
     /// <returns>
     /// The project to give Compose with <c>-p</c> when it cannot read the folder and stop runs by the containers' labels; null
@@ -241,7 +247,15 @@ internal static class Installation
             };
         }
         using JsonDocument effective = JsonDocument.Parse(config.Stdout);
-        await RequireOwnProjectAsync(folder, effective.RootElement.GetProperty("name").GetString()!, ct);
+        string project = effective.RootElement.GetProperty("name").GetString()!;
+        if (purpose == GuardFor.DeletingData)
+        {
+            RequireOwnVolumes(folder, project, effective.RootElement);
+            await RequireNoOtherProjectHereAsync(folder, project, ct);
+        }
+        else if (purpose == GuardFor.Starting)
+            RequireNamedProject(folder, project);
+        await RequireOwnProjectAsync(folder, project, ct);
 
         if (folder.State is null)
             return null;
@@ -268,6 +282,152 @@ internal static class Installation
         if (folder.ComposeProjectName is not { } named || !ProjectNameShape.IsMatch(named))
             return null;
         return ProcessVariable("COMPOSE_PROJECT_NAME") is { } inherited && inherited != named ? null : named;
+    }
+
+    // Variablene i prosessens miljø som får Compose til å lese noe annet enn mappens egne filer og .env (prøvd mot Compose 5.8,
+    // 2026-12-09): COMPOSE_PROJECT_NAME vinner over .env, COMPOSE_FILE gir en annen mappes fil, og COMPOSE_ENV_FILES erstatter .env.
+    private static readonly string[] ComposeSourceVariables = { "COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_ENV_FILES" };
+
+    // Sletting fjerner volumer, og et prosjekt kan ha volumer uten containere, så vakten over containerne holder ikke alene
+    // (security review 2026-12-08, rettet før 1.0.1): med COMPOSE_PROJECT_NAME=myapp i skallet og myapp tatt ned uten -v slapp
+    // vakten gjennom, og down --volumes slettet myapps volumer. Sjekkene:
+    // - En av variablene over i miljøet nektes, når .env ikke har samme verdi; COMPOSE_ENV_FILES nektes alltid, for den
+    //   bestemmer om .env leses i det hele tatt. Unntaket er COMPOSE_PROJECT_NAME når .env navngir prosjektet: da sjekkes
+    //   navnet Compose faktisk bruker, under.
+    // - .env skal navngi prosjektet (vedtatt 2026-12-10). init har skrevet navnet siden 1.0.0; en mappe satt opp for hånd fra
+    //   .env.example har det ikke, og der kan ingen si sikkert hvilket prosjekt installasjonen kjører som: uten navnet leste
+    //   Compose den som pakkens queuey, og down fant ingenting eller en annen mappes data (tredje runde av reviewen).
+    // - Compose skal lese mappen som prosjektet .env navngir.
+    // - Hvert volum down fjerner (alle som ikke er external), skal hete <prosjekt>_<nøkkel>. Det dekker en override med
+    //   volumes.<x>.name.
+    private static void RequireOwnVolumes(ServerFolder folder, string project, JsonElement effective)
+    {
+        string? named = folder.ComposeProjectName;
+        foreach (string variable in ComposeSourceVariables)
+        {
+            if (ProcessVariable(variable) is not { Length: > 0 } value || (variable == "COMPOSE_PROJECT_NAME" && named is not null))
+                continue;
+            // Navnet fra skallet kan være installasjonens eget, når den ble startet med det (tredje runde av reviewen): da skal
+            // rådet ikke bare si «fjern det», for uten det leser Compose mappen som et annet prosjekt og finner ingen av dataene.
+            if (variable == "COMPOSE_ENV_FILES" || folder.ComposeVariable(variable) != value)
+                throw ForeignVolumes(
+                    $"{variable} is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
+                    $"{folder.Path} sets itself, so deleting the data could delete another project's volumes or leave the installation's own.",
+                    variable == "COMPOSE_PROJECT_NAME"
+                        ? $"If '{value}' is the project this installation runs as, write COMPOSE_PROJECT_NAME={value} in .env in the folder. " +
+                          "Otherwise unset COMPOSE_PROJECT_NAME in the environment this command runs in. Then run the command again. " +
+                          "`docker compose config` in the folder shows what Compose reads."
+                        : null);
+        }
+        if (named is null)
+            throw new QueueyConfigurationException(
+                $"The installation in {folder.Path} does not name its Docker Compose project in .env, so which volumes belong to it cannot be " +
+                "determined. Nothing was stopped or deleted.")
+            {
+                SuggestedAction = $"Write COMPOSE_PROJECT_NAME=<name> in the .env file in {folder.Path}, using the project name the installation runs as, " +
+                                  "then run the command again. Run " +
+                                  $"`docker ps -a --filter label=com.docker.compose.project.working_dir={folder.Path}` to see which project its containers belong to.",
+            };
+        if (project != named)
+            throw ForeignVolumes(
+                $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
+                "so deleting the data could delete another project's volumes.");
+        foreach (var (key, actual) in RemovableVolumes(effective, project))
+            if (actual != $"{project}_{key}")
+                throw ForeignVolumes(
+                    $"The volume '{key}' of the installation in {folder.Path} is named '{actual}', not '{project}_{key}', " +
+                    "so deleting the data could delete another project's volume.");
+
+        QueueyConfigurationException ForeignVolumes(string why, string? action = null) => new(why + " Nothing was stopped or deleted.")
+        {
+            SuggestedAction = action ?? "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in. " +
+                              $"Check that the .env and {ServerFolder.OverrideFile} files in {folder.Path} refer only to this installation and its volumes, " +
+                              "then run the command again. " +
+                              $"Run `docker compose config` in {folder.Path} to see the configuration Docker Compose will use.",
+        };
+    }
+
+    // Containere Compose har laget fra denne mappen, i et annet prosjekt enn det config gir nå: installasjonen kjører som det
+    // prosjektet, og down ville bommet på volumene dens (tredje runde av reviewen), som når en mappe init laget ble startet med
+    // et annet COMPOSE_PROJECT_NAME i skallet av en CLI fra før start nektet det, eller for hånd med -p. working_dir-etiketten
+    // er mappen også når navnet kom fra skallet (prøvd mot Compose 5.8, 2026-12-09).
+    private static async Task RequireNoOtherProjectHereAsync(ServerFolder folder, string project, CancellationToken ct)
+    {
+        DockerResult here = await ServerDocker.DockerAsync(ct, "ps", "--all", "--filter", $"label=com.docker.compose.project.working_dir={folder.Path}",
+            "--format", "{{.Label \"com.docker.compose.project\"}}");
+        string? other = here.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(running => !string.Equals(running, project, StringComparison.Ordinal));
+        if (other is not null)
+            throw new QueueyConfigurationException(
+                $"The installation in {folder.Path} has containers in the Compose project '{other}', but Docker Compose reads the folder as the " +
+                $"project '{project}' now, so deleting the data would miss the installation's own volumes. Nothing was stopped or deleted.")
+            {
+                SuggestedAction = $"If '{other}' is the project this installation runs as, write COMPOSE_PROJECT_NAME={other} in .env in the folder, " +
+                                  "and run the command again.",
+            };
+    }
+
+    // Start og upgrade har samme navnekonflikt som sletting (security review 2026-12-08, andre runde): med COMPOSE_PROJECT_NAME=myapp
+    // i skallet og myapp tatt ned laget `up -d` containere i prosjektet myapp som monterte myapps volumer med skrivetilgang, og
+    // upgrade tok backup i feil prosjekt. Så navnet Compose bruker, og en COMPOSE_FILE fra skallet, sjekkes før noe startes.
+    // Bare der .env navngir prosjektet (mapper init har laget): i en mappe satt opp for hånd kan skallets COMPOSE_PROJECT_NAME
+    // være måten brukeren bevisst navngir prosjektet på, og de installasjonene skal ikke knekke i 1.0.1.
+    private static void RequireNamedProject(ServerFolder folder, string project)
+    {
+        if (folder.ComposeProjectName is not { } named)
+            return;
+        if (ProcessVariable("COMPOSE_FILE") is { Length: > 0 } files && folder.ComposeVariable("COMPOSE_FILE") != files)
+            throw ForeignProject(
+                $"COMPOSE_FILE is set in the environment this command runs in, and Docker Compose uses it instead of what the installation in " +
+                $"{folder.Path} sets itself, so starting it could use another project's containers and volumes.");
+        if (project != named)
+            throw ForeignProject(
+                $"Docker Compose reads the installation in {folder.Path} as the project '{project}', but its .env names '{named}', " +
+                "so starting it could use another project's containers and volumes.");
+
+        static QueueyConfigurationException ForeignProject(string why) => new(why + " Nothing was started or changed.")
+        {
+            SuggestedAction = "Unset COMPOSE_PROJECT_NAME, COMPOSE_FILE and COMPOSE_ENV_FILES in the environment this command runs in, and run the command again. " +
+                              "`docker compose config` in the folder shows what Compose reads.",
+        };
+    }
+
+    // Volumene down --volumes fjerner, med nøkkel og navn: alle i den effektive konfigurasjonen som ikke er external. Uten name
+    // gir Compose volumet prosjektets navn foran nøkkelen.
+    private static IEnumerable<(string Key, string Name)> RemovableVolumes(JsonElement effective, string project)
+    {
+        if (!effective.TryGetProperty("volumes", out JsonElement volumes) || volumes.ValueKind != JsonValueKind.Object)
+            yield break;
+        foreach (JsonProperty volume in volumes.EnumerateObject())
+        {
+            if (volume.Value.ValueKind != JsonValueKind.Object)
+                continue;
+            if (volume.Value.TryGetProperty("external", out JsonElement external) && external.ValueKind is JsonValueKind.True or JsonValueKind.Object)
+                continue;
+            yield return (volume.Name, volume.Value.TryGetProperty("name", out JsonElement name) && name.GetString() is { } given ? given : $"{project}_{volume.Name}");
+        }
+    }
+
+    /// <summary>
+    /// The project Compose reads the folder as when deleting, and which of the volumes <c>down --volumes</c> would remove are
+    /// there now, by name; null when that could not be checked.
+    /// </summary>
+    // Før down: finnes ingen av dem, er det ingen data å slette, og «Deleted the data.» ville vært usant (tredje runde av
+    // reviewen). Etter down: Compose ender med 0 også når et volum ikke kunne fjernes fordi en container utenfor prosjektet
+    // bruker det; det står da «Resource is still in use», og volumet står igjen (prøvd mot Compose 5.8, 2026-12-09). Navnene
+    // kommer fra config, som vakten har godkjent, med samme miljø som down får.
+    public static async Task<(string Project, IReadOnlyList<string> There)?> DataVolumesAsync(ServerFolder folder, CancellationToken ct)
+    {
+        DockerResult config = await ServerDocker.ComposeAsync(folder.Path, DeletingDataEnvironment, ct, "config", "--format", "json");
+        if (config.ExitCode != 0)
+            return null;
+        DockerResult listed = await ServerDocker.DockerAsync(ct, "volume", "ls", "--quiet");
+        if (listed.ExitCode != 0)
+            return null;
+        var there = new HashSet<string>(listed.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
+        using JsonDocument effective = JsonDocument.Parse(config.Stdout);
+        string project = effective.RootElement.GetProperty("name").GetString()!;
+        return (project, RemovableVolumes(effective.RootElement, project).Select(v => v.Name).Where(there.Contains).ToList());
     }
 
     // Prosjektets containere skal alle høre til denne mappen.

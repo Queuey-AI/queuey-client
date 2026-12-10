@@ -87,7 +87,8 @@ queuey server license install <file>     # the server checks it, then it is the 
 
 `init` sets up the server version this CLI was released with (1.0.1); `--version <v>`
 sets up another pinned version instead. `upgrade` always takes `--version`: it never
-picks a version by itself.
+picks a version by itself. Upgrade the Queuey CLI to 1.0.1 before upgrading the server.
+The 1.0.0 CLI cannot complete the upgrade and will stop partway through.
 
 The package comes out of the server image for the version
 (`ghcr.io/queuey-ai/server:<version>`, on GitHub's container registry), so it
@@ -168,7 +169,9 @@ Queuey Self-Hosted is licensed under the Queuey Self-Hosted License Terms, versi
 Type accept to accept them for this installation:
 ```
 
-Only the word `accept` accepts them. Enter alone, or anything else, sets nothing up.
+Only the word `accept` accepts them. Enter alone, or anything else, stops init with
+"Queuey Self-Hosted License Terms (selfhost-1.0) were not accepted. Queuey was not set
+up." and says how to accept them.
 Accepted, `.env` gets `QUEUEY_ACCEPT_TERMS=selfhost-1.0`, and the installation records
 the acceptance in its own database the first time it starts: its id, the version and
 the time in UTC. Nothing is sent to Queuey. `queuey server status` shows the version
@@ -181,7 +184,8 @@ name the version the package requires:
 queuey server init --accept-terms selfhost-1.0
 ```
 
-Without it, `init` fails, changes nothing and says which version to give:
+Without it, `init` does not complete. A lock file may remain in the user's home
+directory. `init` says which version to give:
 
 ```text
 Queuey Self-Hosted License Terms (selfhost-1.0) have not been accepted. Read them at https://queuey.ai/legal/self-hosted, then run the command again with --accept-terms selfhost-1.0. Queuey was not set up.

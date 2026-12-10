@@ -157,11 +157,11 @@ internal static class ServerCommand
             terms =>
             {
                 required = terms;
-                return AcceptTerms(map, terms, "Nothing was set up.", upgrading: false);
+                return AcceptTerms(map, terms, "Queuey was not set up.", upgrading: false);
             }, Console.Error.WriteLine, ct);
         if (!made)
         {
-            Console.WriteLine($"{ServerFolder.TermsName} ({required}) were not accepted. Nothing was set up. Read them at {ServerFolder.TermsUrl}, " +
+            Console.WriteLine($"{ServerFolder.TermsName} ({required}) were not accepted. Queuey was not set up. Read them at {ServerFolder.TermsUrl}, " +
                               $"then run queuey server init again and type accept, or give --accept-terms {required}.");
             return ExitCodes.Usage;
         }
@@ -205,12 +205,12 @@ internal static class ServerCommand
                 $"Read them at {ServerFolder.TermsUrl}, then run the command again with --accept-terms {required}.");
         }
         // Et avvist init etterlater en låsfil, så det sies at Queuey ikke ble satt opp, ikke at ingenting ble endret (2026-12-08).
-        // Upgrade har en installasjon fra før og beholder sin setning.
+        // Upgrade har en installasjon fra før, og der sies det at oppgraderingen ikke ble gjort (2026-12-09).
         if (!IsTerminal())
             throw new CliUsageException("terms_not_accepted",
                 $"{ServerFolder.TermsName} ({required}) have not been accepted. Read them at {ServerFolder.TermsUrl}, " +
                 $"then run the command again with --accept-terms {required}. " +
-                (upgrading ? "No setup changes were made." : "Queuey was not set up."), action: null);
+                (upgrading ? "The upgrade was not applied." : "Queuey was not set up."), action: null);
 
         if (upgrading)
         {
@@ -734,16 +734,58 @@ internal static class ServerCommand
             }
         }
 
+        // Hvilke av installasjonens volumer som finnes, sjekkes før down: finnes ingen, er det ingen data å slette, og det sies.
+        if (await Installation.DataVolumesAsync(folder, ct) is not { } before)
+            return CliErrors.Write(false, "delete_unverified",
+                $"Whether the installation in {folder.Path} has data volumes could not be checked, so nothing was stopped or deleted.",
+                "Check that `docker volume ls` answers, and run `queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
+
         DockerResult down = await ServerDocker.ComposeToTerminalAsync(folder.Path, Installation.DeletingDataEnvironment, ct,
             "down", "--volumes", "--remove-orphans");
         if (down.ExitCode != 0)
             return CliErrors.Write(false, "delete_failed", "docker compose down --volumes failed.", null, status: null, ExitCodes.RuntimeError, "Error");
+        // down kjøres også når ingen volumer fantes, så det som kjørte i prosjektet, stoppes som før. Exit 0: en ny kjøring etter
+        // en vellykket sletting skal ikke feile i et skript.
+        if (before.There.Count == 0)
+        {
+            Console.WriteLine($"No data volumes were found for the installation in {folder.Path} as the project '{before.Project}', so no data was deleted." +
+                              KeptFiles(folder));
+            Console.WriteLine("If the installation was started under another project name, write COMPOSE_PROJECT_NAME=<name> in .env in the folder " +
+                              "and run `queuey server stop --delete-data` again.");
+            return ExitCodes.Success;
+        }
+        // down ender med 0 også når et volum er i bruk og står igjen; dataene er slettet først når volumene er borte.
+        IReadOnlyList<string>? left = (await Installation.DataVolumesAsync(folder, ct))?.There;
+        if (left is null)
+            return CliErrors.Write(false, "delete_unverified",
+                "docker compose down --volumes ended without an error, but whether the installation's volumes are gone could not be checked. " +
+                $"{ServerFolder.DeveloperFile} and {ServerFolder.AppKeyFile} in the folder were kept.",
+                "See what is left with `docker volume ls`, and run `queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
+        if (left.Count > 0)
+            return CliErrors.Write(false, "volumes_remain",
+                $"docker compose down --volumes ended without an error, but these volumes of the installation in {folder.Path} are still there: " +
+                $"{string.Join(", ", left)}. A container outside the installation may still use them. " +
+                $"{ServerFolder.DeveloperFile} and {ServerFolder.AppKeyFile} in the folder were kept.",
+                $"See which containers use them with `docker ps -a --filter volume={left[0]}`, remove those, and run " +
+                "`queuey server stop --delete-data` again.", status: null, ExitCodes.RuntimeError, "Error");
         // Personen og nøkkelen fantes bare i dataene som nå er borte.
         foreach (string gone in new[] { ServerFolder.DeveloperFile, ServerFolder.AppKeyFile })
             if (File.Exists(folder.File(gone)))
                 File.Delete(folder.File(gone));
         Console.WriteLine($"Deleted the data. The folder {folder.Path} keeps its configuration; `queuey server start` makes a new, empty installation from it.");
         return ExitCodes.Success;
+    }
+
+    // De lokale filene som står i mappen, som en setning etter meldingen; tom når ingen står der.
+    private static string KeptFiles(ServerFolder folder)
+    {
+        string[] kept = new[] { ServerFolder.DeveloperFile, ServerFolder.AppKeyFile }.Where(f => File.Exists(folder.File(f))).ToArray();
+        return kept.Length switch
+        {
+            0 => "",
+            1 => $" {kept[0]} in the folder was kept.",
+            _ => $" {kept[0]} and {kept[1]} in the folder were kept.",
+        };
     }
 
     // ── upgrade ─────────────────────────────────────────────────────────
