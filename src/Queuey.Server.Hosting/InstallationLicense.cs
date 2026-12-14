@@ -11,6 +11,9 @@ namespace Queuey.Server.Hosting;
 /// The installation's license as the server judges it, from <c>Queuey.Server.dll license --format json</c>. The fields are
 /// the server's; a field it leaves out is null here. <c>termsVersion</c> and <c>termsAcceptedAt</c> are the terms the
 /// installation accepted and when it first started with them (servers with the terms gate, 2026-12-07).
+/// <c>fileReason</c> is why the license file gives no license, said of the file alone, without the volume that
+/// <c>reason</c> names when the installation is frozen (servers from 1.0.1); null when the file gives one or the server
+/// is older.
 /// </summary>
 internal sealed record InstallationLicense(
     string? Edition,
@@ -31,7 +34,8 @@ internal sealed record InstallationLicense(
     string? Version,
     string? ActivationCode,
     string? TermsVersion = null,
-    DateTimeOffset? TermsAcceptedAt = null);
+    DateTimeOffset? TermsAcceptedAt = null,
+    string? FileReason = null);
 
 /// <summary>
 /// What the server answered about its license: the object it wrote, read both as it is and as an
