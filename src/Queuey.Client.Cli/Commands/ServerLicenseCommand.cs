@@ -184,7 +184,10 @@ internal static class ServerLicenseCommand
                 };
 
             case LicenseInstallOutcome.Refused:
-                string reason = answer.License?.Reason is { Length: > 0 } said ? said : "It is not a license for this installation.";
+                // Filens egen grunn når serveren har den (fra 1.0.1): en avvist fil forklares av fila alene. reason begynner med
+                // volumsetningen når installasjonen er over Free, og leses da som at den er frosset nå (selfhost-funn 5, 2026-12-14).
+                string? serverReason = answer.License?.FileReason is { Length: > 0 } ofFile ? ofFile : answer.License?.Reason;
+                string reason = serverReason is { Length: > 0 } said ? said : "It is not a license for this installation.";
                 // «No license file.» betyr at serveren ikke så kandidaten: mappen er ikke montert der pakken monterer den.
                 string action = reason.EndsWith("No license file.", StringComparison.Ordinal)
                     ? $"The server did not see the file in {LicenseFile.FolderInContainer}. Check that compose.yaml mounts ./{LicenseFile.Folder} there, as the package's does."
@@ -193,7 +196,7 @@ internal static class ServerLicenseCommand
                 return Fail(json, "license_refused",
                     $"The server does not accept the license: {reason} " +
                     (hadLicense ? "The current license is untouched." : "Nothing was installed."),
-                    action, new Dictionary<string, object?> { ["reason"] = answer.License?.Reason, ["license"] = answer.Json });
+                    action, new Dictionary<string, object?> { ["reason"] = serverReason, ["license"] = answer.Json });
         }
 
         if (json)

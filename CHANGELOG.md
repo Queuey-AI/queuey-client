@@ -91,6 +91,11 @@ changes are in the `queuey` CLI, in `Queuey.Server.Hosting` and in what the pack
 
 ### Fixed
 
+- `queuey server license install` explains a refused file by the file alone. On an installation that had received more
+  than Free covers, the refusal began with the volume ("The installation received 8,676 events in the last 30 days, and
+  Free covers 5,000.") before the real reason, which read as if the installation were frozen. It now gives the server's
+  `fileReason` when the server has one (1.0.1), in the message and in `--json`; with an older server it says what it
+  said before.
 - `Queuey.Server.Hosting` reused the key in `app-key.json` without checking it, so a key that had been revoked in the
   console was handed to the app. The key is now checked against the API with itself, in its own workspace, and replaced
   when it is refused or its workspace is gone. `app-key.json` and the other private files are written whole, to a new

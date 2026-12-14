@@ -33,6 +33,15 @@ public sealed partial class ServerCommandTests
          "receivedLimit":5000,"receivedLastDays":10,"volumeWindowDays":30,"version":"1.0.0","activationCode":"QY1.abc-def_123"}
         """;
 
+    // Slik en 1.0.1-server svarer om en fil med ukjent nøkkel på en installasjon over Free: reason begynner med volumet,
+    // fileReason er fila alene (selfhost-funn 5, 2026-12-14).
+    private const string UnknownKeyOverFree = """
+        {"edition":"free","plan":"Free","state":"frozen",
+         "reason":"The installation received 8,676 events in the last 30 days, and Free covers 5,000. The license is signed with a key this version does not know (queuey-test-1).",
+         "fileReason":"The license is signed with a key this version does not know (queuey-test-1).",
+         "receivedLimit":5000,"receivedLastDays":8676,"volumeWindowDays":30,"version":"1.0.1","activationCode":"QY1.abc-def_123"}
+        """;
+
     private string LicenseDir => Path.Combine(_dir, "license");
     private string Installed => Path.Combine(LicenseDir, "queuey.license");
     private string Candidate => Path.Combine(LicenseDir, "queuey.license.candidate");
@@ -326,6 +335,37 @@ public sealed partial class ServerCommandTests
         Assert.Equal("license_refused", error.GetProperty("code").GetString());
         Assert.StartsWith("The license lic-9 is for another installation", error.GetProperty("reason").GetString());
         Assert.Equal("free", error.GetProperty("license").GetProperty("state").GetString());
+        AssertNoLicenseIn(run);
+    }
+
+    [Fact]
+    public async Task A_refused_license_is_explained_by_the_file_alone_when_the_server_says_so()
+    {
+        string file = await LicenseFileWith(Token);
+        _docker.License = new DockerResult(0, UnknownKeyOverFree, "");
+
+        var run = await Run("server", "license", "install", file, "--dir", _dir);
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        Assert.Contains("The server does not accept the license: The license is signed with a key this version does not know (queuey-test-1).", run.Stderr);
+        Assert.DoesNotContain("covers", run.Stderr);
+        Assert.False(File.Exists(Candidate));
+        AssertNoLicenseIn(run);
+    }
+
+    [Fact]
+    public async Task Json_on_a_refusal_gives_the_files_own_reason_when_the_server_says_so()
+    {
+        string file = await LicenseFileWith(Token);
+        _docker.License = new DockerResult(0, UnknownKeyOverFree, "");
+
+        var run = await Run("server", "license", "install", file, "--dir", _dir, "--json");
+
+        Assert.Equal(ExitCodes.RuntimeError, run.Exit);
+        using var answer = JsonDocument.Parse(run.Stdout);
+        JsonElement error = answer.RootElement.GetProperty("error");
+        Assert.Equal("license_refused", error.GetProperty("code").GetString());
+        Assert.Equal("The license is signed with a key this version does not know (queuey-test-1).", error.GetProperty("reason").GetString());
         AssertNoLicenseIn(run);
     }
 
