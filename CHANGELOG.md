@@ -4,7 +4,7 @@ All notable changes to the Queuey .NET packages and the `queuey` CLI are in this
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the packages follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) from 1.0.0, as the README's stability rule describes.
 
-## [1.0.1] - 2026-12-04
+## [1.0.1] - 2026-12-17
 
 **Upgrade the Queuey CLI to 1.0.1 before upgrading the server. The 1.0.0 CLI cannot complete the upgrade and will stop partway through.**
 
